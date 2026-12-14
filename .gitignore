@@ -1,2 +1,11 @@
 .env
 
+.venv/
+__pycache__/
+*.pyc
+*.db
+*.db-shm
+*.db-wal
+*.bak*
+gokboru/uploads/
+gokboru/static/generated_plots/
