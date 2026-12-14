@@ -76,6 +76,7 @@
     }
     .katex { font-size: 1.04em; color: #f4f4f5; }
   </style>
+  <link rel="stylesheet" href="/static/theme_v8.css" />
 </head>
 <body class="bg-obsidian text-zinc-100 font-sans antialiased h-[100dvh] w-full overflow-hidden selection:bg-sky-400/30 selection:text-sky-100">
 
@@ -477,6 +478,7 @@
       </div>
       <div class="px-2.5 py-2 border-b border-white/[0.06] flex items-center gap-1 overflow-x-auto shrink-0">
         <button id="wsTab_notes" onclick="switchWorkspaceTab('notes')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap">Notlar &amp; Podcast</button>
+        <button id="wsTab_reports" onclick="switchWorkspaceTab('reports')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap text-zinc-400 hover:text-zinc-200">Raporlar</button>
         <button id="wsTab_brier" onclick="switchWorkspaceTab('brier')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap">Tahmin Günlüğü</button>
         <button id="wsTab_fsrs" onclick="switchWorkspaceTab('fsrs')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap">Sınav Oluştur</button>
         <button id="wsTab_graph" onclick="switchWorkspaceTab('graph')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap">Kavram Ağı</button>
@@ -2879,5 +2881,6 @@
   </script>
   <script src="/static/pdf_studio.js"></script>
   <script src="/static/live_charts.js"></script>
+  <script src="/static/workspace_reports.js"></script>
 </body>
 </html>

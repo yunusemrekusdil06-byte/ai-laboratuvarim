@@ -1,0 +1,98 @@
+/* GÖKBÖRÜ AI — Minimalist Koyu Tema, Metalik Altın & Camgöbeği Cilası (Faz 8) */
+
+:root {
+  --gb-obsidian: #080a0f;
+  --gb-sidebar: #0f1219;
+  --gb-surface: #151923;
+  --gb-cyan: #38bdf8;
+  --gb-gold: #e5c158;
+  --gb-gold-deep: #c9a227;
+}
+
+/* Ana sahne derinliği */
+body {
+  background:
+    radial-gradient(900px 420px at 58% -8%, rgba(56, 189, 248, 0.065), transparent 62%),
+    radial-gradient(680px 340px at 88% 12%, rgba(229, 193, 88, 0.045), transparent 60%),
+    var(--gb-obsidian) !important;
+}
+
+/* Üst çubuk cam efekti ve ince altın-camgöbeği alt çizgi */
+header {
+  background: rgba(11, 14, 21, 0.84) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+  position: relative;
+}
+
+header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(56, 189, 248, 0.28) 35%,
+    rgba(229, 193, 88, 0.32) 68%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+/* Sol menü & Çalışma Masası çekmecesi */
+#sidebar,
+#workspaceDrawer {
+  background: linear-gradient(180deg, #0e1118 0%, #0a0d13 100%) !important;
+}
+
+/* Katman seçici & açılır menüler */
+#tierDropdownMenu,
+#plusPopoverMenu,
+#slashPalette {
+  background: rgba(14, 18, 26, 0.96) !important;
+  border-color: rgba(255, 255, 255, 0.11) !important;
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(229, 193, 88, 0.08) !important;
+}
+
+/* Alt mesaj giriş kutusu odak halkası */
+#messageInput:focus {
+  outline: none !important;
+}
+
+form:focus-within,
+#composerBox:focus-within {
+  border-color: rgba(56, 189, 248, 0.42) !important;
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(229, 193, 88, 0.16) !important;
+}
+
+/* Mesaj akışı tipografi & alıntı/formül cilası */
+.markdown-body blockquote {
+  border-left-color: var(--gb-gold) !important;
+  background: rgba(229, 193, 88, 0.045);
+  padding: 0.5rem 0.85rem;
+  border-radius: 0 0.75rem 0.75rem 0;
+}
+
+.markdown-body .katex-display {
+  padding: 0.65rem 0.9rem;
+  margin: 0.75rem 0;
+  border-radius: 0.85rem;
+  background: rgba(15, 19, 29, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.14);
+  overflow-x: auto;
+}
+
+.markdown-body table th {
+  color: #f3d77f !important;
+  letter-spacing: 0.02em;
+}
+
+/* === DOSYA SONU === */
