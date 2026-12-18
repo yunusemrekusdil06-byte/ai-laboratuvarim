@@ -191,3 +191,5 @@
   }
 })();
 // === DOSYA SONU ===
+
+window.gbQuickPrompt = function (t) { const i = document.getElementById('messageInput') || document.querySelector('#composerBox textarea'); if (!i) return; i.value = String(t || ''); i.focus(); i.dispatchEvent(new Event('input', { bubbles: true })); };

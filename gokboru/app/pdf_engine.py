@@ -63,6 +63,7 @@ CLOSE_DISP_B = BS + chr(93)
 OPEN_INL_P = BS + "("
 CLOSE_INL_P = BS + ")"
 DISP_DLR = DLR * 2
+PDF_IMAGE_EXTS = set(IMAGE_EXTS) | {".svg"}
 
 TR_SLUG_MAP = str.maketrans({
     "ç": "c", "Ç": "c", "ğ": "g", "Ğ": "g", "ı": "i", "İ": "i",
@@ -177,6 +178,39 @@ _RE_INL_D = (
 )
 _RE_DISP_B = re.compile(re.escape(OPEN_DISP_B) + r"(.*?)" + re.escape(CLOSE_DISP_B), re.DOTALL)
 _RE_DISP_D = re.compile(re.escape(DISP_DLR) + r"(.*?)" + re.escape(DISP_DLR), re.DOTALL)
+_RE_CHART_SLOT = re.compile(r"\[\[GRAFIK_(\d+)\]\]")
+_RE_CHART_SLOT_LINE = re.compile(r"^\[\[GRAFIK_(\d+)\]\]$")
+_RE_INTERNAL_PLOT_STEM = re.compile(
+    r"^(?:agent|plot|svg|studio|gb|chart|fig|tmp|phillips|monopoly|tc_ac_mc|islm|adas|solow|edgeworth)_[0-9a-zA-Z_\-]+$",
+    re.IGNORECASE,
+)
+_RE_ESCAPED_MATH_PAIR = re.compile(r"\\\$([^$\n]{1,120}?)\\\$")
+_RE_CODE_SPAN_SPLIT = re.compile(r"(`[^`\n]+`)")
+
+
+def _normalize_inline_math_dollars(text: str) -> str:
+    """Kod parçacıklarına dokunmadan `\\$D=AR\\$`, `\\$MR\\$` gibi kaçışlı matematik çiftlerini `$...$` yapar."""
+    if not text or (BS + DLR not in text):
+        return text
+    parts = _RE_CODE_SPAN_SPLIT.split(text)
+    for idx in range(0, len(parts), 2):
+        seg = parts[idx]
+        if BS + DLR in seg:
+            seg = _RE_ESCAPED_MATH_PAIR.sub(lambda m: f"{DLR}{m.group(1).strip()}{DLR}", seg)
+        parts[idx] = seg
+    return "".join(parts)
+
+
+def _clean_prose_escapes(text: str) -> str:
+    if not text:
+        return text
+    t = _RE_CHART_SLOT.sub("", text)
+    return (
+        t.replace(r"\%", "%")
+        .replace(BS + DLR, DLR)
+        .replace(r"\_", "_")
+        .replace(r"\*", "*")
+    )
 
 
 class PdfReportEngine:
@@ -196,7 +230,10 @@ class PdfReportEngine:
     COLOR_BG_QUOTE = (0.985, 0.975, 0.94)
     COLOR_WHITE = (1.0, 1.0, 1.0)
 
-    INLINE_PATTERN = re.compile(rf"({_RE_INL_P}|{_RE_INL_D}|\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\n]+\*)")
+    _RE_BOLD_SPAN = r"\*\*(?:(?!\*\*)[^\n])+\*\*"
+    _RE_ITAL_SPAN = r"(?<!\*)\*(?!\*)(?:(?!\*)[^\n]|(?:\$[^$\n]+\$))+\*(?!\*)"
+    INLINE_PATTERN = re.compile(rf"(`[^`\n]+`|{_RE_INL_P}|{_RE_INL_D}|{_RE_BOLD_SPAN}|{_RE_ITAL_SPAN})")
+    INNER_MATH_PATTERN = re.compile(rf"({_RE_INL_P}|{_RE_INL_D})")
     IMG_LINE_PATTERN = re.compile(r"^\s*!\x5b([^\x5d]*)\x5d\(([^)]+)\)\s*$")
     LINK_PATTERN = re.compile(r"\x5b([^\x5d]+)\x5d\(([^)]+)\)")
 
@@ -229,7 +266,11 @@ class PdfReportEngine:
             fn = stripped[len("api/reports/download/") :]
             cands.append(Path.cwd() / "gokboru" / "uploads" / "reports" / fn)
         elif stripped.startswith("static/"):
-            cands.append(Path.cwd() / "gokboru" / stripped)
+            cands.extend([
+                Path.cwd() / "gokboru" / stripped,
+                Path.cwd() / stripped,
+                Path(__file__).resolve().parent.parent / stripped,
+            ])
 
         for cand in cands:
             try:
@@ -243,27 +284,56 @@ class PdfReportEngine:
 
     @classmethod
     def _clean_plain_inline(cls, text: str) -> str:
-        t = cls.LINK_PATTERN.sub(r"\1", text)
+        t = _normalize_inline_math_dollars(cls.LINK_PATTERN.sub(r"\1", text))
         t = re.sub(_RE_INL_P, lambda m: latex_to_clean_unicode(m.group(0)), t)
         t = re.sub(_RE_INL_D, lambda m: latex_to_clean_unicode(m.group(0)), t)
-        t = re.sub(r"\*\*([^*\n]+)\*\*", r"\1", t)
+        t = re.sub(r"\*\*(?:(?!\*\*)[^\n])+\*\*", lambda m: m.group(0)[2:-2], t)
         t = re.sub(r"`([^`\n]+)`", r"\1", t)
         t = re.sub(r"\*([^*\n]+)\*", r"\1", t)
-        return t.strip()
+        return _clean_prose_escapes(t).strip()
+
+    def _emit_styled_with_inner_math(
+        self,
+        inner_text: str,
+        style: str,
+        fontsize: float,
+        tokens: List[Tuple[str, Any]],
+    ) -> int:
+        hits = 0
+        pos = 0
+        for mm in self.INNER_MATH_PATTERN.finditer(inner_text):
+            if mm.start() > pos:
+                tokens.append((style, _clean_prose_escapes(inner_text[pos : mm.start()])))
+            m_seg = mm.group(0)
+            if is_complex_inline_math(m_seg):
+                rf = self.formula_renderer.render(m_seg, fontsize=fontsize * 1.05, display=False, color=self.COLOR_NAVY)
+                if rf.png_bytes:
+                    tokens.append(("math_img", rf))
+                    hits += 1
+                else:
+                    tokens.append((style, rf.fallback_text))
+            else:
+                tokens.append((style, latex_to_clean_unicode(m_seg)))
+            pos = mm.end()
+        if pos < len(inner_text):
+            tokens.append((style, _clean_prose_escapes(inner_text[pos:])))
+        return hits
 
     def _tokenize_inline(self, text: str, fontsize: float = 10.0) -> Tuple[List[Tuple[str, Any]], int]:
-        cleaned = self.LINK_PATTERN.sub(r"\1", text)
+        cleaned = _normalize_inline_math_dollars(_RE_CHART_SLOT.sub("", self.LINK_PATTERN.sub(r"\1", text)))
         tokens: List[Tuple[str, Any]] = []
         hits, pos = 0, 0
         for m in self.INLINE_PATTERN.finditer(cleaned):
             if m.start() > pos:
-                tokens.append(("regular", cleaned[pos : m.start()]))
+                tokens.append(("regular", _clean_prose_escapes(cleaned[pos : m.start()])))
             seg = m.group(0)
             is_math = (
                 (seg.startswith(OPEN_INL_P) and seg.endswith(CLOSE_INL_P))
                 or (seg.startswith(DLR) and seg.endswith(DLR) and len(seg) >= 3)
             )
-            if is_math:
+            if seg.startswith("`") and seg.endswith("`"):
+                tokens.append(("mono", seg[1:-1]))
+            elif is_math:
                 if is_complex_inline_math(seg):
                     rf = self.formula_renderer.render(seg, fontsize=fontsize * 1.05, display=False, color=self.COLOR_NAVY)
                     if rf.png_bytes:
@@ -274,16 +344,14 @@ class PdfReportEngine:
                 else:
                     tokens.append(("italic", latex_to_clean_unicode(seg)))
             elif seg.startswith("**") and seg.endswith("**"):
-                tokens.append(("bold", seg[2:-2]))
-            elif seg.startswith("`") and seg.endswith("`"):
-                tokens.append(("mono", seg[1:-1]))
+                hits += self._emit_styled_with_inner_math(seg[2:-2], "bold", fontsize, tokens)
             elif seg.startswith("*") and seg.endswith("*"):
-                tokens.append(("italic", seg[1:-1]))
+                hits += self._emit_styled_with_inner_math(seg[1:-1], "italic", fontsize, tokens)
             else:
-                tokens.append(("regular", seg))
+                tokens.append(("regular", _clean_prose_escapes(seg)))
             pos = m.end()
         if pos < len(cleaned):
-            tokens.append(("regular", cleaned[pos:]))
+            tokens.append(("regular", _clean_prose_escapes(cleaned[pos:])))
         return (tokens or [("regular", "")]), hits
 
     @staticmethod
@@ -298,6 +366,7 @@ class PdfReportEngine:
             chunk = "\n".join(buf)
             chunk = _RE_DISP_B.sub(lambda m: f"\n\n{OPEN_DISP_B}{m.group(1).strip()}{CLOSE_DISP_B}\n\n", chunk)
             chunk = _RE_DISP_D.sub(lambda m: f"\n\n{DISP_DLR}{m.group(1).strip()}{DISP_DLR}\n\n", chunk)
+            chunk = _RE_CHART_SLOT.sub(lambda m: f"\n\n[[GRAFIK_{m.group(1)}]]\n\n", chunk)
             out.append(chunk)
             buf.clear()
 
@@ -359,6 +428,11 @@ class PdfReportEngine:
                 blocks.append({"type": "math", "latex": stripped})
                 i += 1
                 continue
+            slot_m = _RE_CHART_SLOT_LINE.match(stripped)
+            if slot_m:
+                blocks.append({"type": "chart_slot", "index": max(0, int(slot_m.group(1)) - 1)})
+                i += 1
+                continue
             if re.match(r"^([-*_])\1{2,}$", stripped):
                 blocks.append({"type": "hr"})
                 i += 1
@@ -412,7 +486,7 @@ class PdfReportEngine:
                 if (
                     not nxt or nxt.startswith((MD_FENCE, "#", ">", "|", OPEN_DISP_B, DISP_DLR))
                     or (nxt.startswith(OPEN_INL_P) and nxt.endswith(CLOSE_INL_P) and nxt.count(OPEN_INL_P) == 1 and is_complex_inline_math(nxt))
-                    or re.match(r"^([-*_])\1{2,}$", nxt) or cls.IMG_LINE_PATTERN.match(nxt)
+                    or re.match(r"^([-*_])\1{2,}$", nxt) or cls.IMG_LINE_PATTERN.match(nxt) or _RE_CHART_SLOT_LINE.match(nxt)
                     or re.match(r"^\s*([-*•]|\d+[\.\)])\s+", lines[i])
                 ):
                     break
@@ -638,25 +712,72 @@ class PdfReportEngine:
 
         def embed_img(resolved: Path, caption: str = "") -> None:
             nonlocal y, fig_no
+            is_svg = resolved.suffix.lower() == ".svg"
+            svg_pdf_bytes: Optional[bytes] = None
+            svg_png_fallback: Optional[bytes] = None
             try:
                 idoc = fitz.open(str(resolved))
-                iw, ih = float(idoc[0].rect.width), float(idoc[0].rect.height)
-                idoc.close()
+                try:
+                    iw, ih = float(idoc[0].rect.width), float(idoc[0].rect.height)
+                    if is_svg and iw > 0 and ih > 0:
+                        try:
+                            svg_pdf_bytes = idoc.convert_to_pdf()
+                        except Exception:
+                            svg_png_fallback = idoc[0].get_pixmap(dpi=200, alpha=False).tobytes("png")
+                finally:
+                    idoc.close()
             except Exception as exc:
                 warnings.append(f"Görsel okunamadı ({resolved.name}): {exc}")
                 return
             if iw <= 0 or ih <= 0:
+                return
+            if is_svg and not svg_pdf_bytes and not svg_png_fallback:
+                warnings.append(f"SVG görseli işlenemedi ({resolved.name}).")
                 return
             sc = min((content_w - 14.0) / iw, 315.0 / ih, 1.0)
             dw, dh = iw * sc, ih * sc
             ensure(dh + 38.0)
             ix = self.MARGIN_X + (content_w - dw) / 2.0
             page.draw_rect(fitz.Rect(ix - 4, y, ix + dw + 4, y + dh + 8), color=self.COLOR_RULE, fill=self.COLOR_WHITE, width=0.7)
-            page.insert_image(fitz.Rect(ix, y + 4, ix + dw, y + 4 + dh), filename=str(resolved), keep_proportion=True)
+            target_rect = fitz.Rect(ix, y + 4, ix + dw, y + 4 + dh)
+            if is_svg:
+                embedded_ok = False
+                if svg_pdf_bytes:
+                    try:
+                        sdoc = fitz.open("pdf", svg_pdf_bytes)
+                        try:
+                            page.show_pdf_page(target_rect, sdoc, 0, keep_proportion=True)
+                            embedded_ok = True
+                        finally:
+                            sdoc.close()
+                    except Exception:
+                        embedded_ok = False
+                if not embedded_ok:
+                    if svg_png_fallback is None:
+                        try:
+                            rdoc = fitz.open(str(resolved))
+                            try:
+                                svg_png_fallback = rdoc[0].get_pixmap(dpi=200, alpha=False).tobytes("png")
+                            finally:
+                                rdoc.close()
+                        except Exception as exc:
+                            warnings.append(f"SVG görseli işlenemedi ({resolved.name}): {exc}")
+                            return
+                    page.insert_image(target_rect, stream=svg_png_fallback, keep_proportion=True)
+            else:
+                page.insert_image(target_rect, filename=str(resolved), keep_proportion=True)
             y += dh + 14.0
             fig_no += 1
             embedded_paths.add(str(resolved))
-            cap_t = f"Şekil {fig_no}: {caption}" if caption else f"Şekil {fig_no}: {resolved.stem}"
+            clean_cap = _clean_prose_escapes((caption or "").strip())
+            if clean_cap and _RE_INTERNAL_PLOT_STEM.match(clean_cap):
+                clean_cap = ""
+            if clean_cap:
+                cap_t = f"Şekil {fig_no}: {clean_cap}"
+            elif _RE_INTERNAL_PLOT_STEM.match(resolved.stem):
+                cap_t = f"Şekil {fig_no}: {clean_title}" if clean_title else f"Şekil {fig_no}"
+            else:
+                cap_t = f"Şekil {fig_no}: {resolved.stem}"
             for cl in self._wrap_plain(cap_t, font_objs["italic"], 8.8, content_w):
                 cw = float(font_objs["italic"].text_length(cl, fontsize=8.8))
                 page.insert_text(fitz.Point(self.MARGIN_X + max(0.0, (content_w - cw) / 2.0), y + 7.5), cl, fontname=font_names["italic"], fontsize=8.8, color=self.COLOR_MUTED)
@@ -689,8 +810,25 @@ class PdfReportEngine:
             page.insert_text(fitz.Point(self.MARGIN_X + 14.0, y + bh - 12.0), f"{author}  •  {date_str}", fontname=font_names["regular"], fontsize=8.3, color=(0.89, 0.79, 0.46))
             y += bh + 18.0
 
+            pre_charts: List[Tuple[Optional[Path], str]] = []
+            for item in charts or []:
+                rp_s, cap_s = (item.path, item.caption) if isinstance(item, PdfChartSpec) else ((str(item.get("path", "")), str(item.get("caption", ""))) if isinstance(item, dict) else (str(item), ""))
+                rp = self._resolve_allowed_file(rp_s, PDF_IMAGE_EXTS)
+                if rp is None:
+                    warnings.append(f"Harici grafik bulunamadı: {rp_s}")
+                    pre_charts.append((None, cap_s))
+                else:
+                    pre_charts.append((rp, cap_s))
+
             for blk in self._parse_markdown_blocks(markdown_text):
                 bt = blk["type"]
+                if bt == "chart_slot":
+                    sidx = int(blk.get("index", 0))
+                    if 0 <= sidx < len(pre_charts):
+                        rp_slot, cap_slot = pre_charts[sidx]
+                        if rp_slot is not None and str(rp_slot) not in embedded_paths:
+                            embed_img(rp_slot, cap_slot)
+                    continue
                 if bt == "hr":
                     ensure(16.0)
                     page.draw_line(fitz.Point(self.MARGIN_X, y + 6.0), fitz.Point(self.PAGE_W - self.MARGIN_X, y + 6.0), color=self.COLOR_RULE, width=0.8)
@@ -800,20 +938,15 @@ class PdfReportEngine:
                         draw_row(rw, False, ri % 2 == 1)
                     y += 10.0
                 elif bt == "image":
-                    rp = self._resolve_allowed_file(blk["path"], IMAGE_EXTS)
+                    rp = self._resolve_allowed_file(blk["path"], PDF_IMAGE_EXTS)
                     if rp is None:
                         warnings.append(f"Görsel bulunamadı/dışında: {blk['path']}")
                     else:
                         embed_img(rp, blk.get("caption", ""))
 
-            ex_imgs: List[Tuple[Path, str]] = []
-            for item in charts or []:
-                rp_s, cap_s = (item.path, item.caption) if isinstance(item, PdfChartSpec) else ((str(item.get("path", "")), str(item.get("caption", ""))) if isinstance(item, dict) else (str(item), ""))
-                rp = self._resolve_allowed_file(rp_s, IMAGE_EXTS)
-                if rp is None:
-                    warnings.append(f"Harici grafik bulunamadı: {rp_s}")
-                elif str(rp) not in embedded_paths:
-                    ex_imgs.append((rp, cap_s))
+            ex_imgs: List[Tuple[Path, str]] = [
+                (rp, cap_s) for rp, cap_s in pre_charts if rp is not None and str(rp) not in embedded_paths
+            ]
 
             if ex_imgs or chart_specs:
                 ensure(54.0)
@@ -991,9 +1124,32 @@ def _run_self_tests() -> None:
 
         # TEST 6: MultiModalRouter re-export kontrolü
         assert MultiModalRouter is not None and MediaRouteDecision is not None
+
+        # TEST 7: Vektör SVG gömme (Markdown görseli + harici charts parametresi)
+        svg_file = td / "edgeworth_test.svg"
+        svg_file.write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" width="640" height="420">'
+            '<rect x="0" y="0" width="640" height="420" fill="#FFFFFF"/>'
+            '<rect x="80" y="70" width="480" height="280" fill="none" stroke="#111827" stroke-width="2"/>'
+            '<path d="M 80 350 C 220 260 400 160 560 70" fill="none" stroke="#047857" stroke-width="3"/>'
+            '<text x="320" y="38" text-anchor="middle" font-size="16" fill="#111827">Edgeworth SVG Testi</text>'
+            '</svg>',
+            encoding="utf-8",
+        )
+        svg_res = export_chat_report(
+            f"# Vektör Diyagram\n\n![Edgeworth Kutusu]({svg_file})\n",
+            td / "out",
+            title="SVG Gömme Testi",
+            allowed_image_roots=[td],
+        )
+        assert svg_res.embedded_charts == 1 and not svg_res.warnings, svg_res.warnings
+        sdoc = fitz.open(svg_res.output_path)
+        assert len(sdoc) == 1 and len(sdoc[0].get_drawings()) >= 2 and "Edgeworth SVG Testi" in sdoc[0].get_text("text")
+        sdoc.close()
+
         print(
-            "PDF YENİLEME — PART 2B (pdf_engine.py — 300 DPI LATEX + GRAFİK + EK PDF BİRLEŞTİRME) "
-            f"TÜM TESTLER GEÇTİ (6/6)! [Formulas={res.rendered_formulas}, Charts={res.generated_charts}, MergedPages={mres.page_count}]"
+            "PDF YENİLEME — PART 2B (pdf_engine.py — 300 DPI LATEX + GRAFİK + VEKTÖR SVG + EK PDF BİRLEŞTİRME) "
+            f"TÜM TESTLER GEÇTİ (7/7)! [Formulas={res.rendered_formulas}, Charts={res.generated_charts}, MergedPages={mres.page_count}]"
         )
 
 

@@ -19,8 +19,13 @@ Sunucuyu Başlatma:
 """
 
 from __future__ import annotations
+import shutil
+import re
+import io
 
 import json
+import queue
+import threading
 import sqlite3
 import sys
 import time
@@ -28,7 +33,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
 
-from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -65,8 +70,12 @@ from app.providers import (
     TIER_DEFINITIONS,
     load_all_env_keys,
     synthesize_podcast_mp3,
-    synthesize_speech_mp3,
-    transcribe_audio_groq,
+)
+from app.voice_stt import AudioValidationError, transcribe_audio_hybrid
+from app.voice_tts import (
+    get_voice_engine_status,
+    stream_tts_mp3_with_meta,
+    synthesize_tts_mp3_with_meta,
 )
 from app.rag_processor import process_uploaded_file
 from app.telemetry_lab import (
@@ -86,7 +95,7 @@ from app.tools_sandbox import (
 )
 
 
-MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB
+MAX_UPLOAD_BYTES = 100 * 1024 * 1024# 25 MB
 IMAGE_EXTENSIONS = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
@@ -417,7 +426,7 @@ def create_app(
     def health_check() -> Dict[str, Any]:
         summary = router.status_summary()
         flat_models: List[str] = []
-        for p_name in ("gemini", "groq", "bilge", "openrouter", "cerebras", "mistral", "github"):
+        for p_name in ("nvidia", "openrouter", "gemini", "mistral", "groq", "bilge", "cerebras", "github"):
             p_info = summary.get(p_name) or {}
             if p_info.get("configured"):
                 flat_models.extend(p_info.get("active_chain") or [])
@@ -425,7 +434,7 @@ def create_app(
         return {
             "status": "ok",
             "version": PLATFORM_VERSION,
-            "phase": "phase4",
+            "phase": "v4-dalga1",
             "manifest_ready": True,
             "telemetry_ready": True,
             "admin_code_lock": True,
@@ -789,23 +798,54 @@ def create_app(
             token_chars = 0
             stream_ok = True
             stream_err = ""
+            _HEARTBEAT_SENTINEL = object()
+            q: "queue.Queue[Any]" = queue.Queue()
+
+            def _worker() -> None:
+                try:
+                    for item in gokboru.stream_reply(
+                        chat_id=chat_id,
+                        user_message=clean_msg,
+                        profile_id=pid,
+                        notebook_id=body.notebook_id,
+                        mode=mode,
+                        tier=tier,
+                        model_override=model_override,
+                        location_label=body.location_label,
+                        auto_extract_memory=body.auto_extract_memory,
+                    ):
+                        q.put(("ev", item))
+                except Exception as exc:
+                    q.put(("err", str(exc)))
+                finally:
+                    q.put(("end", _HEARTBEAT_SENTINEL))
+
+            th = threading.Thread(target=_worker, daemon=True)
+            th.start()
+
             try:
-                for event_type, payload in gokboru.stream_reply(
-                    chat_id=chat_id,
-                    user_message=clean_msg,
-                    profile_id=pid,
-                    notebook_id=body.notebook_id,
-                    mode=mode,
-                    tier=tier,
-                    model_override=model_override,
-                    location_label=body.location_label,
-                    auto_extract_memory=body.auto_extract_memory,
-                ):
+                while True:
+                    try:
+                        kind, data = q.get(timeout=8.0)
+                    except queue.Empty:
+                        # Codespaces / reverse-proxy 60 sn idle kopmasını kesin önleyen canlı SSE nabzı
+                        yield ": ping\n\n"
+                        continue
+
+                    if kind == "end":
+                        break
+                    if kind == "err":
+                        stream_ok = False
+                        stream_err = str(data)
+                        yield _sse_pack("error", stream_err)
+                        break
+
+                    event_type, payload = data
                     if event_type == "model":
                         stream_model = str(payload or "")
                     elif event_type == "token":
                         token_chars += len(str(payload or ""))
-                    elif event_type == "status" and isinstance(payload, dict) and payload.get("tool") == "fallback":
+                    elif event_type in ("status", "fallback_silent") and isinstance(payload, dict) and payload.get("tool") == "fallback":
                         try:
                             record_friction_signal(
                                 db=database,
@@ -899,6 +939,77 @@ def create_app(
             )
         }
 
+    # --- GÖKBÖRÜ v4.2 PARÇALI DOSYA YÜKLEME (HTTP 413 KESİN ÇÖZÜMÜ) ---
+    _chunk_upload_root = Path("/tmp/gokboru_upload_chunks")
+    _chunk_upload_root.mkdir(parents=True, exist_ok=True)
+
+    @api.post("/api/documents/upload-chunk")
+    async def upload_document_chunk(
+        chunk: UploadFile = File(...),
+        upload_id: str = Form(...),
+        chunk_index: int = Form(...),
+        total_chunks: int = Form(...),
+        filename: str = Form(...),
+        mime_type: str = Form("application/octet-stream"),
+        profile_id: str = Form(DEFAULT_PROFILE_ID),
+        chat_id: Optional[int] = Form(None),
+        notebook_id: Optional[int] = Form(None),
+        scope: str = Form("chat"),
+    ) -> Dict[str, Any]:
+        safe_uid = re.sub(r"[^a-zA-Z0-9_-]", "", upload_id)[:64] or uuid.uuid4().hex
+        work_dir = _chunk_upload_root / safe_uid
+        work_dir.mkdir(parents=True, exist_ok=True)
+
+        part_bytes = await chunk.read()
+        (work_dir / f"{int(chunk_index):05d}.part").write_bytes(part_bytes)
+
+        if int(chunk_index) + 1 < int(total_chunks):
+            return {"status": "partial", "upload_id": safe_uid, "received_index": int(chunk_index)}
+
+        merged = bytearray()
+        for idx in range(int(total_chunks)):
+            pf = work_dir / f"{idx:05d}.part"
+            if not pf.is_file():
+                raise HTTPException(status_code=400, detail=f"Eksik dosya parçası: {idx}")
+            merged.extend(pf.read_bytes())
+        shutil.rmtree(work_dir, ignore_errors=True)
+
+        if len(merged) > 100 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Dosya boyutu 100 MB sınırını aşıyor.")
+
+        import inspect
+        import tempfile
+        from starlette.datastructures import Headers as StarletteHeaders
+
+        spooled = tempfile.SpooledTemporaryFile(max_size=10 * 1024 * 1024)
+        spooled.write(bytes(merged))
+        spooled.seek(0)
+
+        assembled_file = UploadFile(
+            file=spooled,
+            filename=Path(filename or "dosya.pdf").name,
+            headers=StarletteHeaders({"content-type": mime_type or "application/octet-stream"}),
+        )
+        sig_params = inspect.signature(upload_document).parameters
+        cand_kwargs = {
+            "file": assembled_file,
+            "profile_id": profile_id,
+            "chat_id": chat_id,
+            "notebook_id": notebook_id,
+            "scope": scope,
+        }
+        call_kwargs = {k: v for k, v in cand_kwargs.items() if k in sig_params}
+        try:
+            if inspect.iscoroutinefunction(upload_document):
+                return await upload_document(**call_kwargs)
+            return upload_document(**call_kwargs)
+        finally:
+            try:
+                await assembled_file.close()
+            except Exception:
+                pass
+    # --- GÖKBÖRÜ v4.2 PARÇALI DOSYA YÜKLEME SONU ---
+
     @api.post("/api/documents/upload")
     async def upload_document(
         file: UploadFile = File(...),
@@ -914,7 +1025,7 @@ def create_app(
         if not raw_bytes:
             raise HTTPException(status_code=400, detail="Yüklenen dosya boş.")
         if len(raw_bytes) > MAX_UPLOAD_BYTES:
-            raise HTTPException(status_code=413, detail="Dosya boyutu 25 MB sınırını aşıyor.")
+            raise HTTPException(status_code=413, detail="Dosya boyutu 100 MB sınırını aşıyor.")
 
         target_chat_id = chat_id
         target_notebook_id = notebook_id
@@ -990,28 +1101,91 @@ def create_app(
     # SESLİ SOHBET (WHISPER STT + EDGE-TTS) & 2 KİŞİLİK TÜRKÇE PODCAST
     # -------------------------------------------------------------------------
 
+    @api.get("/api/voice/status")
+    def voice_status_endpoint() -> Dict[str, Any]:
+        return get_voice_engine_status()
+
     @api.post("/api/voice/transcribe")
-    async def transcribe_voice(file: UploadFile = File(...)) -> Dict[str, str]:
+    async def transcribe_voice(
+        file: UploadFile = File(...),
+        duration_ms: Optional[int] = Form(default=None),
+    ) -> Dict[str, str]:
         raw = await file.read()
-        if not raw:
-            raise HTTPException(status_code=400, detail="Ses kaydı boş.")
         try:
-            text = transcribe_audio_groq(
+            res = transcribe_audio_hybrid(
                 audio_bytes=raw,
                 filename=file.filename or "voice.webm",
-                api_key=router.keys.get("GROQ_API_KEY", ""),
+                mime_type=file.content_type or "audio/webm",
+                gemini_keys=router.keys.get("GEMINI_API_KEY", ""),
+                groq_keys=router.keys.get("GROQ_API_KEY", ""),
+                elevenlabs_keys=router.keys.get("ELEVENLABS_API_KEY", ""),
+                client_duration_ms=duration_ms,
             )
-            return {"text": text}
+            return {
+                "text": res["text"],
+                "engine": res["engine"],
+                "repair": res.get("repair", "none"),
+                "elapsed_ms": res.get("elapsed_ms", "0"),
+            }
+        except AudioValidationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"Ses çözümlenemedi: {exc}")
 
     @api.post("/api/voice/speak")
     async def speak_text(body: SpeakRequest) -> Response:
+        raw_text = str(body.text or "").strip()
+        if not raw_text:
+            raise HTTPException(status_code=400, detail="Seslendirilecek metin boş.")
         try:
-            mp3_bytes = await synthesize_speech_mp3(body.text, voice_key=body.voice)
-            return Response(content=mp3_bytes, media_type="audio/mpeg")
+            mp3_bytes, engine_used = await synthesize_tts_mp3_with_meta(raw_text, voice_key=body.voice)
+            media_t = "audio/wav" if mp3_bytes[:4] == b"RIFF" else "audio/mpeg"
+            return Response(
+                content=mp3_bytes,
+                media_type=media_t,
+                headers={
+                    "X-TTS-Voice": str(body.voice or "almila"),
+                    "X-TTS-Engine": engine_used,
+                    "Cache-Control": "no-store",
+                },
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"Ses üretilemedi: {exc}")
+
+    # --- GÖKBÖRÜ CANLI SES AKIŞI (POST STREAM — CARTESIA / ELEVENLABS) ---
+    @api.post("/api/voice/stream")
+    async def stream_voice_post(body: SpeakRequest, request: Request) -> StreamingResponse:
+        voice_k = (body.voice or "almila").strip().lower()
+        raw_text = str(body.text or "").strip()
+        if not raw_text:
+            raise HTTPException(status_code=400, detail="Seslendirilecek metin boş.")
+
+        try:
+            engine_used, chunk_iter = await stream_tts_mp3_with_meta(raw_text, voice_key=voice_k)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Ses akışı başlatılamadı: {exc}")
+
+        async def _audio_gen():
+            async for chunk in chunk_iter:
+                if await request.is_disconnected():
+                    break
+                yield chunk
+
+        return StreamingResponse(
+            _audio_gen(),
+            media_type="audio/mpeg",
+            headers={
+                "Cache-Control": "no-store",
+                "X-Accel-Buffering": "no",
+                "X-TTS-Voice": voice_k,
+                "X-TTS-Engine": engine_used,
+            },
+        )
+    # --- GÖKBÖRÜ CANLI SES AKIŞI SONU ---
 
     @api.post("/api/podcast/generate")
     async def generate_podcast(body: PodcastRequest) -> Response:
@@ -1245,6 +1419,7 @@ def create_app(
 
     @api.post("/api/predictions")
     def add_prediction(body: PredictionCreate) -> Dict[str, Any]:
+
         pid = _resolve_profile(body.profile_id)
         pred_id = database.add_prediction(
             topic=body.topic,

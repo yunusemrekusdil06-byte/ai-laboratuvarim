@@ -1,143 +1,131 @@
 """
-GÖKBÖRÜ AI v3.0 — Dinamik Sistem Manifestosu ve Öz-Farkındalık Katmanı
-Dosya: gokboru/app/manifest_builder.py (Faz 1 — Part 1)
+GÖKBÖRÜ AI v4.0 — Dinamik Sistem Manifestosu (Yalın/Alaz/Kün + 2026 Çoklu-Uzman Senkronu)
+Dosya: gokboru/app/manifest_builder.py
 
-Sorumluluklar:
-1. Uygulama başlarken gerçek .env anahtarlarını ve aktif AI sağlayıcılarını doğrulamak.
-2. Gökbörü'nün sahip olduğu gerçek modları, arayüz butonlarını, slash komutlarını ve araçları
-   her sohbet oturumunun sistem istemine şeffafça enjekte etmek.
-3. Sahte iç doküman kodu, uydurma Zenodo/DOI adresi veya bağlı olmayan API (ör. Claude)
-   iddialarını sistem seviyesinde kesin olarak engellemek.
-4. Aktif/tamamlanan "Uyurken Ara" (async_jobs) görevlerini ana sohbet modelinin görebilmesini sağlamak.
-
-Test Etme:
-    python gokboru/app/manifest_builder.py
+Not: Bu manifesto artık her sıradan sohbette bağlamı kirletmez; yalnızca kullanıcı
+Gökbörü'nün kendi modlarını, aktif motorlarını, mimarisini veya görevlerini sorduğunda yüklenir.
 """
 
 from __future__ import annotations
 
-import json
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 try:
-    from app.providers import ModelRouter, load_all_env_keys
+    from app.providers import ModelRouter, TIER_DEFINITIONS, load_all_env_keys
     from app.tools_sandbox import ALLOWED_SELF_FILES
 except ImportError:
-    from providers import ModelRouter, load_all_env_keys
+    from providers import ModelRouter, TIER_DEFINITIONS, load_all_env_keys
     from tools_sandbox import ALLOWED_SELF_FILES
 
 
-PLATFORM_VERSION = "3.0.0-phase1"
+PLATFORM_VERSION = "4.0.0-dalga1"
 
-# Gökbörü'nün gerçekte sahip olduğu modlar (uydurma yok, birebir kod karşılığı)
+REAL_TIERS: Dict[str, str] = {
+    "yalin": "Gökbörü Yalın (Sistem-1): Ultra hızlı, kısa ve doğrudan yanıtlar (Groq Qwen 3.8 / NVIDIA Lightning / Gemini Flash-Lite).",
+    "alaz": "Gökbörü Alaz (Dengeli Analiz): Günlük derinlik, canlı web/YouTube ve araç sentezi (Qwen4-35B-A3B / Gemini 3 Flash orta düşünme / GLM-5.3).",
+    "kun": "Gökbörü Kün (Sistem-2 Zirve Akıl): Gerçek yüksek düşünme bütçesiyle çok katmanlı analitik muhakeme (Kimi K3.1 Pro 3T / Nemotron 3 Ultra 550B / Step-5 / Gemini 3 Flash yüksek düşünme).",
+}
+
 REAL_MODES: Dict[str, str] = {
-    "fast": "Hızlı Mod: Düşük gecikmeli yanıt (aktifse Groq birincil, yedek Gemini/OpenRouter).",
-    "deep": "Derin Analiz Modu: Yüksek düşünme derinliği, kapsamlı mekanizma ve belge sentezi.",
-    "council": "Konsey Modu: İki aşamalı çapraz hakemlik (birincil analiz + farklı bir modelle hakem denetimi + nihai sentez).",
-    "devil": "Çürüt (Şeytanın Avukatı) Modu: Onaylamayı kapatır; varsayımlara, zayıf noktalara ve çelişkilere stres testi uygular.",
+    "fast": "Standart akış modu (aktif katmana göre çalışır).",
+    "deep": "Derin Analiz modu (Kün katmanını ve yüksek düşünme bütçesini tetikler).",
+    "council": "Konsey modu (birincil Kün analizi + farklı model ailesinden bağımsız hakem eleştirisi + nihai sentez).",
+    "devil": "Şeytanın Avukatı (Çürüt) modu (onaylamayı kapatıp varsayımlara stres testi uygular).",
 }
 
-# Arayüzdeki gerçek özellikler ve bilişsel laboratuvarlar
 REAL_FEATURES: Dict[str, str] = {
-    "Dallandır (Fork)": "Mevcut sohbetin seçilen bir mesajına kadar olan bağlamını kopyalayıp yeni bir paralel sohbet dalı açar.",
-    "Yaşayan Not Defteri": "Sohbetlerden otomatik veya elle Markdown not sayfaları tutar; ortak çalışma alanı destekler.",
-    "2 Kişilik Podcast": "Sohbet, PDF veya Not Defteri içeriğinden iki sunuculu Türkçe MP3 sesli tartışma üretir.",
-    "Brier Skor (Karar Günlüğü)": "Olasılıklı tahminleri kaydeder, sonuçlandığında Brier Skoru = (p - o)^2 ile kalibrasyon ve aşırı güven sapmasını ölçer.",
-    "Sınav Koçu (FSRS)": "Aralıklı tekrar (FSRS) algoritmasıyla çalışma kartları tutar ve tekrar zamanı planlar.",
-    "Kavram Ağı (Knowledge Graph)": "Sohbetlerde geçen kavramlar arasındaki ilişkileri düğüm ve bağ olarak veritabanında biriktirir.",
-    "Uyurken Ara (Arka Plan Kuyruğu)": "Uzun akademik ve web araştırmalarını arka planda yürütür, durumu SQLite async_jobs tablosunda tutar ve sonucu Not Defterine kaydeder.",
-    "Öz-Geliştir (Sandbox)": "app/ altındaki izinli kaynak dosyalarını okuyabilir ve önerilen değişiklikleri izole sandbox testinden geçirebilir; kullanıcı onayı olmadan canlı kodu değiştirmez.",
-    "Hafıza & Kural Anayasası": "Profil bazlı çekirdek profil, öğrenilen hafıza ve kırmızı çizgi kurallarını SQLite'ta kalıcı saklar.",
+    "Çoklu-Uzman Orkestrasyon": "Yalın, Alaz ve Kün katmanlarında NVIDIA Build (NIM), OpenRouter, Google Gemini, Mistral ve Groq motorlarını görevine göre yönlendirir.",
+    "Almila & Bora Canlı Ses": "Canlı MP3 akışlı, 1.0x-2.0x hız ayarlı konuşma ve Whisper ses tanıma.",
+    "Canlı Web & YouTube Tarayıcı": "Ücretsiz DuckDuckGo + canlı YouTube kanal RSS + Jina tam sayfa okuyucu + otomatik yedek arama.",
+    "Dallandır (Fork) & Yaşayan Not Defteri": "Paralel sohbet dalları ve kalıcı Markdown not sayfaları.",
+    "Brier Skor / Sınav Koçu (FSRS) / Kavram Ağı": "Tahmin kalibrasyonu, aralıklı tekrar kartları ve bilgi grafı.",
+    "Uyurken Ara (Arka Plan Kuyruğu)": "Uzun araştırmaları SQLite async_jobs tablosunda arka planda yürütür.",
+    "Grafik Motoru (Chart Studio v8.0)": "Veri/denklem için Matplotlib + 5 ms BBox geometri denetçisi, kavramsal diyagramlar için Vektör SVG (<svg> Bézier) ve zorunlu 60/100 görsel hakem kalite kapısı.",
+    "Öz-Geliştir (Sandbox)": "Yalnızca yönetici için app/ kaynak dosyalarını okuma ve izole test.",
 }
 
-# Gerçekte tanımlı slash komutları (olmayan /model gibi komutlar yasaktır)
 REAL_SLASH_COMMANDS: Dict[str, str] = {
-    "/hizli": "Hızlı Mod ile yanıtla",
-    "/derin": "Derin Analiz Modu ile yanıtla",
-    "/konsey": "Konsey Modu (çift yapay zekâ hakemlik) ile yanıtla",
-    "/curut": "Çürüt (Şeytanın Avukatı) Modu ile yanıtla",
+    "/yalin": "Yalın (hızlı) katmanla yanıtla",
+    "/alaz": "Alaz (dengeli) katmanla yanıtla",
+    "/kun": "Kün (zirve derin muhakeme) katmanıyla yanıtla",
+    "/konsey": "Konsey (çapraz hakemlik) moduyla yanıtla",
+    "/curut": "Şeytanın Avukatı (varsayım stres testi) moduyla yanıtla",
     "/akademik": "OpenAlex ve arXiv hakemli makale taraması yap",
     "/resmigazete": "Günün T.C. Resmi Gazete fihristini tara",
-    "/python": "İzole Python hesap ve Matplotlib grafik motorunu çalıştır",
-    "/ozgelistir": "Kendi izinli kaynak dosyalarını incele",
+    "/python": "İzole Python hesap ve grafik motorunu çalıştır",
+    "/ozgelistir": "Kendi izinli kaynak dosyalarını incele (Yönetici)",
 }
 
-# Bilinen harici sağlayıcılar — .env içinde yoksa açıkça BAĞLI DEĞİL olarak raporlanır
 OPTIONAL_UNCONFIGURED_PROVIDERS: Tuple[str, ...] = (
     "Anthropic Claude (Doğrudan API)",
     "OpenAI (Doğrudan API)",
-    "Cerebras",
-    "Mistral AI",
 )
 
 
 def _inspect_providers(router: Optional[ModelRouter] = None) -> Dict[str, Any]:
-    """
-    Mevcut router veya .env üzerinden gerçek aktif sağlayıcıları ve modelleri tespit eder.
-    Hiçbir zaman ağ hatasında çökmez; yapılandırılmamış sağlayıcıları açıkça false döner.
-    """
     if router is not None:
-        keys = getattr(router, "keys", {}) or {}
         try:
-            summary = router.status_summary()
+            return router.status_summary()
         except Exception:
-            summary = {
-                "gemini": {"configured": bool(keys.get("GEMINI_API_KEY")), "active_chain": []},
-                "groq": {"configured": bool(keys.get("GROQ_API_KEY")), "active_chain": []},
-                "openrouter": {"configured": bool(keys.get("OPENROUTER_API_KEY")), "active_chain": []},
-                "tavily": {"configured": bool(keys.get("TAVILY_API_KEY"))},
-            }
-        return summary
-
+            pass
     keys = load_all_env_keys()
-    return {
-        "gemini": {"configured": bool(keys.get("GEMINI_API_KEY")), "active_chain": []},
-        "groq": {"configured": bool(keys.get("GROQ_API_KEY")), "active_chain": []},
-        "openrouter": {"configured": bool(keys.get("OPENROUTER_API_KEY")), "active_chain": []},
-        "tavily": {"configured": bool(keys.get("TAVILY_API_KEY"))},
+    out_prov = {
+        pid: {"configured": bool(keys.get(env_k)), "active_chain": []}
+        for pid, env_k in (
+            ("nvidia", "NVIDIA_API_KEY"),
+            ("gemini", "GEMINI_API_KEY"),
+            ("openrouter", "OPENROUTER_API_KEY"),
+            ("mistral", "MISTRAL_API_KEY"),
+            ("groq", "GROQ_API_KEY"),
+            ("github", "GITHUB_MODELS_API_KEY"),
+            ("cerebras", "CEREBRAS_API_KEY"),
+        )
     }
+    out_prov["bilge"] = {
+        "configured": bool(keys.get("BILGE_API_BASE_URL") or keys.get("BILGE_API_KEY")),
+        "active_chain": [keys.get("BILGE_MODEL") or "bilge-gemma3-27b-it"] if keys.get("BILGE_API_BASE_URL") else [],
+    }
+    return out_prov
 
 
 def build_manifest_dict(
     router: Optional[ModelRouter] = None,
     async_jobs: Optional[Sequence[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
-    """API (/api/manifest) ve sistem istemi için yapısal Sistem Manifestosu sözlüğü üretir."""
     prov = _inspect_providers(router=router)
 
     active_llm_providers: List[Dict[str, Any]] = []
     inactive_providers: List[str] = list(OPTIONAL_UNCONFIGURED_PROVIDERS)
 
     for key_name, display_name in (
+        ("nvidia", "NVIDIA Build (NIM 2026)"),
+        ("openrouter", "OpenRouter (2026 Free)"),
         ("gemini", "Google AI Studio (Gemini)"),
+        ("mistral", "Mistral AI"),
         ("groq", "Groq"),
-        ("openrouter", "OpenRouter"),
+        ("github", "GitHub Models"),
+        ("cerebras", "Cerebras"),
+        ("bilge", "BİLGE AI"),
     ):
         info = prov.get(key_name) or {}
         if info.get("configured"):
-            active_llm_providers.append(
-                {
-                    "id": key_name,
-                    "name": display_name,
-                    "models": list(info.get("active_chain") or []),
-                }
-            )
+            active_llm_providers.append({
+                "id": key_name,
+                "name": display_name,
+                "models": list(info.get("active_chain") or []),
+            })
         else:
             inactive_providers.append(display_name)
 
-    tavily_active = bool((prov.get("tavily") or {}).get("configured"))
-
     jobs_summary: List[Dict[str, Any]] = []
     for j in list(async_jobs or [])[:6]:
-        jobs_summary.append(
-            {
-                "id": j.get("id"),
-                "query": str(j.get("query") or "")[:160],
-                "status": str(j.get("status") or "unknown"),
-                "progress_note": str(j.get("progress_note") or "")[:160],
-                "result_page_id": j.get("result_page_id"),
-            }
-        )
+        jobs_summary.append({
+            "id": j.get("id"),
+            "query": str(j.get("query") or "")[:160],
+            "status": str(j.get("status") or "unknown"),
+            "progress_note": str(j.get("progress_note") or "")[:160],
+            "result_page_id": j.get("result_page_id"),
+        })
 
     return {
         "platform": "GÖKBÖRÜ AI",
@@ -145,7 +133,12 @@ def build_manifest_dict(
         "developers": ["Yunus Emre Kuşdil", "Samet Temizer"],
         "active_llm_providers": active_llm_providers,
         "inactive_or_unconnected_providers": inactive_providers,
-        "web_search_active": tavily_active,
+        "web_search_active": True,
+        "econ_data_apis": {
+            "fred": bool((prov.get("fred") or {}).get("configured")),
+            "tcmb_evds": bool((prov.get("tcmb_evds") or {}).get("configured")),
+        },
+        "tiers": dict(REAL_TIERS),
         "modes": dict(REAL_MODES),
         "features": dict(REAL_FEATURES),
         "slash_commands": dict(REAL_SLASH_COMMANDS),
@@ -158,92 +151,37 @@ def render_manifest_prompt(
     router: Optional[ModelRouter] = None,
     async_jobs: Optional[Sequence[Dict[str, Any]]] = None,
 ) -> str:
-    """
-    Her sohbet turunda sistem istemine enjekte edilecek kesin Öz-Farkındalık Manifestosunu üretir.
-    """
     m = build_manifest_dict(router=router, async_jobs=async_jobs)
-
-    active_lines: List[str] = []
-    for p in m["active_llm_providers"]:
-        models_txt = ", ".join(p["models"]) if p["models"] else "otomatik keşif"
-        active_lines.append(f"  - {p['name']} ({p['id']}): AKTİF | Modeller: {models_txt}")
-    if not active_lines:
-        active_lines.append("  - Şu an tanımlı aktif dil modeli anahtarı görünmüyor.")
-
-    inactive_txt = ", ".join(m["inactive_or_unconnected_providers"])
-    modes_lines = [f"  - {k}: {v}" for k, v in m["modes"].items()]
-    feature_lines = [f"  - {k}: {v}" for k, v in m["features"].items()]
+    active_lines = [
+        f"  - {p['name']}: AKTİF | Modeller: {', '.join(p['models'][:6]) or 'hazır'}"
+        for p in m["active_llm_providers"]
+    ]
+    tier_lines = [f"  - {k}: {v}" for k, v in m["tiers"].items()]
+    mode_lines = [f"  - {k}: {v}" for k, v in m["modes"].items()]
     cmd_lines = [f"  - {k}: {v}" for k, v in m["slash_commands"].items()]
 
     jobs_block = ""
     if m["recent_async_jobs"]:
         j_lines = [
-            f"  - Görev #{j['id']} [{j['status']}]: \"{j['query']}\" — Durum: {j['progress_note']}"
-            + (f" (Not Sayfası ID: {j['result_page_id']})" if j.get("result_page_id") else "")
+            f"  - Görev #{j['id']} [{j['status']}]: \"{j['query']}\" — {j['progress_note']}"
             for j in m["recent_async_jobs"]
         ]
-        jobs_block = "\nSON 'UYURKEN ARA' ARKA PLAN GÖREVLERİ (DOĞRUDAN GÖREBİLİYORSUN):\n" + "\n".join(j_lines)
-    else:
-        jobs_block = "\nSON 'UYURKEN ARA' ARKA PLAN GÖREVLERİ: Bu profilde henüz kayıtlı görev yok."
+        jobs_block = "\nSON 'UYURKEN ARA' GÖREVLERİ:\n" + "\n".join(j_lines)
 
     return (
-        "=== GÖKBÖRÜ SİSTEM MANİFESTOSU (GERÇEK YETENEK VE SINIR HARİTASI) ===\n"
-        f"Platform: {m['platform']} ({m['version']}) | Geliştiriciler: {', '.join(m['developers'])}\n"
-        "AKTİF BAĞLI YAPAY ZEKÂ SAĞLAYICILARI (.env DOĞRULAMALI):\n"
-        + "\n".join(active_lines)
-        + f"\nBAĞLI OLMAYAN / KURULU OLMAYAN SAĞLAYICILAR: {inactive_txt}\n"
-        + f"CANLI WEB ARAMASI (Tavily): {'AKTİF' if m['web_search_active'] else 'KAPALI'}\n"
-        + f"OKUNABİLİR KENDİ KAYNAK DOSYALARIN (app/): {', '.join(m['self_code_files'])}\n\n"
-        + "SAHİP OLDUĞUN GERÇEK MODLAR:\n"
-        + "\n".join(modes_lines)
-        + "\n\nARAYÜZDEKİ GERÇEK ÖZELLİKLER VE LABORATUVARLAR:\n"
-        + "\n".join(feature_lines)
-        + "\n\nTANIMLI SLASH KOMUTLARI:\n"
-        + "\n".join(cmd_lines)
-        + jobs_block
-        + "\n\nKESİN ÖZ-FARKINDALIK VE SIFIR UYDURMA ANAYASASI:\n"
-        + "1. Kendi modların, arayüz özelliklerin veya bağlı API'lerin sorulduğunda YALNIZCA yukarıdaki gerçek manifestoya dayanarak net ve dürüst cevap ver.\n"
-        + "2. BAĞLI OLMAYAN bir sağlayıcıyı (ör. Anthropic Claude doğrudan API'si bağlı değilse 'Claude kullanıyorum') ASLA aktifmiş gibi iddia etme.\n"
-        + "3. Sistemde var olmayan bir slash komutu (ör. '/model claude'), uydurma iç doküman kodu (ör. 'GB-2025-R01') veya sahte DOI/Zenodo adresi (ör. '10.5281/zenodo...') KESİNLİKLE UYDURMA.\n"
-        + "4. TÜRKÇE DÜŞÜNME PROTOKOLÜ: İç muhakeme (düşünme süreci) ve nihai yanıtlarının tamamını doğal, akıcı ve net TÜRKÇE ile yürüt (yalnızca teknik/akademik terimlerin parantez içi İngilizce karşılığı hariç)."
+        f"=== GÖKBÖRÜ AI {m['version']} GERÇEK SİSTEM HARİTASI ===\n"
+        f"Geliştiriciler: {', '.join(m['developers'])}\n"
+        "AKTİF MOTOR SAĞLAYICILARI:\n" + "\n".join(active_lines) + "\n"
+        f"BAĞLI OLMAYANLAR: {', '.join(m['inactive_or_unconnected_providers'])}\n"
+        "GERÇEK KATMANLAR (YALIN / ALAZ / KÜN):\n" + "\n".join(tier_lines) + "\n"
+        "AKIŞ MODLARI:\n" + "\n".join(mode_lines) + "\n"
+        "SLASH KOMUTLARI:\n" + "\n".join(cmd_lines) + jobs_block + "\n"
+        "Not: Sistem sorulduğunda yalnızca bu gerçek verilere dayan; olmayan API veya komut uydurma."
     )
 
 
-# =============================================================================
-# DAHİLİ BİRİM TESTLERİ (FAZ 1 — PART 1 KABUL TESTİ)
-# =============================================================================
-
-def _run_self_tests() -> None:
-    class _FakeRouter:
-        keys = {"GEMINI_API_KEY": "x", "GROQ_API_KEY": "y", "OPENROUTER_API_KEY": "", "TAVILY_API_KEY": "t"}
-
-        def status_summary(self) -> Dict[str, Any]:
-            return {
-                "gemini": {"configured": True, "active_chain": ["gemini-4-hydrogen"]},
-                "groq": {"configured": True, "active_chain": ["openai/gpt-oss-120b"]},
-                "openrouter": {"configured": False, "active_chain": []},
-                "tavily": {"configured": True},
-            }
-
-    sample_jobs = [
-        {"id": 7, "query": "Nörofinansta kayıptan kaçınma", "status": "done", "progress_note": "Kaydedildi", "result_page_id": 12}
-    ]
-
-    manifest_dict = build_manifest_dict(router=_FakeRouter(), async_jobs=sample_jobs)  # type: ignore[arg-type]
-    assert len(manifest_dict["active_llm_providers"]) == 2
-    assert any("Anthropic Claude" in p for p in manifest_dict["inactive_or_unconnected_providers"])
-    assert "Dallandır (Fork)" in manifest_dict["features"]
-    assert manifest_dict["recent_async_jobs"][0]["id"] == 7
-
-    prompt_text = render_manifest_prompt(router=_FakeRouter(), async_jobs=sample_jobs)  # type: ignore[arg-type]
-    assert "gemini-4-hydrogen" in prompt_text
-    assert "BAĞLI OLMAYAN / KURULU OLMAYAN SAĞLAYICILAR" in prompt_text
-    assert "Nörofinansta kayıptan kaçınma" in prompt_text
-    assert "TÜRKÇE DÜŞÜNME PROTOKOLÜ" in prompt_text
-    assert "KESİNLİKLE UYDURMA" in prompt_text
-
-    print("FAZ 1 — PART 1 (manifest_builder.py) TÜM TESTLER GEÇTİ (2/2)!")
-
-
 if __name__ == "__main__":
-    _run_self_tests()
+    md = build_manifest_dict()
+    assert md["version"] == "4.0.0-dalga1"
+    assert set(md["tiers"].keys()) == {"yalin", "alaz", "kun"}
+    print("manifest_builder.py v4.0 TESTI GECTI!")

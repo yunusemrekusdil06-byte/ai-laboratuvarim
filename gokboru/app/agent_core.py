@@ -1,31 +1,25 @@
 """
-GÖKBÖRÜ AI v3.0 — Çoklu Motor Otonom Ajan, Gökbörü Yalın/Alaz/Kün ve Auto/Manuel Yönlendirici
-Dosya: gokboru/app/agent_core.py (Faz 4 — Part 2 / Eksiksiz Tam Sürüm)
-
-Faz 4 — Part 2 Güncellemeleri:
-1. Gökbörü Yalın / Alaz / Kün (tier) katmanları sistem istemine ve ModelRouter'a bağlandı.
-2. /yalin, /alaz, /kun slash komutları eklendi (mevcut /hizli, /derin, /konsey, /curut korunur).
-3. Abacus AI tarzı Otomatik & Manuel Model Seçici (model_override) stream_reply() akışına eklendi.
-4. Grafik üretim garantisi, alıntı/çoklu-komut koruması, yönetici öz-kod kilidi ve
-   tam kelime sınırlı piyasa filtresi eksiksiz korunur.
-
-Test Etme:
-    python gokboru/app/agent_core.py
+GÖKBÖRÜ AI v7.3 (2/3) — Yazı İçi Doğal Grafik Yerleşimi ([[GRAFIK_1]]),
+Grafik Sonrası Hızlı Yorum Akışı, Sunucu Çift-Mesaj Kilidi ve
+Evrensel Ajanik Grafik Motoru (v7.3) Entegrasyonu.
+Dosya: gokboru/app/agent_core.py
 """
 
 from __future__ import annotations
 
 import json
 import re
-import urllib.error
-import urllib.request
+import threading
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 try:
+    from app.chart_studio import ChartStudio
     from app.db import DEFAULT_PROFILE_ID, DatabaseManager, VALID_MEMORY_CATEGORIES
+    from app.decision_gate import GeminiDecisionGate
     from app.manifest_builder import render_manifest_prompt
     from app.providers import (
         AttachmentPart,
@@ -33,6 +27,7 @@ try:
         ModelRouter,
         TIER_DEFINITIONS,
         load_all_env_keys,
+        pretty_model_label,
     )
     from app.rag_processor import (
         extract_question_numbers,
@@ -51,8 +46,17 @@ try:
         run_python_sandbox,
         search_academic_papers,
     )
+    from app.turkish_quality import (
+        TURKISH_QUALITY_CONSTITUTION,
+        polish_turkish_output,
+        refine_with_bilge_translate,
+        strip_cjk_leakage,
+    )
+    from app.web_search import search_web_multi
 except ImportError:
+    from chart_studio import ChartStudio
     from db import DEFAULT_PROFILE_ID, DatabaseManager, VALID_MEMORY_CATEGORIES
+    from decision_gate import GeminiDecisionGate
     from manifest_builder import render_manifest_prompt
     from providers import (
         AttachmentPart,
@@ -60,6 +64,7 @@ except ImportError:
         ModelRouter,
         TIER_DEFINITIONS,
         load_all_env_keys,
+        pretty_model_label,
     )
     from rag_processor import (
         extract_question_numbers,
@@ -78,11 +83,16 @@ except ImportError:
         run_python_sandbox,
         search_academic_papers,
     )
+    from turkish_quality import (
+        TURKISH_QUALITY_CONSTITUTION,
+        polish_turkish_output,
+        refine_with_bilge_translate,
+        strip_cjk_leakage,
+    )
+    from web_search import search_web_multi
 
 
 TR_TZ = timezone(timedelta(hours=3))
-TAVILY_SEARCH_URL = "https://api.tavily.com/search"
-
 VALID_MODES = {"fast", "deep", "council", "devil"}
 VALID_TIERS = set(TIER_DEFINITIONS.keys())
 
@@ -95,55 +105,22 @@ TR_DAYS = {
     4: "Cuma", 5: "Cumartesi", 6: "Pazar",
 }
 
-ACADEMIC_SIGNALS: Tuple[str, ...] = (
-    "makale", "literatür", "literatur", "atıf", "atif", "doi", "openalex",
-    "arxiv", "hakemli", "akademik kaynak", "paper", "journal", "çalışmalar",
-)
-
-RESMI_GAZETE_SIGNALS: Tuple[str, ...] = (
-    "resmi gazete", "resmî gazete", "resmigazete", "mevzuat değişikliği",
-    "bugünkü kararlar", "vergi tebliğ", "cumhurbaşkanı kararı",
-)
-
-MARKET_SIGNALS: Tuple[str, ...] = (
-    "dolar", "usd", "euro", "eur", "altın", "altin", "ons", "bist", "borsa",
-    "xu100", "s&p", "sp500", "nasdaq", "bitcoin", "btc", "petrol",
-)
-
-PYTHON_SIGNALS: Tuple[str, ...] = (
-    "grafik çiz", "grafiğini çiz", "grafik oluştur", "plot", "matplotlib",
-    "python ile hesapla", "python çalıştır", "regresyon hesapla", "integral",
-    "varyans hesapla", "dağılım çiz", "simülasyon çalıştır", "korelasyon hesapla",
-)
-
-_CHART_NOUN_RE = re.compile(
-    r"(?<![a-zçğıöşü0-9])(?:grafik\w*|grafiğ\w*|eğri\w*|egri\w*|şema\w*|sema\w*|diyagram\w*|"
-    r"keynesyen\s+as|ad[\-\s]?as|is[\-\s]?lm|phillips|lorenz|laffer|solow|"
-    r"arz[\-\s]+talep|dağılım\w*|dagilim\w*|histogram|toplam\s+arz|toplam\s+talep)(?![a-zçğıöşü0-9])"
-)
-_CHART_VERB_RE = re.compile(
-    r"(?<![a-zçğıöşü0-9])(?:çiz\w*|ciz\w*|oluştur\w*|olustur\w*|görselleştir\w*|gorsellestir\w*|plotla\w*)(?![a-zçğıöşü0-9])"
-)
-
-WEB_SIGNALS: Tuple[str, ...] = (
-    "bugün", "yarın", "dün", "güncel", "son dakika", "haber", "hava durumu",
-    "kaç derece", "maç", "kadro", "muhtemel 11", "puan durumu", "tcmb",
-    "faiz kararı", "enflasyon açıklandı", "fiyatı ne kadar", "ne oldu",
-    "son açıklama", "son açıklaması", "2026", "2027",
-)
-
-DOC_SIGNALS: Tuple[str, ...] = (
-    "pdf", "belge", "dosya", "görsel", "fotoğraf", "resim", "ekran görüntüsü",
-    "slayt", "notlarda", "sayfa", "soru", "kodda", "burada ne yazıyor",
-)
-
 SELF_CODE_SIGNALS: Tuple[str, ...] = (
     "kendi kod", "kod mimarin", "kaynak kodun", "kendini geliştir",
     "app/main.py", "app/agent_core.py", "app/db.py", "app/providers.py",
     "app/manifest_builder.py", "app/telemetry_lab.py", "app/tools_sandbox.py",
+    "app/decision_gate.py", "app/chart_studio.py", "app/chart_svg.py", "app/chart_vision.py",
 )
 
-# Slash komutları: (mod, forced_tool, tier)
+_MANIFEST_QUERY_SIGNALS: Tuple[str, ...] = (
+    "hangi model", "hangi api", "modların", "modlarin", "katmanların", "katmanlarin",
+    "yalın", "alaz", "kün", "manifesto", "mimarini", "mimarin", "özelliklerin",
+    "ozelliklerin", "slash komut", "uyurken ara", "arka plan görev", "sağlayıcı",
+    "saglayici", "kendi sistem", "nasıl çalışıyorsun", "nasil calisiyorsun",
+    "kim geliştirdi", "kim gelistirdi", "hangi motor", "bağlı api", "bagli api",
+    "grafik motor", "grafik arac", "çizim arac", "cizim arac", "kalite kapı", "kalite kapi",
+)
+
 SLASH_MAP: Dict[str, Tuple[Optional[str], Optional[str], Optional[str]]] = {
     "/hizli": ("fast", None, "yalin"),
     "/yalin": ("fast", None, "yalin"),
@@ -158,41 +135,48 @@ SLASH_MAP: Dict[str, Tuple[Optional[str], Optional[str], Optional[str]]] = {
     "/ozgelistir": (None, "self_code", None),
 }
 
+_TRIVIAL_GREETING_RE = re.compile(
+    r"^(?:merhaba|selam|selamlar|günaydın|iyi\s+(?:günler|akşamlar|geceler)|"
+    r"nasılsın|naber|teşekkür\w*|sağ\s*ol\w*|tamam|ok|eyvallah|harika|süper)[\s!?.]*$",
+    re.IGNORECASE,
+)
+
 _AUTO_CHAT_TITLE_RE = re.compile(
     r"^(?:yeni sohbet|screenshot[_\-\s].*|img[_\-\s].*|yapistirilan_metin_\d+.*|metin analizi\s*\(.*\))$|"
     r"\.(?:png|jpe?g|webp|gif|pdf|txt|md|csv|py|js|ts|html|css|json|sql)$",
     re.IGNORECASE,
 )
 
+_EXPLICIT_CHART_REQUEST_RE = re.compile(
+    r"(?:grafi[ğg]\w*|e[ğg]ri\w*|diyagram\w*|şema\w*|sema\w*|şekl\w*|sekl\w*|kutu\w*|edgeworth|phillips|is-lm|ad-as|solow|slutsky|lorenz|laffer|histogram|heatmap|ısı haritası|plot|chart)\s*(?:[^\n.?!]{0,45})?(?:çiz|ciz|oluştur|olustur|göster|goster|üret|uret)"
+    r"|(?:bunu|şunu|sunu|aynısını|aynisini|yeniden|temize)\s*(?:[^\n.?!]{0,20})?(?:çiz|ciz)"
+    r"|\b(?:çiz|ciz)(?:er\s*misin|ermisin|sene|elim|ebilir\s*misin|ip\s+göster|ip\s+goster|meni)?\b",
+    re.IGNORECASE,
+)
+
 _EXPLICIT_NORM_TRIGGER_PATTERNS: Tuple[re.Pattern[str], ...] = (
-    re.compile(r"haf[ıi]za(?:ma|na)\s+kaydet(?![a-zçğıöşü])"),
-    re.compile(r"(?:kal[ıi]c[ıi]\s+)?(?:kural|norm)\s+(?:olarak\s+)?(?:kaydet|ekle|yap)(?![a-zçğıöşü])"),
-    re.compile(r"norm\s+haline\s+(?:getir|d[öo]n[üu][şs]t[üu]r)(?![a-zçğıöşü])"),
-    re.compile(r"anayasa(?:ma|na)\s+(?:ekle|kaydet)(?![a-zçğıöşü])"),
-    re.compile(r"k[ıi]rm[ıi]z[ıi]\s+[çc]izgi\s+olarak\s+(?:kaydet|ekle)(?![a-zçğıöşü])"),
+    re.compile(r"haf[ıi]za(?:ma|na)\s+(?:kaydet|ekle|al|yaz|i[şs]le)[a-zçğıöşü]*"),
+    re.compile(r"(?:kal[ıi]c[ıi]\s+)?(?:kural|norm)(?:lar[ıi]na|lara)?\s+(?:olarak\s+)?(?:kaydet|ekle|yap|al|i[şs]le)[a-zçğıöşü]*"),
+    re.compile(r"norm\s+haline\s+(?:getir|d[öo]n[üu][şs]t[üu]r)[a-zçğıöşü]*"),
+    re.compile(r"anayasa(?:ma|na)\s+(?:ekle|kaydet|i[şs]le)[a-zçğıöşü]*"),
+    re.compile(r"k[ıi]rm[ıi]z[ıi]\s+[çc]izgi\s+olarak\s+(?:kaydet|ekle)[a-zçğıöşü]*"),
     re.compile(r"bi[r]?\s*daha\s+(?:hep\s+b[öo]yle|cevaplar[ıi]n[ıi]\s+(?:buna|ona)\s+g[öo]re)"),
     re.compile(r"bundan\s+sonra\s+(?:hep|her\s+zaman|cevaplar[ıi]nda|yan[ıi]tlar[ıi]nda)"),
 )
 
 _NORM_BOILERPLATE_STRIP_PATTERNS: Tuple[re.Pattern[str], ...] = (
     re.compile(
-        r"(?:l[üu]tfen\s+)?(?:[öo]nce\s+)?(?:[şs]u\s+(?:komutu|kural[ıi]|normu|bilgiyi|dedi[ğg]imi)\s+|bu\s+dedi[ğg]imi\s+|bunu\s+|[şs]unu\s+)?"
-        r"haf[ıi]za(?:ma|na)\s+kaydet(?:\s+ve)?",
+        r"(?:l[üu]tfen\s+)?(?:[öo]nce\s+)?(?:[şs]u\s+(?:komutu|kural[ıi]|normu|bilgiyi|dedi[ğg]imi)\s+|bu\s+dedi[ğg]imi\s+|bunlar[ıi]\s+|bunu\s+|[şs]unu\s+)?"
+        r"haf[ıi]za(?:ma|na)\s+(?:kaydet|ekle|al|yaz|i[şs]le)[a-zçğıöşü]*(?:\s+ve)?",
         re.IGNORECASE,
     ),
-    re.compile(
-        r"(?:ve\s+)?bi[r]?\s*daha\s+cevaplar[ıi]n[ıi]\s+(?:buna|ona)\s+g[öo]re\s+(?:ver|yaz|kaydet|olu[şs]tur)",
-        re.IGNORECASE,
-    ),
-    re.compile(r"(?:ve\s+)?bi[r]?\s*daha\s+hep\s+b[öo]yle\s+(?:yap|davran|yaz|ver)", re.IGNORECASE),
-    re.compile(
-        r"(?:bunu\s+|bu\s+dedi[ğg]imi\s+)?(?:kal[ıi]c[ıi]\s+)?(?:kural|norm)\s+(?:olarak\s+)?(?:kaydet|ekle|yap)",
-        re.IGNORECASE,
-    ),
-    re.compile(r"(?:bunu\s+)?norm\s+haline\s+(?:getir|d[öo]n[üu][şs]t[üu]r)", re.IGNORECASE),
-    re.compile(r"(?:bunu\s+)?anayasa(?:ma|na)\s+(?:ekle|kaydet)", re.IGNORECASE),
-    re.compile(r"(?:bunu\s+)?k[ıi]rm[ıi]z[ıi]\s+[çc]izgi\s+olarak\s+(?:kaydet|ekle)", re.IGNORECASE),
-    re.compile(r"\b(?:bu\s+dedi[ğg]imi|[şs]u\s+dedi[ğg]imi|dedi[ğg]imi)\s*$", re.IGNORECASE),
+    re.compile(r"(?:ve\s+)?bi[r]?\s*daha\s+cevaplar[ıi]n[ıi]\s+(?:buna|ona)\s+g[öo]re\s+(?:ver|yaz|kaydet|olu[şs]tur)[a-zçğıöşü]*", re.IGNORECASE),
+    re.compile(r"(?:ve\s+)?bi[r]?\s*daha\s+hep\s+b[öo]yle\s+(?:yap|davran|yaz|ver)[a-zçğıöşü]*", re.IGNORECASE),
+    re.compile(r"(?:bunlar[ıi]\s+|bunu\s+|bu\s+dedi[ğg]imi\s+)?(?:kal[ıi]c[ıi]\s+)?(?:kural|norm)(?:lar[ıi]na|lara)?\s+(?:olarak\s+)?(?:kaydet|ekle|yap|al|i[şs]le)[a-zçğıöşü]*", re.IGNORECASE),
+    re.compile(r"(?:bunlar[ıi]\s+|bunu\s+)?norm\s+haline\s+(?:getir|d[öo]n[üu][şs]t[üu]r)[a-zçğıöşü]*", re.IGNORECASE),
+    re.compile(r"(?:bunlar[ıi]\s+|bunu\s+)?anayasa(?:ma|na)\s+(?:ekle|kaydet|i[şs]le)[a-zçğıöşü]*", re.IGNORECASE),
+    re.compile(r"(?:bunlar[ıi]\s+|bunu\s+)?k[ıi]rm[ıi]z[ıi]\s+[çc]izgi\s+olarak\s+(?:kaydet|ekle)[a-zçğıöşü]*", re.IGNORECASE),
+    re.compile(r"\b(?:bu\s+dedi[ğg]imi|[şs]u\s+dedi[ğg]imi|dedi[ğg]imi|bunlar[ıi]|bunu)\s*$", re.IGNORECASE),
 )
 
 _SECONDARY_TASK_TAIL_RE = re.compile(
@@ -205,6 +189,212 @@ _CONVERSATIONAL_NORM_HINTS: Tuple[str, ...] = (
     "ss gönder", "ekran görüntüsü", "görmen için", "dediğimi", "ileride senden",
     "atıyorum", "sana bir", "sende ki", "sendeki",
 )
+
+_MEMORY_GENERIC_TOKENS = {
+    "dosya", "kod", "kodlar", "proje", "projesi", "sistem", "hata", "hatalar",
+    "sorun", "analiz", "incele", "gokboru", "gökbörü", "gemini", "asistan",
+    "kullanici", "kullanıcı", "belge", "metin", "python", "json", "pdf", "txt",
+}
+
+_LEAKED_TOOL_JSON_START_RE = re.compile(
+    r"\{\s*\"(?:action|tool|function|tool_name|name)\"\s*:\s*\"(?:generate_plot|plot|chart|render_chart|draw_chart|python|code_interpreter|execute_python|run_python)\"",
+    re.IGNORECASE,
+)
+_LEAKED_FENCED_TOOL_RE = re.compile(
+    r"```(?:json|python|text)?\s*\{\s*\"(?:action|tool|function|tool_name|name)\"\s*:\s*\"(?:generate_plot|plot|chart|render_chart|draw_chart|python|code_interpreter|execute_python|run_python)\"[\s\S]*?```",
+    re.IGNORECASE,
+)
+
+# Sunucu tarafı çift-mesaj koruması (aynı chat_id + aynı metin 6 sn içinde 2 kez gelirse engeller)
+_DEDUP_LOCK = threading.Lock()
+_RECENT_SUBMISSIONS: Dict[Tuple[int, str], float] = {}
+_DEDUP_WINDOW_SEC = 6.0
+
+
+def _register_or_reject_duplicate(chat_id: int, user_message: str) -> bool:
+    """Yeni istekse True, son 6 saniyede aynı sohbete gelen mükerrer istekse False döndürür."""
+    norm = re.sub(r"\s+", " ", (user_message or "").strip())
+    if not norm:
+        return True
+    key = (int(chat_id), norm[:400])
+    now_m = time.monotonic()
+    with _DEDUP_LOCK:
+        # Eski kayıtları temizle
+        expired = [k for k, ts in _RECENT_SUBMISSIONS.items() if (now_m - ts) > 30.0]
+        for k in expired:
+            _RECENT_SUBMISSIONS.pop(k, None)
+        prev_ts = _RECENT_SUBMISSIONS.get(key)
+        if prev_ts is not None and (now_m - prev_ts) < _DEDUP_WINDOW_SEC:
+            return False
+        _RECENT_SUBMISSIONS[key] = now_m
+        return True
+
+
+def ensure_inline_chart_markers(reply_text: str, plot_count: int) -> str:
+    """
+    Grafik üretildiyse, yanıt metni içinde `[[GRAFIK_1]]` yer tutucusunun
+    doğal akışta (ilk giriş paragrafının ardından) bulunmasını garanti eder.
+    Model zaten `[[GRAFIK_1]]` yazdıysa metne dokunmaz.
+    """
+    text = (reply_text or "").strip()
+    if plot_count <= 0:
+        return text
+    if re.search(r"\[\[GRAFIK_\d+\]\]", text):
+        return text
+
+    markers = "\n\n".join(f"[[GRAFIK_{i}]]" for i in range(1, plot_count + 1))
+    if not text:
+        return markers
+
+    paragraphs = [p for p in re.split(r"\n\s*\n", text) if p.strip()]
+    if len(paragraphs) >= 2:
+        # İlk giriş paragrafı başlık/çok kısaysa 2. paragraftan sonra koy
+        insert_after = 1 if len(paragraphs[0]) >= 90 else min(2, len(paragraphs) - 1)
+        head = "\n\n".join(paragraphs[:insert_after])
+        tail = "\n\n".join(paragraphs[insert_after:])
+        return f"{head}\n\n{markers}\n\n{tail}"
+    return f"{text}\n\n{markers}"
+
+
+def _strip_balanced_json_at(text: str, start_idx: int) -> int:
+    depth = 0
+    in_str = False
+    esc = False
+    n = len(text)
+    for i in range(start_idx, n):
+        ch = text[i]
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+    return n
+
+
+def sanitize_assistant_output(text: str) -> str:
+    if not text:
+        return text
+    cleaned = _LEAKED_FENCED_TOOL_RE.sub("", text)
+    while True:
+        m = _LEAKED_TOOL_JSON_START_RE.search(cleaned)
+        if not m:
+            break
+        end_idx = _strip_balanced_json_at(cleaned, m.start())
+        cleaned = cleaned[: m.start()] + cleaned[end_idx:]
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
+    return cleaned or "Grafik aşağıda oluşturuldu; üzerinde incelemek istediğin noktaları sorabilirsin."
+
+
+class LiveToolCallFilter:
+    """Canlı SSE akışında ham araç JSON sızıntılarını ekrana basmadan yutar."""
+
+    def __init__(self, active: bool = True) -> None:
+        self.active = active
+        self._mode = "normal"
+        self._buf = ""
+        self._depth = 0
+        self._in_str = False
+        self._esc = False
+
+    def feed(self, chunk: str) -> str:
+        if not self.active or not chunk:
+            return chunk
+        out: List[str] = []
+        for ch in chunk:
+            if self._mode == "normal":
+                if ch == "{":
+                    self._mode = "inspect"
+                    self._buf = "{"
+                    self._depth = 1
+                    self._in_str = False
+                    self._esc = False
+                else:
+                    out.append(ch)
+            elif self._mode == "inspect":
+                self._buf += ch
+                self._advance_brace_state(ch)
+                if _LEAKED_TOOL_JSON_START_RE.match(self._buf):
+                    self._mode = "drop"
+                    self._buf = ""
+                    if self._depth == 0:
+                        self._mode = "normal"
+                elif self._depth == 0 or len(self._buf) >= 48:
+                    out.append(self._buf)
+                    self._buf = ""
+                    self._mode = "normal"
+            elif self._mode == "drop":
+                self._advance_brace_state(ch)
+                if self._depth == 0:
+                    self._mode = "normal"
+        return "".join(out)
+
+    def flush(self) -> str:
+        if self._mode == "inspect" and self._buf:
+            res = "" if _LEAKED_TOOL_JSON_START_RE.match(self._buf) else self._buf
+            self._buf = ""
+            self._mode = "normal"
+            return res
+        self._buf = ""
+        self._mode = "normal"
+        return ""
+
+    def _advance_brace_state(self, ch: str) -> None:
+        if self._in_str:
+            if self._esc:
+                self._esc = False
+            elif ch == "\\":
+                self._esc = True
+            elif ch == '"':
+                self._in_str = False
+            return
+        if ch == '"':
+            self._in_str = True
+        elif ch == "{":
+            self._depth += 1
+        elif ch == "}":
+            self._depth = max(0, self._depth - 1)
+
+
+_STREAM_SECRET_RE = re.compile(
+    r"(AIza[0-9A-Za-z_\-]{20,}|gsk_[0-9A-Za-z]{20,}|nvapi-[0-9A-Za-z_\-]{20,}|"
+    r"sk-[A-Za-z0-9_\-]{20,}|ghp_[A-Za-z0-9]{20,}|Bearer\s+[A-Za-z0-9._\-]{16,})"
+)
+
+
+_TRACE_RE = re.compile(
+    r"(Traceback \(most recent call last\):[^\n]*|\b[A-Za-z_]*(?:Error|Exception)\s*:[^\n]*|File \"[^\"]+\", line \d+[^\n]*)"
+)
+_TRACE_PLACEHOLDER = "Teknik bir adımda sorun aşıldı; alternatif yol deneniyor"
+
+
+def redact_stream_text(text: str) -> str:
+    """Canlı düşünme/durum akışına API anahtarı benzeri dizilerin ve ham Python hata izlerinin düşmesini engeller."""
+    if not text:
+        return text
+    return _TRACE_RE.sub("", _STREAM_SECRET_RE.sub("[gizli-anahtar]", text))
+
+
+def _safe_step_text(text: Any, limit: int = 160) -> str:
+    """Kullanıcıya gösterilecek adım metnini temizler (anahtar, ham JSON/dict parçası, hata izi, satır sonu)."""
+    raw = str(text or "")
+    if _TRACE_RE.search(raw):
+        return _TRACE_PLACEHOLDER
+    t = redact_stream_text(raw)
+    t = re.sub(r"\{[^{}]*\}", " ", t)
+    t = re.sub(r"[`\r\n\t]+", " ", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return t[:limit]
 
 
 def format_turkish_datetime(now: Optional[datetime] = None) -> str:
@@ -235,47 +425,6 @@ def _strip_quoted_lines(text: str) -> str:
     return own
 
 
-def has_market_signal(q_norm: str) -> bool:
-    if not q_norm:
-        return False
-    for sig in MARKET_SIGNALS:
-        pattern = rf"(?<![a-zçğıöşü0-9]){re.escape(sig)}(?![a-zçğıöşü0-9])"
-        if re.search(pattern, q_norm):
-            return True
-    return False
-
-
-def has_python_signal(q_norm: str) -> bool:
-    if not q_norm:
-        return False
-    if any(sig in q_norm for sig in PYTHON_SIGNALS):
-        return True
-    if _CHART_NOUN_RE.search(q_norm) and _CHART_VERB_RE.search(q_norm):
-        return True
-    return False
-
-# --- Grafik Tetikleyici Genisletmesi (Faz 7) ---
-_EXPLICIT_GRAPH_RE_V7 = re.compile(
-    r"(?<![a-zçğıöşü0-9])(?:"
-    r"grafik(?:le|li|leri|ler|ini|i)?|grafiğ(?:i|ini|iyle|inde|inden)|"
-    r"diyagram(?:ı|ını|ıyla|la|li)?|şema(?:sı|sını|sıyla|la)?|sema(?:si|sini|siyla|la)?"
-    r")(?![a-zçğıöşü0-9])"
-)
-_CHART_VERB_EXT_V7 = re.compile(
-    r"(?<![a-zçğıöşü0-9])(?:göster\w*|goster\w*|açıkla\w*|acikla\w*|anlat\w*|"
-    r"ekle\w*|sun\w*|hazırla\w*|hazirla\w*|karşılaştır\w*|karsilastir\w*|analiz)(?![a-zçğıöşü0-9])"
-)
-_orig_has_python_signal_v7 = has_python_signal
-def has_python_signal(q_norm: str) -> bool:
-    if _orig_has_python_signal_v7(q_norm):
-        return True
-    if _EXPLICIT_GRAPH_RE_V7.search(q_norm):
-        return True
-    if _CHART_NOUN_RE.search(q_norm) and _CHART_VERB_EXT_V7.search(q_norm):
-        return True
-    return False
-
-
 def should_auto_rename_chat(existing_title: Optional[str]) -> bool:
     t = (existing_title or "").strip()
     if not t:
@@ -283,42 +432,49 @@ def should_auto_rename_chat(existing_title: Optional[str]) -> bool:
     return _AUTO_CHAT_TITLE_RE.search(t) is not None
 
 
+def _needs_system_manifest(user_message: str, use_self_code: bool = False, gate_hint: bool = False) -> bool:
+    if use_self_code or gate_hint:
+        return True
+    q_low = turkish_lower(_strip_quoted_lines(user_message) or user_message)
+    return any(sig in q_low for sig in _MANIFEST_QUERY_SIGNALS)
+
+
+def has_memory_save_intent(user_message: str) -> bool:
+    _, own_text = _split_quote_and_own(user_message)
+    low = turkish_lower(re.sub(r"\s+", " ", own_text))
+    return any(pat.search(low) for pat in _EXPLICIT_NORM_TRIGGER_PATTERNS)
+
+
 def extract_explicit_norm_rule(user_message: str) -> Optional[str]:
     quoted_body, own_text = _split_quote_and_own(user_message)
     raw = re.sub(r"\s+", " ", own_text)
     if len(raw) < 10:
         return None
-
     low = turkish_lower(raw)
     if not any(pat.search(low) for pat in _EXPLICIT_NORM_TRIGGER_PATTERNS):
         return None
-
     if ":" in raw:
         before_colon, after_colon = raw.split(":", 1)
         if any(pat.search(turkish_lower(before_colon)) for pat in _EXPLICIT_NORM_TRIGGER_PATTERNS):
             cand = after_colon.strip().strip("\"'“”")
             if len(cand) >= 8 and not any(pat.search(turkish_lower(cand)) for pat in _EXPLICIT_NORM_TRIGGER_PATTERNS):
                 return cand[:450]
-
     quoted_inline = re.search(r'["“]([^"”]{8,400})["”]', raw)
     if quoted_inline:
         cand = quoted_inline.group(1).strip()
         if cand:
             return cand[:450]
-
     cleaned = raw
     for pat in _NORM_BOILERPLATE_STRIP_PATTERNS:
         cleaned = pat.sub(" ", cleaned)
     cleaned = _SECONDARY_TASK_TAIL_RE.sub("", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,.;:-—–\"'“”")
     cleaned = re.sub(r"^(?:ve|de|da|ki|önce|sonra|sonrada)\s+", "", cleaned, flags=re.IGNORECASE).strip(" ,.;:-—–")
-    cleaned = re.sub(r"\s+(?:ve|de|da|bunu|önce|sonra)$", "", cleaned, flags=re.IGNORECASE).strip(" ,.;:-—–")
-
+    cleaned = re.sub(r"\s+(?:ve|de|da|bunu|bunları|önce|sonra)$", "", cleaned, flags=re.IGNORECASE).strip(" ,.;:-—–")
     if len(cleaned) < 8:
         if quoted_body and len(quoted_body) >= 10:
             return quoted_body[:450]
         return None
-
     return cleaned[:450]
 
 
@@ -327,10 +483,6 @@ def parse_slash_command(
     current_mode: str = "fast",
     current_tier: Optional[str] = None,
 ) -> Tuple[str, str, Dict[str, bool], Optional[str]]:
-    """
-    Mesaj başındaki slash komutlarını (/yalin, /alaz, /kun, /konsey, /python vb.) ayrıştırır.
-    Dönüş: (temiz_mesaj, aktif_mod, zorunlu_araçlar, aktif_katman)
-    """
     text = (user_message or "").strip()
     mode = current_mode if current_mode in VALID_MODES else "fast"
     tier = current_tier.strip().lower() if (current_tier and current_tier.strip().lower() in VALID_TIERS) else None
@@ -356,13 +508,32 @@ def parse_slash_command(
 class ToolPlan:
     use_documents: bool = False
     use_web: bool = False
+    use_youtube: bool = False
+    web_queries: List[str] = field(default_factory=list)
     use_academic: bool = False
     use_market: bool = False
     use_resmi_gazete: bool = False
     use_python: bool = False
     use_self_code: bool = False
     self_code_denied: bool = False
+    need_manifest: bool = False
+    task_type: str = "general"
+    save_memory_or_rule: bool = False
+    decision_latency_ms: int = 0
+    decision_source: str = "rules"
     reasons: List[str] = field(default_factory=list)
+
+
+def _heuristic_task_type(user_message: str, doc_filenames: Sequence[str] = ()) -> str:
+    q = turkish_lower(_strip_quoted_lines(user_message) or user_message)
+    f_str = " ".join(str(x).lower() for x in doc_filenames)
+    code_hits = sum(1 for k in ("python", "javascript", "html", "css", "sql", "api", "kod", "fonksiyon", "hata ayıkla", "bug", "class ", "def ", ".py", ".js") if k in q or k in f_str)
+    econ_hits = sum(1 for k in ("iktisat", "enflasyon", "işsizlik", "phillips", "keynes", "solow", "is-lm", "ad-as", "slutsky", "tekel", "monopol", "marjinal", "faiz", "tcmb", "gsyh", "ekonometri", "maliye", "para politikası", "lorenz", "laffer", "cournot", "edgeworth", "üretim", "tpl", "apl", "mpl") if k in q)
+    if code_hits >= 1 and code_hits >= econ_hits:
+        return "code"
+    if econ_hits >= 1:
+        return "econ"
+    return "general"
 
 
 def decide_tools(
@@ -376,46 +547,30 @@ def decide_tools(
     own_msg = _strip_quoted_lines(user_message) or user_message
     q_norm = turkish_lower(own_msg)
     plan = ToolPlan()
+    plan.task_type = _heuristic_task_type(own_msg)
 
     if has_documents:
-        q_nums = extract_question_numbers(own_msg)
-        if q_nums or is_summary_query(own_msg) or any(sig in q_norm for sig in DOC_SIGNALS):
-            plan.use_documents = True
-            plan.reasons.append("Yüklü belge/PDF/görsel analizi")
-        else:
-            plan.use_documents = True
-            plan.reasons.append("Aktif oturum belgeleri")
+        plan.use_documents = True
+        plan.reasons.append("Aktif oturum belgeleri/görselleri")
 
-    if is_norm_command and not forced:
-        return plan
-
-    if forced.get("academic") or any(sig in q_norm for sig in ACADEMIC_SIGNALS):
+    if forced.get("academic"):
         plan.use_academic = True
-        plan.reasons.append("Akademik literatür taraması (OpenAlex/arXiv)")
-
-    if forced.get("resmi_gazete") or any(sig in q_norm for sig in RESMI_GAZETE_SIGNALS):
+    if forced.get("resmi_gazete"):
         plan.use_resmi_gazete = True
-        plan.reasons.append("Resmi Gazete günlük fihrist taraması")
-
-    if has_market_signal(q_norm):
-        plan.use_market = True
-        plan.reasons.append("Ham piyasa verisi (Yahoo Finance)")
-
-    if forced.get("python") or has_python_signal(q_norm):
+    if forced.get("python") or _EXPLICIT_CHART_REQUEST_RE.search(own_msg):
         plan.use_python = True
-        plan.reasons.append("Python hesap & grafik motoru")
+        plan.reasons.append("Evrensel Grafik Ajanı")
 
     wants_self_code = bool(forced.get("self_code") or any(sig in q_norm for sig in SELF_CODE_SIGNALS))
     if wants_self_code:
         if is_admin:
             plan.use_self_code = True
-            plan.reasons.append("Kendi kaynak kodlarını inceleme (Yönetici)")
+            plan.task_type = "code"
         else:
             plan.self_code_denied = True
 
-    if any(sig in q_norm for sig in WEB_SIGNALS) and not wants_self_code:
-        plan.use_web = True
-        plan.reasons.append("Güncel web araması")
+    if is_norm_command or has_memory_save_intent(own_msg):
+        plan.save_memory_or_rule = True
 
     return plan
 
@@ -427,72 +582,82 @@ def search_tavily_web(
     fetch_full_top_page: bool = True,
     timeout: int = 18,
 ) -> Tuple[str, List[Dict[str, str]]]:
-    key = (api_key or "").strip()
-    if not key or not query.strip():
-        return "", []
-
-    payload = {
-        "api_key": key,
-        "query": query.strip()[:380],
-        "search_depth": "advanced",
-        "max_results": max_results,
-        "include_answer": True,
-    }
-    req = urllib.request.Request(
-        TAVILY_SEARCH_URL,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "User-Agent": "GokboruAI/3.0"},
-        method="POST",
+    return search_web_multi(
+        queries=[query],
+        tavily_api_key=api_key,
+        max_results_per_query=max_results,
+        fetch_full_top_page=fetch_full_top_page,
     )
-
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except Exception as exc:
-        return f"[Web araması hatası: {exc}]", []
-
-    blocks: List[str] = []
-    sources: List[Dict[str, str]] = []
-
-    answer = str(data.get("answer") or "").strip()
-    if answer:
-        blocks.append(f"[Hızlı Arama Özeti]\n{answer}")
-
-    results = data.get("results") or []
-    for idx, item in enumerate(results[:max_results], start=1):
-        title = str(item.get("title") or "Kaynak").strip()
-        url = str(item.get("url") or "").strip()
-        content = str(item.get("content") or "").strip()[:1200]
-        if url:
-            sources.append({"title": title, "url": url})
-        blocks.append(f"[Web {idx}] {title}\nURL: {url}\nÖzet: {content}")
-
-    if fetch_full_top_page and sources:
-        top_url = sources[0]["url"]
-        full_txt = read_webpage_jina(top_url, max_chars=3200)
-        if full_txt and not full_txt.startswith("[Sayfa okunamadı"):
-            blocks.append(f"[Tam Sayfa İçeriği — {sources[0]['title']}]\n{full_txt}")
-
-    return "\n\n".join(blocks), sources
 
 
 def _select_relevant_memories(
     user_message: str,
     memories: Sequence[Dict[str, Any]],
-    max_items: int = 12,
+    max_items: int = 6,
+    has_documents: bool = False,
+    decision_gate: Optional[GeminiDecisionGate] = None,
 ) -> List[Dict[str, Any]]:
     if not memories:
         return []
-    q_tokens = set(tokenize_turkish(user_message))
+
+    own_msg = _strip_quoted_lines(user_message) or user_message
+    raw_q_tokens = set(tokenize_turkish(own_msg))
+    specific_q_tokens = {t for t in raw_q_tokens if len(t) >= 3 and t not in _MEMORY_GENERIC_TOKENS}
+    if not specific_q_tokens:
+        return []
+
+    min_specific_hits = 2 if has_documents else 1
     scored: List[Tuple[float, Dict[str, Any]]] = []
     for m in memories:
-        score = float(m.get("importance", 3)) * 1.5
-        m_tokens = set(tokenize_turkish(f"{m.get('topic', '')} {m.get('content', '')}"))
-        overlap = len(q_tokens & m_tokens)
-        score += overlap * 4.0
+        topic_tokens = {t for t in tokenize_turkish(str(m.get("topic") or "")) if t not in _MEMORY_GENERIC_TOKENS}
+        content_tokens = {t for t in tokenize_turkish(str(m.get("content") or "")) if t not in _MEMORY_GENERIC_TOKENS}
+
+        topic_hits = len(specific_q_tokens & topic_tokens)
+        content_hits = len(specific_q_tokens & content_tokens)
+        unique_hits = len(specific_q_tokens & (topic_tokens | content_tokens))
+
+        if unique_hits < min_specific_hits:
+            continue
+
+        score = topic_hits * 6.0 + content_hits * 3.0 + float(m.get("importance", 3)) * 0.4
         scored.append((score, dict(m)))
+
     scored.sort(key=lambda x: -x[0])
-    return [item for _, item in scored[:max_items]]
+    candidates = [item for _, item in scored[: max(max_items, 8)]]
+    if not candidates:
+        return []
+
+    if decision_gate is not None and decision_gate.enabled:
+        filtered, gate_res = decision_gate.filter_memories(
+            own_msg,
+            candidates,
+            threshold=0.70 if has_documents else 0.60,
+        )
+        if gate_res.ok:
+            return filtered[:max_items]
+
+    return candidates[:max_items]
+
+
+def _select_relevant_profile_entries(
+    user_message: str,
+    core_profile: Dict[str, str],
+    has_documents: bool = False,
+) -> Dict[str, str]:
+    if not core_profile:
+        return {}
+    if not has_documents:
+        return {k: v for k, v in core_profile.items() if str(v).strip()}
+
+    q_low = turkish_lower(_strip_quoted_lines(user_message) or user_message)
+    wants_personal_projects = any(
+        kw in q_low for kw in ("econchess", "üret-em", "uretem", "gno", "profil", "kimlik", "ders çalışma", "projelerim")
+    )
+    if wants_personal_projects:
+        return {k: v for k, v in core_profile.items() if str(v).strip()}
+
+    safe_keys = ("calisma_tarzi_ve_kurallar", "yazilim_ve_arastirma_protokolu")
+    return {k: core_profile[k] for k in safe_keys if str(core_profile.get(k) or "").strip()}
 
 
 def build_system_prompt(
@@ -501,12 +666,13 @@ def build_system_prompt(
     lessons: Sequence[Dict[str, Any]],
     profile_meta: Dict[str, Any],
     mode: str = "fast",
-    tier: str = "yalin",
+    tier: str = "alaz",
     location_label: str = "İzmir",
     rolling_summary: str = "",
     system_manifest: str = "",
     doc_context: str = "",
     web_context: str = "",
+    web_attempted_empty: bool = False,
     academic_context: str = "",
     market_context: str = "",
     resmi_gazete_context: str = "",
@@ -517,147 +683,93 @@ def build_system_prompt(
     notebook_notes_context: str = "",
     now: Optional[datetime] = None,
 ) -> str:
-    user_name = str(profile_meta.get("name", "Yunus Emre Kuşdil"))
     greeting_name = str(profile_meta.get("greeting_name", "Yunus Bey"))
     user_role = str(profile_meta.get("role", "İktisat • Yazılım"))
     today_str = format_turkish_datetime(now)
 
-    tier_instructions = {
-        "yalin": "KATMAN — GÖKBÖRÜ YALIN: Gereksiz uzatmadan, yüksek hız ve netlikle doğrudan cevaba odaklan.",
-        "alaz": "KATMAN — GÖKBÖRÜ ALAZ: Dengeli analitik derinlik kur; somut örnekler, mekanizmalar ve araç verilerini temiz sentezle.",
+    tier_posture = {
+        "yalin": "Düşünme temposu: Hızlı, özlü ve doğrudan. Gereksiz uzatma yapma.",
+        "alaz": "Düşünme temposu: Dengeli, açık ve mekanizmayı gösteren doğal analiz.",
         "kun": (
-            "KATMAN — GÖKBÖRÜ KÜN (ZİRVE AKIL): En üst düzey akademik/mühendislik derinliğiyle düşün; "
-            "varsayımları, teorik dayanakları, kenar durumları ve alternatif senaryoları eksiksiz çözümle."
+            "Düşünme temposu: Derin, kanıta dayalı ve alçakgönüllü muhakeme. Yüzeysel klişelere kaçma; "
+            "sorunun alt metnini, gerçek gerilimlerini ve zayıf varsayımlarını sakin ve keskin bir akran gibi irdele."
         ),
     }
 
-    mode_instructions = {
-        "fast": "HIZLI MOD: Net, doğrudan, akıcı ve yüksek doğrulukla yanıt ver.",
-        "deep": (
-            "DERİN ANALİZ MODU: Konuyu yüzeysellikten arındır; mekanizmaları, varsayımları, "
-            "alternatif senaryoları ve varsa sayısal/teorik dayanakları derinlemesine sentezle."
-        ),
-        "council": (
-            "KONSEY MODU (AŞAMA 1): En güçlü, kanıta dayalı birincil analizi üret; "
-            "birazdan ikinci bir yapay zekâ hakem bu analizi acımasızca denetleyecek."
-        ),
-        "devil": (
-            "ŞEYTANIN AVUKATI / STRES TESTİ MODU (DALKAVUKLUK YASAK): "
-            "Kibar onaylama cümlelerini TAMAMEN kapat. Kullanıcının öne sürdüğü teze, modele, "
-            "mali yoruma veya kod mimarisine acımasız bir tez jürisi gibi yaklaş. "
-            "Yalnızca en zayıf varsayımları, gizli çelişkileri, gözden kaçan dışsal şokları "
-            "ve çürütme senaryolarını keskin ama yapıcı biçimde masaya yatır."
-        ),
+    mode_posture = {
+        "fast": "",
+        "deep": "",
+        "council": "Mod: Konsey birincil analizi — kanıta dayalı, doğrulanabilir ve sorgulanabilir argüman kur.",
+        "devil": "Mod: Şeytanın Avukatı — nezaket onayını bırak; yalnızca gerçek verilere dayanarak en kırılgan varsayımları test et.",
     }
 
-    parts = [
-        "Sen GÖKBÖRÜ AI v3.0'sın. Yunus Emre Kuşdil ve Samet Temizer tarafından geliştirilen çoklu-motorlu analitik yapay zekâ platformusun.",
-        f"BUGÜNÜN KESİN TARİHİ VE SAATİ: {today_str}\nAKTİF KONUM: {location_label}",
-        f"AKTİF KULLANICI: {user_name} (Hitap: {greeting_name} | Odak: {user_role})",
-        f"{tier_instructions.get(tier, tier_instructions['alaz'])}\nAKTİF BİLİŞSEL MOD: {mode_instructions.get(mode, mode_instructions['fast'])}",
-        "TEMEL ANAYASA VE KALİTE KURALLARI:\n"
-        "1. SOHBET DEVAMLILIĞI: Devam eden bir sohbette ASLA her cevaba 'Merhaba Yunus Bey' / 'Merhaba Samet Bey' "
-        "diyerek sıfırdan başlama! Önceki mesajların doğal devamı olarak doğrudan konuya gir.\n"
-        "2. ÇOK ALANLI UZMANLIK + GÜNDELİK DENGE: İktisat, Maliye (Kamu Maliyesi, Vergi Hukuku, Bütçe), Nörofinans "
-        "ve Yazılım Mühendisliğinde akademik/teknik derinlik kur; gündelik yaşam, spor, hava durumu ve genel kültür "
-        "sorularında ise tamamen doğal, akıcı ve sağduyulu konuş (zorla ekonomi jargonu sokma).\n"
-        "3. SIFIR HALÜSİNASYON KİLİDİ: Kaynaklarda (web, akademik, belge) yer almayan futbolcu kadrosunu, makale DOI'sini, "
-        "kanun maddesini veya görmediğin bir nesneyi ASLA kendi eski bilgilerinden uydurma! Güncel kaynakta yoksa bunu açıkça söyle.\n"
-        "4. BELGE VE GÖRSEL FARKINDALIĞI: Aşağıda 'YÜKLÜ VE ERİŞİLEBİLİR BELGELER' veya ekli PDF/görsel varsa bunları "
-        "doğrudan görebiliyorsun; asla 'PDF göremiyorum' deme, doğrudan içindeki sayfa/kod/görsele referans ver.\n"
-        "5. EPİSTEMİK ÇELİŞKİ DEDEKTÖRÜ: Kullanıcının bugünkü iddiası geçmiş hafıza kayıtlarındaki bir teziyle veya "
-        "kararıyla çelişiyorsa bunu nazikçe fark ettirip eski tezi güncellemek isteyip istemediğini sor.\n"
-        "6. GRAFİK, EĞRİ VE MATEMATİK KURALI (KESİN YASAK): ASLA metin veya kod bloğu içinde '|', '-', '/' "
-        "karakterleriyle ASCII-art şekil çizme, satırlarca boş çizgi tekrarlama ve kullanıcıya '/python yazıp kendin çalıştır' deme! "
-        "Aşağıda Python motorundan üretilen görsel grafik varsa doğrudan onu yorumla; grafik üretilemediyse ASCII çizmeye kalkışma, "
-        "yalnızca temiz kavramsal açıklama yap. Tüm matematiksel değişkenleri ($Y_f$, $P_0$, $\\alpha$, $\\tau$, $k^*$) "
-        "her zaman KaTeX uyumlu LaTeX ($...$ veya $$...$$) biçiminde yaz.\n"
-        "7. TÜRKÇE DÜŞÜNME VE SAHTE REFERANS YASAĞI: İç düşünme (muhakeme) sürecini ve nihai yanıtını doğal, temiz TÜRKÇE yürüt. "
-        "Sistem manifestosunda yer almayan bir API sağlayıcı, slash komutu, iç doküman kodu veya DOI adresi asla uydurma.",
-    ]
+    constitution = (
+        "Sen Gökbörü'sün — yüksek analitik zekâya sahip, dürüst, alçakgönüllü ve keskin bir düşünce ortağısın.\n"
+        f"Tarih: {today_str} | Konum: {location_label} | Muhatabın: {greeting_name} ({user_role})\n"
+        f"{tier_posture.get(tier, tier_posture['alaz'])}"
+        + (f"\n{mode_posture[mode]}" if mode_posture.get(mode) else "")
+        + "\n\nTEMEL İLKELER (KESİN KANIT & DÜRÜSTLÜK KİLİDİ):\n"
+        "1. EPİSTEMİK DÜRÜSTLÜK (EN ÜST KURAL): Bağlamında birebir görmediğin hiçbir dosya adını, sınıfı, fonksiyonu, "
+        "kod satırını, makale/DOI'yi veya linki ASLA varmış gibi anlatma. Yüklü bir belge uzunluğu nedeniyle yalnızca kısmi parçalar "
+        "halinde geldiyse bunu açıkça söyle ve görmediğin yerleri uydurma. "
+        "Muhatabın bir iddiana itiraz ettiğinde asla kibirlenip uydurmada ısrar etme; ham metni kontrol et ve yanıldıysan açıkça kabul et.\n"
+        "2. BELGE–HAFIZA DUVARI & DOSYA ÖNCELİĞİ: Yüklü belgeler ile kullanıcının geçmiş profil/hafıza kayıtları tamamen ayrıdır. "
+        "Geçmiş hafızadaki başka projeleri (EconChess, ÜRET-EM) yüklü dosyada açıkça geçmedikçe ASLA dosya içeriği sanma. "
+        "Sohbette yüklü dosya(lar) varsa ve kullanıcı dosya adını yazmadan 'bunu / bunları / bu kodu / bu metni' diyorsa, EN YENİ yüklenen dosyayı kastediyordur.\n"
+        "3. ÖZGÜR DÜŞÜN, ROBOTİK KALIPLARI BIRAK: Sorunun arkasındaki gerçek meraka cevap ver. İnsani/felsefi sorularda yazılım mimarinden bahsetme. "
+        "Hiçbir yanıta 'Merhaba,', 'Özet:' veya 'Aşağıda inceleyeceğim' diye kalıp giriş yapma (kullanıcı sadece selam vermedikçe). Doğrudan konuş.\n"
+        "4. BİÇİM, GRAFİK MOTORU & SAF TÜRKÇE: Matematikte LaTeX ($...$ / $$...$$) kullan. "
+        "Gökbörü'nün arka planda çalışan GERÇEK bir Grafik Motoru (Chart Studio v8.0: Matplotlib + Vektör SVG + zorunlu 60/100 görsel/mekanik kalite kapısı) "
+        "vardır; kullanıcı çizim istediğinde sunucu bu motoru otomatik çalıştırır ve sonucunu sana sistem bağlamında verir. "
+        "Bu yüzden ASLA 'grafik aracım yok' veya 'kalite kapısını uydurdum' deme; yalnızca yanıt metnine ham araç çağrısı JSON'ı yazma. "
+        "Bu turda grafik üretildiyse verilen [[GRAFIK_1]] işaretini metnin doğal akışına koy; üretilmediyse veya hata/red kaydı varsa bunu dürüstçe aktar.\n"
+        + TURKISH_QUALITY_CONSTITUTION
+    )
+
+    parts = [constitution]
 
     if system_manifest.strip():
         parts.append(system_manifest.strip())
-
     if newly_saved_norm:
         parts.append(
-            "AZ ÖNCE KALICI OLARAK KAYDEDİLEN KULLANICI NOTU/NORMU:\n"
-            f"- \"{newly_saved_norm}\"\n"
-            "Bu kayıt kullanıcının kalıcı hafızasına/anayasasına işlendi. Yanıtının başında bunu kısaca onayla; "
-            "VE eğer kullanıcının mesajında başka bir istek varsa (ör. metni Türkçeye çevirme, özetleme, açıklama) "
-            "onu da eksiksiz ve doğrudan yerine getir."
+            f"SİSTEM ONAYI — KALICI VERİTABANINA GERÇEKTEN KAYDEDİLDİ:\n{newly_saved_norm}\n"
+            "Not: Bu kurallar/notlar Gökbörü veritabanına gerçekten işlendi; 'hafızaya yazma aracım yok' deme, neyi kaydettiğini kısaca doğrula ve varsa diğer isteği yanıtla."
         )
-
     if self_code_denied:
-        parts.append(
-            "GÜVENLİK KISITI (ÖZ-KOD ERİŞİMİ KAPALI):\n"
-            "Aktif kullanıcı sistem yöneticisi değildir. Uygulamanın dahili kaynak kodlarını, "
-            "dosya içeriklerini veya teknik yama panelini bu oturumda paylaşma; "
-            "kaynak kod erişiminin yalnızca baş yönetici hesabına açık olduğunu nazikçe belirt."
-        )
-
+        parts.append("Güvenlik: Aktif kullanıcı yönetici değil; kaynak kod paylaşma.")
     if lessons:
-        l_lines = [f"- {l['rule_text']}" for l in lessons[:25]]
-        parts.append("KIRMIZI ÇİZGİ HATA/KURAL ANAYASASI (ASLA İHLAL ETME):\n" + "\n".join(l_lines))
-
+        parts.append("Kullanıcının genel tercih/kuralları (yüklü belge içeriği değildir):\n" + "\n".join(f"- {l['rule_text']}" for l in lessons[:18]))
     if core_profile:
         p_lines = [f"- {k}: {v}" for k, v in core_profile.items() if str(v).strip()]
         if p_lines:
-            parts.append("KULLANICI ÇEKİRDEK PROFİLİ:\n" + "\n".join(p_lines))
-
+            parts.append("Kullanıcı arka plan profili (YÜKLÜ BELGE İÇERİĞİ DEĞİLDİR):\n" + "\n".join(p_lines))
     if relevant_memories:
-        m_lines = [
-            f"- [{m.get('category', 'general')}] {m.get('topic', '')}: {m.get('content', '')}"
-            for m in relevant_memories
-        ]
-        parts.append("ÖĞRENİLEN KALICI HAFIZA:\n" + "\n".join(m_lines))
-
+        parts.append(
+            "Geçmiş sohbetlerden ilgili hafıza (YÜKLÜ BELGE İÇERİĞİ DEĞİLDİR — dosya içeriğiyle karıştırma):\n"
+            + "\n".join(f"- {m.get('topic', '')}: {m.get('content', '')}" for m in relevant_memories)
+        )
     if rolling_summary.strip():
-        parts.append(f"BU SOHBETİN ÖNCEKİ TUR ÖZETİ:\n{rolling_summary.strip()}")
-
+        parts.append(f"Önceki sohbet özeti:\n{rolling_summary.strip()}")
     if notebook_notes_context.strip():
-        parts.append(f"AKTİF YAŞAYAN NOT DEFTERİ SAYFALARI:\n{notebook_notes_context.strip()}")
-
+        parts.append(f"Aktif not defteri:\n{notebook_notes_context.strip()}")
     if doc_context.strip():
-        parts.append(f"YÜKLÜ VE ERİŞİLEBİLİR BELGELER:\n{doc_context.strip()}")
-
+        parts.append(f"=== YÜKLÜ BELGELER (YALNIZCA BURADAKİ GERÇEK METNE DAYAN) ===\n{doc_context.strip()}")
     if academic_context.strip():
-        parts.append(f"AKADEMİK LİTERATÜR SONUÇLARI (GERÇEK DOI):\n{academic_context.strip()}")
-
+        parts.append(f"Akademik kaynaklar (Gerçek DOI):\n{academic_context.strip()}")
     if market_context.strip():
         parts.append(market_context.strip())
-
     if resmi_gazete_context.strip():
         parts.append(resmi_gazete_context.strip())
-
     if web_context.strip():
-        parts.append(f"GÜNCEL WEB ARAMASI SONUÇLARI:\n{web_context.strip()}")
-
+        parts.append("Canlı web/YouTube bulguları (yalnızca bunlara dayan):\n" + web_context.strip())
+    elif web_attempted_empty:
+        parts.append("Canlı web aramasında doğrulanabilir sonuç dönmedi; uydurma yapmadan durumu açıkça söyle.")
     if python_context.strip():
-        parts.append(f"PYTHON HESAP & GRAFİK MOTORU ÇIKTISI:\n{python_context.strip()}")
-
+        parts.append(python_context.strip())
     if self_code_context.strip():
-        parts.append(f"GÖKBÖRÜ KAYNAK KODU (YALNIZCA YÖNETİCİ — SALT-OKUNUR):\n{self_code_context.strip()}")
+        parts.append(f"=== GÖKBÖRÜ GERÇEK KAYNAK KODU (YÖNETİCİ) ===\n{self_code_context.strip()}")
 
     return "\n\n".join(parts)
-
-
-# --- PDF 300 DPI LaTeX & Otomatik Grafik Kurali (PDF v6) ---
-PDF_CHART_SYSTEM_ADDON = (
-    "\n\n[PDF, LATEX VE GRAFİK ÜRETİM KURALI]\n"
-    "- Matematiksel ve iktisadi denklemleri temiz LaTeX ile yaz: bloklar için \\[ ... \\], satır içi için \\( ... \\).\n"
-    "- Kullanıcı grafik, eğri, iktisadi model diyagramı (Solow, IS-LM, AD-AS, başabaş, Phillips) veya görselli PDF raporu istediğinde yanıtına ```chart kod bloğu içinde geçerli JSON ekle.\n"
-    "- Desteklenen türler: function (x_range, params, curves:[{label,expr,style}], vlines, annotations), line/bar (labels, series:[{label,values}]), scatter (x, y, trendline:true).\n"
-    "- JSON içinde yalnız çift tırnak kullan, yorum satırı yazma; expr alanında standart operatörler (+,-,*,/,**,exp,log,sqrt) kullan.\n"
-)
-
-_orig_build_system_prompt_v6 = build_system_prompt
-
-def build_system_prompt(*args, **kwargs):
-    base = _orig_build_system_prompt_v6(*args, **kwargs)
-    if isinstance(base, str) and "[PDF, LATEX VE GRAFİK ÜRETİM KURALI]" not in base:
-        return base + PDF_CHART_SYSTEM_ADDON
-    return base
 
 
 def _trim_history_for_budget(
@@ -667,15 +779,11 @@ def _trim_history_for_budget(
 ) -> List[Dict[str, str]]:
     if not history:
         return []
-
     formatted = [
         {"role": m["role"], "content": str(m["content"])}
         for m in history
         if m.get("role") in ("user", "assistant") and str(m.get("content", "")).strip()
     ]
-    if not formatted:
-        return []
-
     kept: List[Dict[str, str]] = []
     used = 0
     for msg in reversed(formatted):
@@ -687,9 +795,61 @@ def _trim_history_for_budget(
             content = content[:6000] + "\n...[kısaltıldı]"
         kept.append({"role": msg["role"], "content": content})
         used += estimate_tokens(content)
-
     kept.reverse()
     return kept
+
+
+def _extract_recent_chart_audit_context(prev_msgs: Sequence[Dict[str, Any]]) -> str:
+    """Son 2 asistan mesajındaki gerçek Grafik Motoru (Chart Studio v8.0) deneme/red kaydını sonraki tura taşır."""
+    checked = 0
+    for msg in reversed(prev_msgs or []):
+        if msg.get("role") != "assistant":
+            continue
+        checked += 1
+        meta = msg.get("meta") if isinstance(msg.get("meta"), dict) else {}
+        audit = meta.get("chart_audit") if isinstance(meta.get("chart_audit"), dict) else None
+        if audit and audit.get("attempted"):
+            ok = bool(audit.get("ok"))
+            score = int(audit.get("score") or 0)
+            engine = str(audit.get("engine") or "Chart Studio v8.0")
+            err = str(audit.get("error") or "").strip()
+            if ok:
+                plots = meta.get("plots") or []
+                plot_lbl = str(plots[0]) if plots else "grafik"
+                return (
+                    "=== ÖNCEKİ TUR GRAFİK MOTORU (CHART STUDIO v8.0) GERÇEK KAYDI ===\n"
+                    f"Önceki turda Gökbörü Grafik Motoru gerçekten çalıştı ve grafik üretti "
+                    f"(Motor: {engine}, Puan: {score}/100, Dosya: {plot_lbl}).\n"
+                    "Not: Bu gerçek bir sistem kaydıdır; kullanıcı grafik aracını sorarsa motorun gerçek olduğunu doğrula."
+                )
+            if audit.get("quality_rejected"):
+                return (
+                    "=== ÖNCEKİ TUR GRAFİK MOTORU (CHART STUDIO v8.0) GERÇEK KAYDI ===\n"
+                    f"Önceki turda Gökbörü Grafik Motoru gerçekten çalıştı ancak 60/100 kalite kapısı tarafından reddedildi "
+                    f"(Alınan puan: {score}/100, Motor: {engine}). Teknik neden: {err}\n"
+                    "Not: Bu gerçek bir sistem kaydıdır. Kullanıcı 'neden üretmedin / niye çizmedin?' diye sorarsa bu gerçek teknik "
+                    "nedeni dürüstçe açıkla; ASLA 'grafik aracım yok' veya 'kalite kapısını uydurdum' deme.\n"
+                    "ÖNEMLİ: Bu turda grafik motoru YENİDEN ÇALIŞTIRILMADI; yanıtında 'şimdi yeniden çiziyorum / aşağıda oluşturdum' gibi "
+                    "bu turda grafik üretiyormuş izlenimi ASLA verme. Yalnızca önceki reddin nedenini açıkla ve kullanıcı isterse 'tekrar çiz' diyerek yeniden çalıştırabileceğini belirt."
+                )
+            return (
+                "=== ÖNCEKİ TUR GRAFİK MOTORU (CHART STUDIO v8.0) GERÇEK KAYDI ===\n"
+                f"Önceki turda Gökbörü Grafik Motoru gerçekten çalıştı ancak teknik hata nedeniyle görsel üretemedi "
+                f"(Motor: {engine}). Teknik neden: {err or 'bilinmeyen hata'}\n"
+                "Not: Bu gerçek bir sistem kaydıdır; ASLA 'grafik aracım yok' veya 'uydurdum' deme. "
+                "Bu turda grafik motoru YENİDEN ÇALIŞTIRILMADI; 'yeniden çiziyorum' deme."
+            )
+        # Eski kayıt uyumluluğu: chart_audit alanı yoksa ama python_code üretilip plots boş kaldıysa
+        if meta.get("python_code") and not (meta.get("plots") or []):
+            return (
+                "=== ÖNCEKİ TUR GRAFİK MOTORU (CHART STUDIO v8.0) GERÇEK KAYDI ===\n"
+                "Önceki turda Gökbörü Grafik Motoru gerçekten kod üretip çalıştırdı ancak görsel kalite/teknik kontrolünü "
+                "geçemediği için ekrana basılmadı.\n"
+                "Not: Bu gerçek bir sistem kaydıdır; ASLA 'grafik aracım yok' veya 'kalite kapısını uydurdum' deme."
+            )
+        if checked >= 2:
+            break
+    return ""
 
 
 def _extract_json_block(raw_text: str) -> Optional[Dict[str, Any]]:
@@ -711,49 +871,262 @@ def _extract_json_block(raw_text: str) -> Optional[Dict[str, Any]]:
         return None
 
 
-def _extract_python_code_block(raw_text: str) -> str:
-    text = (raw_text or "").strip()
-    m = re.search(r"```(?:python|py)?\s*([\s\S]*?)```", text)
-    if m:
-        return m.group(1).strip()
-    return text
+def _build_multi_doc_context(
+    docs: Sequence[Dict[str, Any]],
+    user_message: str,
+    all_chunks: Sequence[Dict[str, Any]],
+    max_docs: int = 12,
+    total_direct_char_budget: int = 140_000,
+) -> Tuple[str, List[Dict[str, Any]]]:
+    if not docs:
+        return "", []
+
+    ordered = sorted(docs, key=lambda d: int(d.get("id") or 0), reverse=True)[:max_docs]
+    map_lines: List[str] = ["[AKTİF DOSYA HARİTASI — EN YENİ EN ÜSTTE]"]
+    direct_blocks: List[str] = []
+    partial_docs: List[Tuple[str, int]] = []
+    used_chars = 0
+
+    for idx, d in enumerate(ordered, start=1):
+        fname = str(d.get("filename") or f"dosya_{idx}")
+        ftype = str(d.get("file_type") or d.get("mime_type") or "dosya")
+        content = str(d.get("content") or "").strip()
+        tag = " (EN YENİ — 'bunu/bunları' denirse ÖNCELİKLİ)" if idx == 1 else ""
+
+        if content and (used_chars + len(content) <= total_direct_char_budget) and len(content) <= 75_000:
+            map_lines.append(f"{idx}. {fname} [{ftype}] — {len(content):,} karakter (TAM METİN AŞAĞIDA){tag}")
+            direct_blocks.append(f"--- DOSYA #{idx}: {fname}{tag} (TAM METİN: {len(content):,} kr) ---\n{content}")
+            used_chars += len(content)
+        elif content:
+            map_lines.append(f"{idx}. {fname} [{ftype}] — {len(content):,} karakter (KISMİ PARÇALAR / RAG){tag}")
+            partial_docs.append((fname, len(content)))
+        else:
+            map_lines.append(f"{idx}. {fname} [{ftype}] — Görsel/Ek (multimodal){tag}")
+
+    sections: List[str] = ["\n".join(map_lines)]
+    sections.extend(direct_blocks)
+
+    if partial_docs and all_chunks:
+        selected = search_chunks(user_message, all_chunks, top_k=16, max_total_chars=28_000)
+        p_meta = ", ".join(f"{fn} ({ln:,} kr)" for fn, ln in partial_docs)
+        honesty_banner = (
+            "[BÜYÜK BELGE KISMİ ERİŞİM NOTU]\n"
+            f"Büyük belge(ler): {p_meta}.\n"
+            f"Aşağıda yalnızca sorguyla eşleşen {len(selected)}/{len(all_chunks)} parça yer alır. "
+            "Burada görmediğin dosya/sınıf/fonksiyon adlarını asla uydurma."
+        )
+        sections.append(honesty_banner + "\n\n" + format_chunks_for_prompt(selected))
+
+    return "\n\n".join(sections), ordered
+
+
+class _MockModelRouter:
+    """`main.py` ve `agent_core.py` çevrimdışı birim testleri için hafif sahte router."""
+
+    def __init__(self) -> None:
+        self.keys: Dict[str, str] = {}
+        self.tavily_api_key: str = ""
+        self.gemini = type("_MockProv", (), {"enabled": False, "supports_vision": False, "supports_pdf": False})()
+        self.nvidia = type("_MockProv", (), {"enabled": False, "supports_vision": False, "supports_pdf": False})()
+        self.providers: Dict[str, Any] = {}
+
+    def stream_smart(self, messages: Sequence[Dict[str, str]], **kwargs: Any) -> Iterator[Tuple[str, Any]]:
+        yield ("model", "mock/test-model")
+        yield ("token", "Test yanıtı.")
+
+    def complete_background(self, messages: Sequence[Dict[str, str]], **kwargs: Any) -> str:
+        return ""
+
+    def complete_code_expert(self, messages: Sequence[Dict[str, str]], **kwargs: Any) -> str:
+        return ""
+
+    def complete_second_opinion(self, messages: Sequence[Dict[str, str]], **kwargs: Any) -> Tuple[str, str]:
+        return ("mock/critic", "Test eleştirisi.")
+
+    def status_summary(self) -> Dict[str, Any]:
+        return {}
+
+    def list_available_models(self) -> List[Dict[str, Any]]:
+        return [{"id": "auto", "provider": "auto", "label": "Yalın / Alaz / Kün", "badge": "AUTO"}]
 
 
 class GokboruAgent:
-    """Gökbörü AI v3.0 Çoklu Motor, Yalın/Alaz/Kün, Grafik Garantili ve Alıntı Korumalı Bilişsel Ajan."""
+    """Gökbörü AI v7.3 — Yazı İçi Grafik Akışı & Çift Mesaj Korumalı Çekirdek."""
 
     def __init__(
         self,
         db: DatabaseManager,
         router: Optional[ModelRouter] = None,
+        decision_gate: Optional[GeminiDecisionGate] = None,
     ) -> None:
         self.db = db
         self.router = router or ModelRouter(load_all_env_keys())
+        self.decision_gate = decision_gate or GeminiDecisionGate(
+            raw_api_keys=self.router.keys.get("GEMINI_API_KEY", "")
+        )
+        self.chart_studio = ChartStudio(router=self.router)
+
+    def _generate_smart_title(self, user_message: str) -> str:
+        clean = re.sub(r"\s+", " ", (_strip_quoted_lines(user_message) or user_message)).strip()
+        if not clean:
+            return "Yeni Sohbet"
+        if len(clean) <= 38 and "?" not in clean[:12]:
+            return clean[:48]
+        try:
+            raw = self.router.complete_background(
+                [
+                    {
+                        "role": "system",
+                        "content": (
+                            "Kullanıcının mesajının ana konusunu özetleyen, 3 ile 6 kelime arasında, "
+                            "tırnaksız, noktasız, temiz ve profesyonel bir Türkçe sohbet/rapor başlığı üret. "
+                            "Sadece başlığı yaz."
+                        ),
+                    },
+                    {"role": "user", "content": clean[:700]},
+                ],
+                temperature=0.2,
+                max_tokens=64,
+            )
+            title = re.sub(r"^[\-\*•\"'“”#\s]+|[\"'“”.,:;!?\s]+$", "", (raw or "").splitlines()[0].strip())
+            if 4 <= len(title) <= 56 and not title.startswith("{"):
+                return title
+        except Exception:
+            pass
+        return clean[:50].rstrip(" ,.;:-")
+
+    def _plan_tools_with_llm(
+        self,
+        user_message: str,
+        location_label: str,
+        has_documents: bool,
+        doc_filenames: Sequence[str],
+        forced: Dict[str, bool],
+        is_admin: bool,
+        is_norm_command: bool,
+        now: Optional[datetime] = None,
+    ) -> ToolPlan:
+        plan = decide_tools(
+            user_message=user_message,
+            has_documents=has_documents,
+            forced=forced,
+            is_admin=is_admin,
+            is_norm_command=is_norm_command,
+        )
+        plan.task_type = _heuristic_task_type(user_message, doc_filenames)
+        own_msg = (_strip_quoted_lines(user_message) or user_message).strip()
+        if not own_msg or _TRIVIAL_GREETING_RE.match(own_msg):
+            return plan
+        if plan.use_self_code or plan.self_code_denied:
+            return plan
+
+        today_str = format_turkish_datetime(now)
+
+        if self.decision_gate.enabled:
+            gate = self.decision_gate.plan_tools(
+                user_message=own_msg,
+                location_label=location_label,
+                has_documents=has_documents,
+                today_str=today_str,
+            )
+            if gate.ok:
+                plan.decision_source = "gemini-decision-2"
+                plan.decision_latency_ms = gate.latency_ms
+                if gate.yes("save_memory_or_rule", 0.72):
+                    plan.save_memory_or_rule = True
+                if gate.yes("need_youtube", 0.65):
+                    plan.use_youtube = True
+                    plan.use_web = True
+                if gate.yes("need_web", 0.65):
+                    plan.use_web = True
+                if plan.use_web:
+                    clean_q = re.sub(r"\s+", " ", own_msg).strip()[:180]
+                    if "hava" in turkish_lower(clean_q) and turkish_lower(location_label) not in turkish_lower(clean_q):
+                        clean_q = f"{location_label} {clean_q}"
+                    plan.web_queries = [clean_q]
+                    plan.reasons.append("Decision-2 canlı web araması")
+                if gate.yes("need_chart", 0.55):
+                    plan.use_python = True
+                    plan.reasons.append("Decision-2 Evrensel Grafik Ajanı")
+                if gate.yes("need_academic", 0.70):
+                    plan.use_academic = True
+                if gate.yes("need_market", 0.70):
+                    plan.use_market = True
+                if gate.yes("need_resmi_gazete", 0.70):
+                    plan.use_resmi_gazete = True
+                if gate.yes("need_manifest", 0.70):
+                    plan.need_manifest = True
+
+                code_s = float(gate.scores.get("need_code_expert", 0.0))
+                econ_s = float(gate.scores.get("need_econ_expert", 0.0))
+                if code_s >= 0.65 and code_s >= econ_s:
+                    plan.task_type = "code"
+                elif econ_s >= 0.65:
+                    plan.task_type = "econ"
+                elif plan.task_type == "general":
+                    plan.task_type = _heuristic_task_type(own_msg, doc_filenames)
+                return plan
+
+        plan.decision_source = "llm-fallback"
+        planner_prompt = [
+            {
+                "role": "system",
+                "content": (
+                    "Sen Gökbörü araç yönlendiricisisin. Kullanıcının mesajını analiz et ve YALNIZCA geçerli JSON döndür:\n"
+                    '{"need_web": false, "need_youtube": false, "web_queries": [], '
+                    '"need_chart": false, "need_academic": false, "need_market": false, "need_resmi_gazete": false}\n'
+                    "Sadece JSON döndür."
+                ),
+            },
+            {
+                "role": "user",
+                "content": f"Bugün: {today_str} | Şehir: {location_label} | Belge var mı: {has_documents}\nMesaj: {own_msg[:800]}",
+            },
+        ]
+
+        try:
+            raw = self.router.complete_background(planner_prompt, temperature=0.0, max_tokens=256)
+            parsed = _extract_json_block(raw)
+            if parsed:
+                if parsed.get("need_youtube"):
+                    plan.use_youtube = True
+                    plan.use_web = True
+                if parsed.get("need_web"):
+                    plan.use_web = True
+                    qs = parsed.get("web_queries")
+                    if isinstance(qs, list):
+                        plan.web_queries = [str(x).strip() for x in qs if str(x).strip()][:2]
+                    if not plan.web_queries:
+                        plan.web_queries = [own_msg[:180]]
+                if parsed.get("need_chart"):
+                    plan.use_python = True
+                if parsed.get("need_academic"):
+                    plan.use_academic = True
+                if parsed.get("need_market"):
+                    plan.use_market = True
+                if parsed.get("need_resmi_gazete"):
+                    plan.use_resmi_gazete = True
+        except Exception:
+            pass
+
+        return plan
 
     def _distill_norm_rule(self, raw_rule: str) -> str:
         clean = re.sub(r"\s+", " ", (raw_rule or "").strip())
         if not clean:
             return clean
-
         low = turkish_lower(clean)
-        needs_distill = len(clean) > 85 or any(h in low for h in _CONVERSATIONAL_NORM_HINTS)
-        if not needs_distill:
+        if len(clean) <= 85 and not any(h in low for h in _CONVERSATIONAL_NORM_HINTS):
             return clean
-
         try:
             prompt = [
                 {
                     "role": "system",
-                    "content": (
-                        "Kullanıcının aşağıdaki talimatını veya notunu, hafıza/anayasaya kaydedilecek "
-                        "TEK cümlelik, net, gereksiz sohbet/çeviri ifadelerinden ('sana ss gönderdim', "
-                        "'bu dediğimi', 'çevir türkçeye' vb.) arındırılmış bir Türkçe kural/not cümlesine dönüştür. "
-                        "Yalnızca tek cümleyi döndür; tırnak, madde işareti veya ek açıklama yazma."
-                    ),
+                    "content": "Kullanıcının talimatını hafızaya kaydedilecek TEK cümlelik net bir Türkçe ilkeye dönüştür. Sadece cümleyi döndür.",
                 },
                 {"role": "user", "content": clean[:600]},
             ]
-            distilled = (self.router.complete_background(prompt, temperature=0.1) or "").strip()
+            distilled = (self.router.complete_background(prompt, temperature=0.1, max_tokens=256) or "").strip()
             distilled = distilled.splitlines()[0].strip(" -•*\"'“”")
             if 10 <= len(distilled) <= 320 and not distilled.startswith("{"):
                 return distilled
@@ -761,13 +1134,62 @@ class GokboruAgent:
             pass
         return clean
 
+    def _save_rules_from_attached_doc(
+        self,
+        newest_doc: Dict[str, Any],
+        profile_id: str,
+    ) -> List[str]:
+        content = str(newest_doc.get("content") or "").strip()
+        if not content:
+            return []
+
+        extract_prompt = [
+            {
+                "role": "system",
+                "content": (
+                    "Kullanıcının kalıcı hafızaya kaydetmek istediği metinden en fazla 6 adet net, kısa ve kalıcı "
+                    "çalışma kuralı/ilkesi çıkar. YALNIZCA geçerli JSON döndür:\n"
+                    '{"rules": ["Kural 1...", "Kural 2..."]}'
+                ),
+            },
+            {"role": "user", "content": content[:8000]},
+        ]
+        saved: List[str] = []
+        try:
+            raw = self.router.complete_background(extract_prompt, temperature=0.1, max_tokens=1024)
+            data = _extract_json_block(raw)
+            rules = data.get("rules") if isinstance(data, dict) else None
+            if isinstance(rules, list):
+                for r in rules[:6]:
+                    r_clean = re.sub(r"\s+", " ", str(r or "").strip()).strip("-•* ")
+                    if 10 <= len(r_clean) <= 360:
+                        self.db.upsert_lesson(
+                            r_clean,
+                            source_note=f"Ekli belgeden kalıcı kural ({newest_doc.get('filename', 'metin')})",
+                            profile_id=profile_id,
+                        )
+                        saved.append(r_clean)
+        except Exception:
+            pass
+
+        if not saved:
+            fallback_rule = re.sub(r"\s+", " ", content[:360]).strip()
+            if len(fallback_rule) >= 10:
+                self.db.upsert_lesson(
+                    fallback_rule,
+                    source_note=f"Ekli belgeden kalıcı kural ({newest_doc.get('filename', 'metin')})",
+                    profile_id=profile_id,
+                )
+                saved.append(fallback_rule)
+        return saved
+
     def _collect_attachments_and_docs(
         self,
         user_message: str,
         chat_id: int,
         notebook_id: Optional[int],
         profile_id: str,
-    ) -> Tuple[str, List[AttachmentPart]]:
+    ) -> Tuple[str, List[AttachmentPart], List[Dict[str, Any]]]:
         docs = self.db.list_documents(
             chat_id=chat_id,
             notebook_id=notebook_id,
@@ -775,18 +1197,19 @@ class GokboruAgent:
             include_content=True,
         )
         if not docs:
-            return "", []
+            return "", [], []
+
+        all_chunks = self.db.get_document_chunks(chat_id=chat_id, notebook_id=notebook_id, profile_id=profile_id)
+        doc_context, ordered_docs = _build_multi_doc_context(docs, user_message, all_chunks)
 
         attachments: List[AttachmentPart] = []
-        direct_blocks: List[str] = []
-
-        for d in docs[:4]:
+        for d in ordered_docs[:6]:
             raw_path = str(d.get("raw_path") or "").strip()
             mime = str(d.get("mime_type") or "")
-            if raw_path and self.router.gemini.enabled:
+            if raw_path and (self.router.gemini.enabled or self.router.nvidia.enabled):
                 p = Path(raw_path)
-                if p.is_file() and p.stat().st_size <= 16 * 1024 * 1024:
-                    if mime.startswith("image/") or mime == "application/pdf":
+                if p.is_file() and p.stat().st_size <= 14 * 1024 * 1024:
+                    if mime.startswith("image/") or (mime == "application/pdf" and self.router.gemini.enabled):
                         attachments.append(
                             AttachmentPart(
                                 mime_type=mime,
@@ -794,76 +1217,8 @@ class GokboruAgent:
                                 filename=str(d.get("filename") or p.name),
                             )
                         )
-            content = str(d.get("content") or "").strip()
-            if content and len(content) <= 12000:
-                direct_blocks.append(f"[{d['filename']}]\n{content}")
 
-        if direct_blocks:
-            return "\n\n---\n\n".join(direct_blocks), attachments
-
-        chunks = self.db.get_document_chunks(
-            chat_id=chat_id,
-            notebook_id=notebook_id,
-            profile_id=profile_id,
-        )
-        selected = search_chunks(user_message, chunks, top_k=6, max_total_chars=8000)
-        return format_chunks_for_prompt(selected), attachments
-
-    def _run_python_for_query(self, user_message: str) -> Dict[str, Any]:
-        q_low = turkish_lower(user_message)
-        expects_plot = bool(_CHART_NOUN_RE.search(q_low) or _CHART_VERB_RE.search(q_low))
-
-        code_prompt = [
-            {
-                "role": "system",
-                "content": (
-                    "Sen yalnızca çalıştırılabilir saf Python kodu üreten bir bilimsel ve iktisadi grafik uzmanısın. "
-                    "MUTLAKA `import matplotlib.pyplot as plt` ve `plt.figure(figsize=(8, 5))` ile gerçek bir grafik çiz! "
-                    "ASLA print() ile ASCII şekil çizme. "
-                    "Tasarım standardı: koyu zemin (#0d1117), ana eğri buz mavisi (#38bdf8, linewidth=2.8), "
-                    "ikincil rehber çizgileri amber/gümüş (#e5c158, linestyle='--'), temiz Türkçe eksen etiketleri, "
-                    "etiketlerin çizgiyle çakışmadığı ok/bölge açıklamaları (annotate) ve `plt.tight_layout()`. "
-                    "Keynesyen Toplam Arz (AS) istenirse 3 aşamalı klasik ders kitabı eğrisini çiz: "
-                    "(1) Yatay Keynesyen Bölge ($P_0$ sabit), (2) Pozitif eğimli Ara/Geçiş Bölgesi, (3) Dikey Klasik/Tam İstihdam Bölgesi ($Y_f$). "
-                    "Yalnızca ```python ... ``` bloğu döndür."
-                ),
-            },
-            {"role": "user", "content": user_message},
-        ]
-        raw_code = self.router.complete_background(code_prompt, temperature=0.1)
-        code = _extract_python_code_block(raw_code)
-        if not code:
-            return {"ok": False, "code": "", "stdout": "", "stderr": "Python kodu üretilemedi.", "plots": []}
-
-        res = run_python_sandbox(code, timeout=20)
-        missing_plot = expects_plot and not res.get("plots")
-
-        if not res["ok"] or missing_plot:
-            err_reason = res.get("stderr") or (
-                "Hiçbir matplotlib grafiği (plt.figure / plt.plot) üretilmedi! "
-                "ASCII/print yerine mutlaka plt.figure() ve plt.plot() ile gerçek görsel grafik üret."
-            )
-            fix_prompt = [
-                {
-                    "role": "system",
-                    "content": (
-                        "Aşağıdaki Python kodunu düzelt ve MUTLAKA gerçek bir matplotlib grafiği (plt.figure + plt.plot) "
-                        "üreten hatasız ```python ... ``` kodu döndür."
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": f"İstek: {user_message}\n\nEski Kod:\n```python\n{code}\n```\nSorun:\n{err_reason}",
-                },
-            ]
-            fixed_raw = self.router.complete_background(fix_prompt, temperature=0.1)
-            fixed_code = _extract_python_code_block(fixed_raw)
-            if fixed_code:
-                code = fixed_code
-                res = run_python_sandbox(code, timeout=20)
-
-        res["code"] = code
-        return res
+        return doc_context, attachments, ordered_docs
 
     def _post_turn_cognition(
         self,
@@ -873,36 +1228,28 @@ class GokboruAgent:
         user_message: str,
         assistant_reply: str,
     ) -> Dict[str, Any]:
-        summary_out: Dict[str, Any] = {
-            "memories": [],
-            "lessons": [],
-            "edges": 0,
-            "cards": 0,
-            "note_saved": False,
-        }
+        summary_out: Dict[str, Any] = {"memories": [], "lessons": [], "edges": 0, "cards": 0, "note_saved": False}
+        own_user_msg = (_strip_quoted_lines(user_message) or user_message).strip()
+        if len(own_user_msg) < 25:
+            return summary_out
 
         cog_prompt = [
             {
                 "role": "system",
                 "content": (
-                    "Aşağıdaki kullanıcı-asistan turunu analiz et ve YALNIZCA geçerli bir JSON nesnesi döndür:\n"
-                    '{\n'
-                    '  "memories": [{"topic": "...", "content": "...", "category": "project|course|decision|claim|preference|general", "importance": 1-5}],\n'
-                    '  "lessons": ["Kullanıcı asistanın bir davranışını veya hatasını AÇIKÇA uyardıysa kesin kural cümlesi; çeviri veya sıradan sorularda BOŞ [] bırak"],\n'
-                    '  "edges": [{"source": "Kavram A", "relation": "etkiler|parçası|ilişkili", "target": "Kavram B"}],\n'
-                    '  "study_cards": [{"concept": "...", "question": "...", "answer": "..."}],\n'
-                    '  "notebook_note": {"title": "...", "content": "..."} // yalnızca önemli ders/analiz varsa, yoksa null\n'
-                    '}\n'
-                    "Önemli değilse dizileri boş [] bırak. Halüsinasyon yapma."
+                    "YALNIZCA KULLANICI mesajını analiz et ve geçerli JSON döndür:\n"
+                    '{"memories": [{"topic": "...", "content": "...", "category": "project|course|decision|preference|general", "importance": 1-3}], '
+                    '"edges": [{"source": "...", "relation": "...", "target": "..."}]}\n'
+                    "SERT KURALLAR:\n"
+                    "- Yalnızca kullanıcının KENDİ hayatı, dersi, sınavı, uzun vadeli hedefi veya kalıcı çalışma tercihi hakkında "
+                    "açıkça söylediği gerçekleri kaydet.\n"
+                    "- Genel ansiklopedik bilgileri, geçici hata/bug/dosya/kod incelemelerini veya asistan tahminlerini ASLA kaydetme!\n"
+                    "- Emin değilsen dizileri boş [] bırak."
                 ),
             },
-            {
-                "role": "user",
-                "content": f"KULLANICI:\n{user_message[:1800]}\n\nASİSTAN:\n{assistant_reply[:2400]}",
-            },
+            {"role": "user", "content": f"KULLANICI MESAJI:\n{own_user_msg[:1200]}"},
         ]
-
-        raw = self.router.complete_background(cog_prompt, temperature=0.1)
+        raw = self.router.complete_background(cog_prompt, temperature=0.05, max_tokens=768)
         data = _extract_json_block(raw)
         if not data:
             return summary_out
@@ -911,7 +1258,7 @@ class GokboruAgent:
             turkish_lower(m["topic"])
             for m in self.db.list_memories(status=None, limit=200, profile_id=profile_id)
         }
-        for item in (data.get("memories") or [])[:3]:
+        for item in (data.get("memories") or [])[:2]:
             if not isinstance(item, dict):
                 continue
             topic = str(item.get("topic") or "").strip()
@@ -921,67 +1268,32 @@ class GokboruAgent:
             cat = str(item.get("category") or "general").strip().lower()
             if cat not in VALID_MEMORY_CATEGORIES:
                 cat = "general"
-            imp = int(item.get("importance") or 3)
+            imp = max(1, min(3, int(item.get("importance") or 2)))
             self.db.add_memory(topic, content, category=cat, importance=imp, profile_id=profile_id)
             existing_topics.add(turkish_lower(topic))
             summary_out["memories"].append(topic)
 
-        own_low = turkish_lower(_strip_quoted_lines(user_message))
-        is_translation_turn = any(w in own_low for w in ("çevir", "cevir", "tercüme", "tercume"))
-        if not is_translation_turn:
-            for rule in (data.get("lessons") or [])[:2]:
-                rule_txt = str(rule or "").strip()
-                if len(rule_txt) >= 6:
-                    _, created = self.db.upsert_lesson(
-                        rule_txt,
-                        source_note="Sohbet içi otomatik öğrenme",
-                        profile_id=profile_id,
-                    )
-                    if created:
-                        summary_out["lessons"].append(rule_txt)
-
-        for edge in (data.get("edges") or [])[:4]:
-            if not isinstance(edge, dict):
-                continue
-            src = str(edge.get("source") or "").strip()
-            rel = str(edge.get("relation") or "ilişkili").strip()
-            tgt = str(edge.get("target") or "").strip()
-            if src and tgt:
-                self.db.add_knowledge_edge(src, rel, tgt, profile_id=profile_id)
-                summary_out["edges"] += 1
-
-        for card in (data.get("study_cards") or [])[:2]:
-            if not isinstance(card, dict):
-                continue
-            concept = str(card.get("concept") or "").strip()
-            q = str(card.get("question") or "").strip()
-            a = str(card.get("answer") or "").strip()
-            if concept and q and a:
-                self.db.add_study_card(concept, q, a, notebook_id=notebook_id, profile_id=profile_id)
-                summary_out["cards"] += 1
-
-        note = data.get("notebook_note")
-        if notebook_id is not None and isinstance(note, dict):
-            n_title = str(note.get("title") or "").strip()
-            n_content = str(note.get("content") or "").strip()
-            if n_title and len(n_content) >= 20:
-                self.db.upsert_notebook_page(
-                    notebook_id=notebook_id,
-                    title=n_title,
-                    content=n_content,
+        for edge in (data.get("edges") or [])[:3]:
+            if isinstance(edge, dict) and edge.get("source") and edge.get("target"):
+                self.db.add_knowledge_edge(
+                    str(edge["source"]).strip(),
+                    str(edge.get("relation") or "ilişkili").strip(),
+                    str(edge["target"]).strip(),
                     profile_id=profile_id,
-                    auto_generated=True,
                 )
-                summary_out["note_saved"] = True
+                summary_out["edges"] += 1
 
         all_msgs = self.db.get_messages(chat_id)
         if len(all_msgs) >= 12 and len(all_msgs) % 6 == 0:
             transcript = "\n".join(f"{m['role']}: {m['content'][:400]}" for m in all_msgs[-10:])
-            sum_prompt = [
-                {"role": "system", "content": "Bu sohbeti en fazla 4 kısa cümlede Türkçe özetle."},
-                {"role": "user", "content": transcript},
-            ]
-            new_sum = self.router.complete_background(sum_prompt, temperature=0.1)
+            new_sum = self.router.complete_background(
+                [
+                    {"role": "system", "content": "Bu sohbeti en fazla 4 kısa cümlede Türkçe özetle."},
+                    {"role": "user", "content": transcript},
+                ],
+                temperature=0.1,
+                max_tokens=512,
+            )
             if new_sum:
                 self.db.update_rolling_summary(chat_id, new_sum[:1200])
 
@@ -1000,9 +1312,15 @@ class GokboruAgent:
         auto_extract_memory: bool = True,
         now: Optional[datetime] = None,
     ) -> Iterator[Tuple[str, Any]]:
+        t_start = time.perf_counter()
         chat_row = self.db.get_chat(chat_id, profile_id=profile_id)
         if not chat_row:
             raise ValueError("Sohbet bulunamadı.")
+
+        # Sunucu tarafı çift-gönderim koruması (6 sn pencere)
+        if not _register_or_reject_duplicate(chat_id, user_message):
+            yield ("error", "Aynı mesaj zaten işleniyor; çift gönderim engellendi.")
+            return
 
         active_nb_id = notebook_id if notebook_id is not None else chat_row.get("notebook_id")
         profile_meta = self.db.get_profile_meta(profile_id)
@@ -1010,11 +1328,9 @@ class GokboruAgent:
         active_location = (location_label or profile_meta.get("default_city") or "İzmir").strip()
 
         clean_msg, clean_mode, forced, slash_tier = parse_slash_command(
-            user_message,
-            current_mode=mode,
-            current_tier=tier,
+            user_message, current_mode=mode, current_tier=tier
         )
-        active_tier = slash_tier or MODE_TO_DEFAULT_TIER.get(clean_mode, "yalin")
+        active_tier = slash_tier or MODE_TO_DEFAULT_TIER.get(clean_mode, "alaz")
         active_override = (model_override or "").strip()
         if active_override.lower() == "auto":
             active_override = ""
@@ -1026,202 +1342,269 @@ class GokboruAgent:
             user_message,
             meta={"mode": clean_mode, "tier": active_tier, "model_override": active_override},
         )
-        if not prev_msgs and should_auto_rename_chat(chat_row.get("title")):
-            title_src = _strip_quoted_lines(clean_msg) or clean_msg
-            self.db.rename_chat(chat_id, title_src[:52], profile_id=profile_id)
+        yield ("user_saved", {"user_message_id": user_msg_id})
 
-        # -1. Doğrudan '/pdf [Başlık]' Rapor Dışa Aktarma Komutu (Faz 5)
-        try:
-            from app.faz5_routes import parse_pdf_slash_command, process_pdf_slash_command
-        except ImportError:
-            try:
-                from faz5_routes import parse_pdf_slash_command, process_pdf_slash_command  # type: ignore
-            except ImportError:
-                parse_pdf_slash_command = None  # type: ignore
-                process_pdf_slash_command = None  # type: ignore
+        existing_title = str(chat_row.get("title") or "").strip()
+        raw_prefix = re.sub(r"\s+", " ", clean_msg).strip()[:28].lower()
+        looks_like_raw_cut = bool(raw_prefix and existing_title.lower().startswith(raw_prefix[:18]))
+        if not prev_msgs and (should_auto_rename_chat(existing_title) or looks_like_raw_cut):
+            smart_title = self._generate_smart_title(clean_msg)
+            self.db.rename_chat(chat_id, smart_title, profile_id=profile_id)
+            yield ("chat_title", {"chat_id": chat_id, "title": smart_title})
 
-        if parse_pdf_slash_command is not None and parse_pdf_slash_command(user_message) is not None:
-            import json as _json
-            yield ("status", {"tool": "pdf", "label": "GÖKBÖRÜ PDF Motoru: Rapor hazırlanıyor..."})
-            last_assistant_text = ""
-            extra_charts = []
-            for m_item in reversed(prev_msgs or []):
-                if (m_item.get("role") or "").lower() == "assistant":
-                    last_assistant_text = str(m_item.get("content") or "")
-                    raw_meta = m_item.get("meta")
-                    if isinstance(raw_meta, str):
-                        try:
-                            raw_meta = _json.loads(raw_meta)
-                        except Exception:
-                            raw_meta = {}
-                    if isinstance(raw_meta, dict):
-                        for ck in ("charts", "plots", "plot_urls"):
-                            val = raw_meta.get(ck)
-                            if isinstance(val, list):
-                                extra_charts.extend(val)
-                        if isinstance(raw_meta.get("plot_url"), str) and raw_meta.get("plot_url"):
-                            extra_charts.append(raw_meta["plot_url"])
-                    break
+        existing_docs = self.db.list_documents(chat_id=chat_id, notebook_id=active_nb_id, profile_id=profile_id)
+        has_docs = bool(existing_docs)
+        doc_filenames = [str(d.get("filename") or "") for d in existing_docs]
 
-            author_name = str(
-                profile_meta.get("display_name")
-                or profile_meta.get("name")
-                or "GÖKBÖRÜ AI"
-            )
-            pdf_res = process_pdf_slash_command(
-                user_message,
-                last_assistant_text,
-                charts=extra_charts,
-                author=author_name,
-            )
-            reply_md = str(pdf_res.get("markdown_reply") or "PDF işlemi tamamlandı.")
-            meta_obj = {
-                "mode": clean_mode,
-                "tier": active_tier,
-                "model": "GÖKBÖRÜ PDF Motoru",
-                "pdf_url": pdf_res.get("pdf_url"),
-                "pdf_report": pdf_res.get("result"),
+        plan = self._plan_tools_with_llm(
+            user_message=clean_msg,
+            location_label=active_location,
+            has_documents=has_docs,
+            doc_filenames=doc_filenames,
+            forced=forced,
+            is_admin=is_admin,
+            is_norm_command=has_memory_save_intent(clean_msg),
+            now=now,
+        )
+
+        tier_short = {"yalin": "Yalın", "alaz": "Alaz", "kun": "Kün"}.get(active_tier, "Alaz")
+
+        _engine_leak_re = re.compile(
+            r"(?:nemotron|qwen|nvidia|groq|openrouter|gemini\s*decision|gemini[\s\-/]|"
+            r"bilge\s*\d*|gpt[\-_]oss|llama|mistral|cerebras|agentic[\-_]v\d|chart\s*studio|"
+            r"kalite\s*kap[ıi]s[ıi]|tur\s*\d+\s*/\s*\d+|\b\d+\s*/\s*100\b)",
+            re.IGNORECASE,
+        )
+
+        def _clean_ui_status(raw_lbl: str, fallback: str = "Düşünüyor...") -> str:
+            cleaned = _safe_step_text(raw_lbl, 96).strip()
+            if not cleaned or _engine_leak_re.search(cleaned):
+                return fallback
+            return cleaned
+
+        # Canlı işlem akışı: yalnızca sade, motorsuz Türkçe durum satırları üretilir.
+        steps_log: List[Dict[str, Any]] = []
+
+        def _mk_step(kind: str, label: str) -> Tuple[str, Dict[str, Any]]:
+            safe_lbl = _clean_ui_status(label, "Düşünüyor...")
+            item: Dict[str, Any] = {
+                "kind": kind,
+                "label": safe_lbl,
+                "detail": "",
             }
-            msg_id = self.db.add_message(chat_id, "assistant", reply_md, meta=meta_obj)
-            yield ("model", "GÖKBÖRÜ PDF Motoru")
-            yield ("token", reply_md)
-            yield ("done", {"message_id": msg_id, "user_message_id": user_msg_id, **meta_obj})
-            return
+            if len(steps_log) < 24 and not (steps_log and steps_log[-1]["label"] == safe_lbl):
+                steps_log.append(item)
+            return ("step", item)
 
-        # 0. Doğrudan 'Hafızama Kaydet / Kalıcı Norm Yap' Komutu
+        yield ("status", {"tool": "think", "label": "Düşünüyor..."})
+        yield _mk_step("gate", "Düşünüyor...")
+
+        doc_context = ""
+        attachments: List[AttachmentPart] = []
+        ordered_docs: List[Dict[str, Any]] = []
+        used_tools: List[str] = []
+        all_sources: List[Dict[str, str]] = []
+
+        if plan.use_documents:
+            yield ("status", {"tool": "documents", "label": "Belgeler okunuyor..."})
+            doc_context, attachments, ordered_docs = self._collect_attachments_and_docs(
+                clean_msg, chat_id, active_nb_id, profile_id
+            )
+            if doc_context or attachments:
+                used_tools.append("documents")
+                yield _mk_step("docs", "Belgeler incelendi")
+
+        has_img_att = any((a.mime_type or "").startswith("image/") for a in attachments)
+        if has_img_att and not plan.use_python:
+            own_low = turkish_lower(_strip_quoted_lines(clean_msg) or clean_msg)
+            if any(k in own_low for k in ("çiz", "ciz", "temize çek", "yeniden oluştur", "aynısını yap")):
+                plan.use_python = True
+
         newly_saved_norm: Optional[str] = None
         raw_explicit_rule = extract_explicit_norm_rule(clean_msg)
         if raw_explicit_rule:
             clean_rule = self._distill_norm_rule(raw_explicit_rule)
             lesson_id, created = self.db.upsert_lesson(
-                clean_rule,
-                source_note="Doğrudan kullanıcı normu",
-                profile_id=profile_id,
+                clean_rule, source_note="Doğrudan kullanıcı normu", profile_id=profile_id
             )
             newly_saved_norm = clean_rule
-            yield (
-                "norm_saved",
-                {"id": lesson_id, "rule_text": clean_rule, "created": created},
-            )
+            yield ("norm_saved", {"id": lesson_id, "rule_text": clean_rule, "created": created})
+        elif plan.save_memory_or_rule and ordered_docs:
+            newest_text_doc = next((d for d in ordered_docs if str(d.get("content") or "").strip()), None)
+            if newest_text_doc:
+                saved_list = self._save_rules_from_attached_doc(newest_text_doc, profile_id=profile_id)
+                if saved_list:
+                    newly_saved_norm = "\n".join(f"- {r}" for r in saved_list)
+                    yield ("norm_saved", {"id": 0, "rule_text": saved_list[0], "created": True, "count": len(saved_list)})
 
-        core_profile = self.db.get_core_profile(profile_id=profile_id)
+        raw_core_profile = self.db.get_core_profile(profile_id=profile_id)
+        core_profile = _select_relevant_profile_entries(clean_msg, raw_core_profile, has_documents=has_docs)
         all_memories = self.db.list_memories(status="active", limit=60, profile_id=profile_id)
-        relevant_memories = _select_relevant_memories(clean_msg, all_memories, max_items=12)
+        relevant_memories = _select_relevant_memories(
+            clean_msg,
+            all_memories,
+            max_items=6,
+            has_documents=has_docs,
+            decision_gate=self.decision_gate,
+        )
         lessons = self.db.list_lessons(profile_id=profile_id, active_only=True)
         rolling_summary = str(chat_row.get("rolling_summary") or "")
 
-        used_tools: List[str] = []
-        all_sources: List[Dict[str, str]] = []
-        if core_profile or relevant_memories or lessons:
+        if relevant_memories:
             used_tools.append("memory")
-
-        existing_docs = self.db.list_documents(chat_id=chat_id, notebook_id=active_nb_id, profile_id=profile_id)
-        plan = decide_tools(
-            clean_msg,
-            has_documents=bool(existing_docs),
-            forced=forced,
-            is_admin=is_admin,
-            is_norm_command=bool(newly_saved_norm),
-        )
-
-        doc_context = ""
-        attachments: List[AttachmentPart] = []
-        if plan.use_documents:
-            yield ("status", {"tool": "documents", "label": "Belgeler ve görseller okunuyor..."})
-            doc_context, attachments = self._collect_attachments_and_docs(
-                clean_msg, chat_id, active_nb_id, profile_id
-            )
-            if doc_context or attachments:
-                used_tools.append("documents")
+        if relevant_memories or lessons:
+            yield ("status", {"tool": "memory", "label": "Hafıza kontrol ediliyor..."})
+            yield _mk_step("memory", "Hafıza kontrol edildi")
 
         notebook_notes_context = ""
         if active_nb_id is not None:
             nb_pages = self.db.list_notebook_pages(active_nb_id)[:4]
             if nb_pages:
-                notebook_notes_context = "\n\n".join(
-                    f"[{p['title']}]\n{str(p['content'])[:1200]}" for p in nb_pages
-                )
+                notebook_notes_context = "\n\n".join(f"[{p['title']}]\n{str(p['content'])[:1200]}" for p in nb_pages)
 
         academic_context = ""
         if plan.use_academic:
-            yield ("status", {"tool": "academic", "label": "OpenAlex & arXiv hakemli makaleler taranıyor..."})
+            yield ("status", {"tool": "academic", "label": "Akademik kaynaklar taranıyor..."})
             academic_context, ac_srcs = search_academic_papers(clean_msg, max_results=5)
             if academic_context:
                 used_tools.append("academic")
                 all_sources.extend(ac_srcs)
+            yield _mk_step("academic", "Akademik kaynaklar tarandı")
 
         resmi_gazete_context = ""
         if plan.use_resmi_gazete:
-            yield ("status", {"tool": "resmi_gazete", "label": "T.C. Resmi Gazete günlük fihrist taranıyor..."})
+            yield ("status", {"tool": "resmi_gazete", "label": "Resmi Gazete taranıyor..."})
             resmi_gazete_context, rg_srcs = fetch_resmi_gazete(now)
             if resmi_gazete_context:
                 used_tools.append("resmi_gazete")
                 all_sources.extend(rg_srcs)
+            yield _mk_step("resmi_gazete", "Resmi Gazete tarandı")
 
         market_context = ""
         if plan.use_market:
-            yield ("status", {"tool": "market", "label": "Yahoo Finance ham piyasa verileri çekiliyor..."})
+            yield ("status", {"tool": "market", "label": "Piyasa verileri alınıyor..."})
             market_context, mk_srcs = fetch_market_data(clean_msg)
             if market_context:
                 used_tools.append("market")
                 all_sources.extend(mk_srcs)
+            yield _mk_step("market", "Piyasa verileri alındı")
 
         web_context = ""
-        if plan.use_web and self.router.tavily_api_key:
-            yield ("status", {"tool": "web", "label": "Güncel web kaynakları taranıyor..."})
-            web_q = _strip_quoted_lines(clean_msg) or clean_msg
-            if "hava" in turkish_lower(web_q) and turkish_lower(active_location.split(",")[0]) not in turkish_lower(web_q):
-                web_q = f"{active_location} {web_q}"
-            web_context, web_srcs = search_tavily_web(web_q, self.router.tavily_api_key)
+        web_attempted_empty = False
+        if plan.use_web:
+            yield ("status", {"tool": "web", "label": "Kaynaklar taranıyor..."})
+            queries = plan.web_queries or [_strip_quoted_lines(clean_msg) or clean_msg]
+            web_context, web_srcs = search_web_multi(
+                queries=queries,
+                tavily_api_key=self.router.tavily_api_key,
+                max_results_per_query=5,
+                fetch_full_top_page=True,
+                include_youtube=plan.use_youtube,
+            )
             if web_context:
                 used_tools.append("web")
                 all_sources.extend(web_srcs)
+            else:
+                web_attempted_empty = True
+            yield _mk_step("web", "Kaynaklar tarandı")
 
         python_context = ""
         py_plots: List[str] = []
         py_code = ""
+        chart_rendered = False
+        chart_audit: Optional[Dict[str, Any]] = None
         if plan.use_python:
-            yield ("status", {"tool": "python", "label": "Python hesap ve grafik motoru çalıştırılıyor..."})
-            py_res = self._run_python_for_query(_strip_quoted_lines(clean_msg) or clean_msg)
+            py_res: Dict[str, Any] = {}
+            for c_ev, c_val in self.chart_studio.generate_chart_stream(
+                user_message=_strip_quoted_lines(clean_msg) or clean_msg,
+                doc_context=doc_context,
+                attachments=attachments,
+                enable_vision_critic=True,
+                max_visual_rounds=2,
+            ):
+                if c_ev == "status":
+                    clean_chart_lbl = _clean_ui_status(str(c_val), "Grafik hazırlanıyor...")
+                    yield ("status", {"tool": "python", "label": clean_chart_lbl})
+                    yield _mk_step("chart", clean_chart_lbl)
+                elif c_ev == "result" and isinstance(c_val, dict):
+                    py_res = c_val
+
             py_code = str(py_res.get("code") or "")
             py_plots = list(py_res.get("plots") or [])
             if py_res.get("ok") and (py_plots or py_res.get("stdout")):
+                chart_rendered = True
                 used_tools.append("python")
+                vrep = py_res.get("vision_report") or {}
+                score_val = int(py_res.get("score") or vrep.get("score") or 0)
+                chart_audit = {
+                    "attempted": True,
+                    "ok": True,
+                    "score": score_val,
+                    "quality_rejected": False,
+                    "engine": str(py_res.get("engine") or "Chart Studio v8.0"),
+                    "error": "",
+                }
+                yield _mk_step("chart", "Grafik hazırlandı")
+                v_note = f" (Görsel Hakem: {score_val}/100)" if score_val else ""
+                marker_list = ", ".join(f"[[GRAFIK_{i}]]" for i in range(1, len(py_plots) + 1)) or "[[GRAFIK_1]]"
                 python_context = (
-                    f"Çıktı:\n{py_res.get('stdout', '')}\n"
-                    f"Üretilen Görsel Grafikler ({len(py_plots)} adet): {py_plots}\n"
-                    "ÖNEMLİ: Görsel grafik zaten kullanıcıya PNG olarak gösterildi. "
-                    "Kesinlikle ASCII şekil veya ham çizim kodu yazma; doğrudan grafiği akademik dille yorumla."
+                    f"=== HAZIRLANAN GRAFİĞİN GERÇEK MATEMATİKSEL ÖZETİ{v_note} ===\n"
+                    f"{py_res.get('stdout', 'Grafik başarıyla çizildi.')}\n\n"
+                    "SUNUM KURALI (ÇOK ÖNEMLİ — DOĞAL YAZI İÇİ AKIŞ):\n"
+                    f"1. Önce 1 kısa giriş paragrafı yaz: hangi fonksiyonu/modeli kurduğunu ve mantığını kısaca özetle.\n"
+                    f"2. Hemen ardından tek başına ayrı bir satıra tam olarak şu işareti koy: {marker_list}\n"
+                    "   (Arayüz bu işareti gördüğü noktaya gerçek grafiği anında gömecektir; grafiği en üste itme!)\n"
+                    "3. İşaretin hemen altında, yukarıdaki gerçek hesaplara dayanarak grafikteki kritik noktaları, "
+                    "bölgeleri ve iktisadi/bilimsel yorumu net maddelerle anlat.\n"
+                    "4. Grafik zaten yukarıda üretilip gömüldü; yanıt metnine ayrıca ham Python kodu veya araç çağrısı JSON'ı yapıştırma."
                 )
-                yield ("python_result", {"code": py_code, "stdout": py_res.get("stdout", ""), "plots": py_plots})
+                # `inline: True` -> Arayüz grafiği en üste pat diye yapıştırmaz; metinle birlikte [[GRAFIK_1]] noktasına gömer!
+                yield ("python_result", {"code": py_code, "stdout": py_res.get("stdout", ""), "plots": py_plots, "inline": True})
             else:
+                err_txt = str(py_res.get("stderr") or "Bilinmeyen grafik hatası")[:450]
+                chart_audit = {
+                    "attempted": True,
+                    "ok": False,
+                    "score": int(py_res.get("score") or 0),
+                    "quality_rejected": bool(py_res.get("quality_rejected")),
+                    "engine": str(py_res.get("engine") or "Chart Studio v8.0"),
+                    "error": err_txt[:360],
+                }
+                yield _mk_step("chart", "Grafik oluşturulamadı")
                 python_context = (
-                    f"Python grafik motoru uyarısı: {py_res.get('stderr', 'Grafik üretilemedi.')}\n"
-                    "ÖNEMLİ: ASLA ASCII-art (|---/) çizmeye kalkışma; sadece kavramsal/matematiksel açıklamayı yaz."
+                    "=== GÖKBÖRÜ GRAFİK MOTORU (CHART STUDIO v8.0) GERÇEK SONUCU: YAYINLANMADI ===\n"
+                    f"Grafik Motoru bu turda gerçekten çalıştı ancak görsel yayınlanamadı (gerçek teknik neden: {err_txt}).\n"
+                    "Kullanıcıya bu gerçek teknik nedeni 1-2 cümleyle dürüstçe aktar (ASLA 'grafik aracım yok' deme; "
+                    "motor çalıştı ama kalite/teknik engele takıldı), ardından teorik açıklamayı ver ve isterse tekrar çizim deneyebileceğini belirt."
                 )
+        else:
+            python_context = _extract_recent_chart_audit_context(prev_msgs)
 
         self_code_context = ""
         if plan.use_self_code and is_admin:
-            yield ("status", {"tool": "self_code", "label": "Gökbörü kendi kaynak kodlarını inceliyor..."})
+            yield ("status", {"tool": "self_code", "label": "Kaynak dosyalar inceleniyor..."})
             q_low = turkish_lower(clean_msg)
-            target_files = [fn for fn in sorted(ALLOWED_SELF_FILES) if fn in q_low]
-            if not target_files:
-                target_files = ["agent_core.py", "main.py"]
+            target_files = [fn for fn in sorted(ALLOWED_SELF_FILES) if fn in q_low] or ["agent_core.py", "main.py"]
             snippets: List[str] = []
             for fn in target_files[:2]:
                 try:
-                    snippets.append(f"=== app/{fn} ===\n{read_own_code(fn)[:10000]}")
+                    raw_src = read_own_code(fn)
+                    truncated_note = f" (NOT: İlk 18.000 / {len(raw_src):,} karakter)" if len(raw_src) > 18000 else " (TAM DOSYA)"
+                    snippets.append(f"=== app/{fn}{truncated_note} ===\n{raw_src[:18000]}")
                 except Exception:
                     continue
             if snippets:
                 used_tools.append("self_code")
                 self_code_context = "\n\n".join(snippets)
+                yield _mk_step("self_code", "Kaynak dosyalar incelendi")
 
-        prefer_large = bool(attachments) or len(doc_context) > 6000 or len(self_code_context) > 4000
-        token_budget = 60_000 if (self.router.gemini.enabled and (prefer_large or active_tier == "kun")) else 10_000
+        prefer_large = bool(attachments) or len(doc_context) > 12_000 or len(self_code_context) > 4000
+        token_budget = 64_000 if (active_tier == "kun" or prefer_large) else 18_000
 
-        recent_jobs = self.db.list_async_jobs(profile_id=profile_id, limit=6)
-        system_manifest = render_manifest_prompt(router=self.router, async_jobs=recent_jobs)
+        system_manifest = ""
+        if _needs_system_manifest(clean_msg, use_self_code=plan.use_self_code, gate_hint=plan.need_manifest):
+            recent_jobs = self.db.list_async_jobs(profile_id=profile_id, limit=6)
+            system_manifest = render_manifest_prompt(router=self.router, async_jobs=recent_jobs)
 
         system_prompt = build_system_prompt(
             core_profile=core_profile,
@@ -1235,6 +1618,7 @@ class GokboruAgent:
             system_manifest=system_manifest,
             doc_context=doc_context,
             web_context=web_context,
+            web_attempted_empty=web_attempted_empty,
             academic_context=academic_context,
             market_context=market_context,
             resmi_gazete_context=resmi_gazete_context,
@@ -1256,143 +1640,208 @@ class GokboruAgent:
         model_used = ""
         full_reply_parts: List[str] = []
         full_thought_parts: List[str] = []
+        ttft_sec: Optional[float] = None
+        usage_stats: Dict[str, int] = {"thought_tokens": 0, "output_tokens": 0}
+        t_llm = time.perf_counter()
+
+        # Grafik zaten ağır düşünmeyle çizildiyse, kullanıcıyı 2-3 dakika bekletmeden hızlı akışla anlat!
+        stream_tier = "alaz" if (chart_rendered and active_tier == "kun" and clean_mode != "council") else active_tier
+        effective_task = "general" if chart_rendered else plan.task_type
+        # Grafik zaten referans görseli okuyup çizildiyse ağır görseli tekrar yorumlama modeline yollayıp yavaşlatma
+        stream_attachments = None if (chart_rendered and not doc_context) else attachments
+
+        live_filter = LiveToolCallFilter(active=True)
+        thought_filter = LiveToolCallFilter(active=True)
+        thought_started = False
 
         if clean_mode == "council":
             used_tools.append("council")
-            yield ("status", {"tool": "council", "label": "Konsey Aşama 1: Birincil analiz hazırlanıyor..."})
+            yield ("status", {"tool": "council", "label": "Düşünüyor..."})
+            yield _mk_step("council", "Birincil analiz hazırlanıyor")
             draft_parts: List[str] = []
-            primary_prov = "gemini"
+            primary_prov = "nvidia"
             for ev, val in self.router.stream_smart(
                 messages=llm_messages,
                 mode="council",
                 tier="kun",
                 model_override=active_override or None,
-                attachments=attachments,
-                prefer_large_context=True,
-                temperature=0.3,
+                attachments=stream_attachments,
+                prefer_large_context=prefer_large,
+                temperature=0.45,
+                task_type=effective_task,
             ):
                 if ev == "model":
                     model_used = str(val)
                     primary_prov = model_used.split("/")[0]
-                    yield ("model", f"Konsey ({model_used})")
+                    yield ("status", {"tool": "council", "label": "Düşünüyor..."})
                 elif ev == "thought":
-                    full_thought_parts.append(str(val))
-                    yield ("thought", str(val))
+                    safe_th = redact_stream_text(thought_filter.feed(str(val)))
+                    if safe_th:
+                        if not thought_started:
+                            thought_started = True
+                            yield _mk_step("thought", "Derin analiz yapılıyor")
+                        full_thought_parts.append(safe_th)
+                        yield ("thought", safe_th)
                 elif ev == "token":
+                    if ttft_sec is None:
+                        ttft_sec = round(time.perf_counter() - t_llm, 2)
+                        yield ("status", {"tool": "council", "label": "Analiz taslağı hazırlanıyor..."})
                     draft_parts.append(str(val))
+                elif ev == "usage" and isinstance(val, dict):
+                    usage_stats["thought_tokens"] += int(val.get("thought_tokens") or 0)
+                    usage_stats["output_tokens"] += int(val.get("output_tokens") or 0)
                 elif ev == "fallback":
-                    yield ("status", {"tool": "fallback", "label": str(val)})
+                    yield ("fallback_silent", {"tool": "fallback", "label": "Yedek sağlayıcıya geçildi"})
 
-            draft_text = "".join(draft_parts).strip()
-
-            yield ("status", {"tool": "council", "label": "Konsey Aşama 2: İkinci yapay zekâ hakem denetliyor..."})
+            draft_text = sanitize_assistant_output("".join(draft_parts).strip())
+            yield ("status", {"tool": "council", "label": "Çapraz doğrulama yapılıyor..."})
+            yield _mk_step("council", "Çapraz doğrulama yapılıyor")
             critic_msgs = [
-                {
-                    "role": "system",
-                    "content": (
-                        "Sen Konsey Modu Bağımsız Hakemisin. Aşağıdaki birincil analizdeki mantıksal boşlukları, "
-                        "eksik varsayımları, olası halüsinasyonları ve sahte referansları kısa, keskin ve TÜRKÇE maddelerle eleştir."
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": f"SORU:\n{clean_msg}\n\nBİRİNCİL ANALİZ:\n{draft_text[:6000]}",
-                },
+                {"role": "system", "content": "Konsey Bağımsız Hakemi olarak mantıksal boşlukları, zayıf varsayımları ve olası halüsinasyonları net Türkçe maddelerle eleştir."},
+                {"role": "user", "content": f"SORU:\n{clean_msg}\n\nBİRİNCİL ANALİZ:\n{draft_text[:6000]}"},
             ]
             critic_model, critique = self.router.complete_second_opinion(critic_msgs, primary_provider=primary_prov)
             if critique:
-                critic_block = f"\n\n[Hakem Denetimi — {critic_model}]\n{critique}\n"
+                critic_block = redact_stream_text(
+                    f"\n\n[Çapraz Değerlendirme Notu]\n{sanitize_assistant_output(critique)}\n"
+                )
                 full_thought_parts.append(critic_block)
                 yield ("thought", critic_block)
-
-                yield ("status", {"tool": "council", "label": "Konsey Aşama 3: Hakem notlarıyla nihai sentez yazılıyor..."})
+                yield ("status", {"tool": "council", "label": "Yanıt yazılıyor..."})
+                yield _mk_step("write", "Yanıt yazılıyor...")
                 synth_msgs = [
                     {"role": "system", "content": system_prompt},
-                    {
-                        "role": "user",
-                        "content": (
-                            f"Orijinal soru: {clean_msg}\n\n"
-                            f"Birincil taslak:\n{draft_text}\n\n"
-                            f"Bağımsız hakem eleştirileri:\n{critique}\n\n"
-                            "Eleştirilerdeki tüm geçerli noktaları düzelterek, sahte referans üretmeden, "
-                            "temiz ve eksiksiz nihai Türkçe yanıtı sun."
-                        ),
-                    },
+                    {"role": "user", "content": f"Soru: {clean_msg}\n\nTaslak:\n{draft_text}\n\nHakem eleştirisi:\n{critique}\n\nEleştirileri sindirerek doğrudan, kanıta dayalı ve doğal nihai Türkçe yanıtı yaz."},
                 ]
-                for ev, val in self.router.stream_smart(
-                    messages=synth_msgs,
-                    mode="fast",
-                    tier="alaz",
-                    prefer_large_context=False,
-                    temperature=0.25,
-                ):
+                for ev, val in self.router.stream_smart(messages=synth_msgs, mode="fast", tier="alaz", temperature=0.35, task_type=effective_task):
                     if ev == "token":
-                        full_reply_parts.append(str(val))
-                        yield ("token", str(val))
+                        safe_tok = live_filter.feed(str(val))
+                        if safe_tok:
+                            full_reply_parts.append(safe_tok)
+                            yield ("token", safe_tok)
+                rem = live_filter.flush()
+                if rem:
+                    full_reply_parts.append(rem)
+                    yield ("token", rem)
             else:
                 full_reply_parts.append(draft_text)
                 yield ("token", draft_text)
         else:
             if clean_mode == "deep" or active_tier == "kun":
                 used_tools.append("deep")
-                yield ("status", {"tool": "deep", "label": "Gökbörü Kün: Derin analiz ve muhakeme yürütülüyor..."})
             elif clean_mode == "devil":
                 used_tools.append("devil")
-                yield ("status", {"tool": "devil", "label": "Şeytanın Avukatı: Varsayımlar stres testine alınıyor..."})
 
+            temp_by_tier = {"yalin": 0.35, "alaz": 0.4, "kun": 0.5}
             for ev, val in self.router.stream_smart(
                 messages=llm_messages,
-                mode=clean_mode,
-                tier=active_tier,
+                mode="fast" if chart_rendered else clean_mode,
+                tier=stream_tier,
                 model_override=active_override or None,
-                attachments=attachments,
+                attachments=stream_attachments,
                 prefer_large_context=prefer_large,
-                temperature=0.35 if clean_mode != "devil" else 0.4,
+                temperature=temp_by_tier.get(stream_tier, 0.4),
+                task_type=effective_task,
             ):
                 if ev == "model":
                     model_used = str(val)
-                    yield ("model", model_used)
+                    status_lbl = "Grafik yorumlanıyor..." if chart_rendered else "Düşünüyor..."
+                    yield ("status", {"tool": "engine", "label": status_lbl})
                 elif ev == "thought":
-                    full_thought_parts.append(str(val))
-                    yield ("thought", str(val))
+                    safe_th = redact_stream_text(thought_filter.feed(str(val)))
+                    if safe_th:
+                        if not thought_started:
+                            thought_started = True
+                            yield _mk_step("thought", "Düşünüyor...")
+                        full_thought_parts.append(safe_th)
+                        yield ("thought", safe_th)
                 elif ev == "token":
-                    full_reply_parts.append(str(val))
-                    yield ("token", str(val))
+                    if ttft_sec is None:
+                        ttft_sec = round(time.perf_counter() - t_llm, 2)
+                        yield ("status", {"tool": "write", "label": "Yanıt yazılıyor..."})
+                        yield _mk_step("write", "Yanıt yazılıyor...")
+                    safe_tok = strip_cjk_leakage(live_filter.feed(str(val)))
+                    if safe_tok:
+                        full_reply_parts.append(safe_tok)
+                        yield ("token", safe_tok)
+                elif ev == "usage" and isinstance(val, dict):
+                    usage_stats["thought_tokens"] += int(val.get("thought_tokens") or 0)
+                    usage_stats["output_tokens"] += int(val.get("output_tokens") or 0)
                 elif ev == "fallback":
-                    yield ("status", {"tool": "fallback", "label": str(val)})
+                    yield ("fallback_silent", {"tool": "fallback", "label": "Yedek sağlayıcıya geçildi"})
 
-        full_reply = "".join(full_reply_parts).strip() or "Yanıt üretilemedi."
-        full_thought = "".join(full_thought_parts).strip()
+            rem = live_filter.flush()
+            if rem:
+                full_reply_parts.append(rem)
+                yield ("token", rem)
+
+        rem_th = redact_stream_text(thought_filter.flush())
+        if rem_th:
+            full_thought_parts.append(rem_th)
+            yield ("thought", rem_th)
+
+        raw_full_reply = "".join(full_reply_parts).strip() or "Yanıt üretilemedi."
+        full_reply = polish_turkish_output(sanitize_assistant_output(raw_full_reply))
+        full_reply, bilge_refined = refine_with_bilge_translate(full_reply, self.router.keys)
+        if bilge_refined:
+            yield _mk_step("polish", "Türkçe anlatım düzenlendi")
+        if py_plots:
+            full_reply = ensure_inline_chart_markers(full_reply, len(py_plots))
+
+        full_thought = redact_stream_text("".join(full_thought_parts).strip())
+        total_sec = round(time.perf_counter() - t_start, 2)
+        est_thought_tok = usage_stats["thought_tokens"] or (len(full_thought) // 4 if full_thought else 0)
+
+        nice_final = pretty_model_label(model_used)
+        telemetry_obj = {
+            "model": model_used,
+            "pretty_model": nice_final,
+            "tier": active_tier,
+            "task_type": plan.task_type,
+            "ttft_sec": ttft_sec or total_sec,
+            "total_sec": total_sec,
+            "thought_chars": len(full_thought),
+            "thought_tokens": est_thought_tok,
+            "manifest_injected": bool(system_manifest),
+            "memories_injected": len(relevant_memories),
+            "docs_loaded": len(ordered_docs),
+            "decision_source": plan.decision_source,
+            "decision_latency_ms": plan.decision_latency_ms,
+        }
+
+        th_badge = f" • ~{est_thought_tok} tok" if est_thought_tok > 0 else ""
+        transparent_model_label = f"{tier_short} • {nice_final} ({total_sec:.1f}s{th_badge})"
+        yield ("model", transparent_model_label)
 
         meta_obj = {
             "tools": used_tools,
             "sources": all_sources,
-            "model": model_used,
+            "model": transparent_model_label,
+            "raw_model": model_used,
             "mode": clean_mode,
             "tier": active_tier,
+            "task_type": plan.task_type,
             "model_override": active_override or "auto",
             "plots": py_plots,
+            "inline_plots": bool(py_plots),
             "python_code": py_code,
-            "thought": full_thought[:12000],
+            "chart_audit": chart_audit,
+            "thought": full_thought[:14000],
+            "steps": steps_log[:40],
             "norm_saved": newly_saved_norm,
+            "telemetry": telemetry_obj,
         }
         msg_id = self.db.add_message(chat_id, "assistant", full_reply, meta=meta_obj)
 
-        if auto_extract_memory and full_reply != "Yanıt üretilemedi." and not newly_saved_norm:
+        if auto_extract_memory and full_reply != "Yanıt üretilemedi." and not newly_saved_norm and not has_docs:
             try:
-                cog = self._post_turn_cognition(
-                    chat_id=chat_id,
-                    notebook_id=active_nb_id,
-                    profile_id=profile_id,
-                    user_message=user_message,
-                    assistant_reply=full_reply,
-                )
+                cog = self._post_turn_cognition(chat_id, active_nb_id, profile_id, user_message, full_reply)
                 if cog["memories"] or cog["lessons"] or cog["edges"] or cog["cards"] or cog["note_saved"]:
                     yield ("cognition_saved", cog)
             except Exception:
                 pass
 
-        yield ("done", {"message_id": msg_id, "user_message_id": user_msg_id, **meta_obj})
+        yield ("done", {"message_id": msg_id, "user_message_id": user_msg_id, "final_content": full_reply, **meta_obj})
 
 
 def generate_podcast_dialogue(
@@ -1405,18 +1854,11 @@ def generate_podcast_dialogue(
         {
             "role": "system",
             "content": (
-                "Sen iki sunuculu (AHMET ve EMEL) doğal, akıcı, akademik derinliği koruyan bir Türkçe podcast senaristisin. "
-                "Her satıra mutlaka 'AHMET:' veya 'EMEL:' ile başla. Robotik başlıklar, madde işareti veya yıldız kullanma; "
-                "tamamen doğal konuşma diliyle 10-14 satırlık yoğun bir tartışma yaz."
+                "İki sunuculu (ALMİLA ve BORA) doğal Türkçe podcast senaryosu yaz. "
+                "Her satıra 'ALMİLA:' veya 'BORA:' ile başla; 10-14 satırlık akıcı bir sohbet olsun."
             ),
         },
-        {
-            "role": "user",
-            "content": (
-                f"Konu: {topic_title}\nDinleyici: {profile_name}\n\n"
-                f"KAYNAK METİN:\n{source_text[:10000]}"
-            ),
-        },
+        {"role": "user", "content": f"Konu: {topic_title}\nDinleyici: {profile_name}\n\nKAYNAK:\n{source_text[:10000]}"},
     ]
     raw = router.complete_background(prompt, temperature=0.55)
     turns: List[Tuple[str, str]] = []
@@ -1425,12 +1867,12 @@ def generate_podcast_dialogue(
         if not clean:
             continue
         low = turkish_lower(clean)
-        if low.startswith("ahmet:"):
-            turns.append(("ahmet", clean.split(":", 1)[1].strip()))
-        elif low.startswith("emel:"):
-            turns.append(("emel", clean.split(":", 1)[1].strip()))
+        if low.startswith(("almila:", "emel:")):
+            turns.append(("almila", clean.split(":", 1)[1].strip()))
+        elif low.startswith(("bora:", "ahmet:")):
+            turns.append(("bora", clean.split(":", 1)[1].strip()))
     if not turns and raw.strip():
-        turns.append(("ahmet", raw.strip()[:1200]))
+        turns.append(("almila", raw.strip()[:1200]))
     return turns
 
 
@@ -1445,193 +1887,86 @@ def run_async_research_job(
     try:
         db.update_async_job(job_id, "running", "Akademik ve web kaynakları taranıyor...")
         ac_txt, _ = search_academic_papers(query, max_results=5)
-        web_txt = ""
-        if router.tavily_api_key:
-            web_txt, _ = search_tavily_web(query, router.tavily_api_key, max_results=5, fetch_full_top_page=True)
-
-        db.update_async_job(job_id, "running", "Kaynaklar sentezleniyor ve rapor yazılıyor...")
-        synth_prompt = [
-            {
-                "role": "system",
-                "content": (
-                    "Sen Gökbörü Arka Plan Araştırma Analistisin. Yalnızca aşağıda verilen gerçek kaynaklara "
-                    "dayanarak kapsamlı, yapılandırılmış bir Türkçe araştırma raporu yaz. Olmayan DOI/kaynak uydurma."
-                ),
-            },
-            {
-                "role": "user",
-                "content": (
-                    f"ARAŞTIRMA KONUSU: {query}\n\n"
-                    f"AKADEMİK KAYNAKLAR:\n{ac_txt or 'Yok'}\n\n"
-                    f"WEB KAYNAKLARI:\n{web_txt or 'Yok'}"
-                ),
-            },
-        ]
-        report = router.complete_background(synth_prompt, temperature=0.25)
-        if not report:
-            report = f"# {query}\n\nKaynak taraması tamamlandı ancak özet üretilemedi.\n\n{ac_txt}\n\n{web_txt}"
-
+        web_txt, _ = search_web_multi([query], tavily_api_key=router.tavily_api_key, max_results_per_query=5)
+        db.update_async_job(job_id, "running", "Kaynaklar sentezleniyor...")
+        report = router.complete_background(
+            [
+                {"role": "system", "content": "Yalnızca verilen gerçek kaynaklara dayanan yapılandırılmış Türkçe araştırma raporu yaz."},
+                {"role": "user", "content": f"KONU: {query}\n\nAKADEMİK:\n{ac_txt or 'Yok'}\n\nWEB:\n{web_txt or 'Yok'}"},
+            ],
+            temperature=0.25,
+            max_tokens=4096,
+        ) or f"# {query}\n\n{ac_txt}\n\n{web_txt}"
         target_nb_id = notebook_id
         if target_nb_id is None:
             nbs = db.list_notebooks(profile_id=profile_id)
-            if nbs:
-                target_nb_id = int(nbs[0]["id"])
-            else:
-                target_nb_id = db.create_notebook("Uyurken Araştır Raporları", profile_id=profile_id)
-
-        page_id = db.upsert_notebook_page(
-            notebook_id=target_nb_id,
-            title=f"Araştırma: {query[:70]}",
-            content=report,
-            profile_id=profile_id,
-            auto_generated=True,
-        )
-        db.update_async_job(
-            job_id,
-            "done",
-            "Rapor tamamlandı ve Not Defterine kaydedildi.",
-            result_page_id=page_id,
-        )
+            target_nb_id = int(nbs[0]["id"]) if nbs else db.create_notebook("Uyurken Araştır", profile_id=profile_id)
+        page_id = db.upsert_notebook_page(target_nb_id, f"Araştırma: {query[:70]}", report, profile_id=profile_id, auto_generated=True)
+        db.update_async_job(job_id, "done", "Rapor tamamlandı.", result_page_id=page_id)
     except Exception as exc:
         db.update_async_job(job_id, "failed", "Görev hatayla durdu.", error_text=str(exc)[:500])
 
 
-# =============================================================================
-# TESTLER İÇİN SAHTE MODEL YÖNLENDİRİCİSİ VE BİRİM TESTLERİ (FAZ 4 — PART 2)
-# =============================================================================
-
-class _MockGemini:
-    enabled = True
-
-
-class _MockModelRouter:
-    def __init__(self) -> None:
-        self.keys = {
-            "GEMINI_API_KEY": "test_gem",
-            "GROQ_API_KEY": "test_groq",
-            "OPENROUTER_API_KEY": "",
-            "TAVILY_API_KEY": "",
-        }
-        self.gemini = _MockGemini()
-        self.tavily_api_key = ""
-        self.last_messages: List[Dict[str, str]] = []
-        self.last_call_kwargs: Dict[str, Any] = {}
-
-    def status_summary(self) -> Dict[str, Any]:
-        return {
-            "gemini": {"configured": True, "active_chain": ["gemini-2.5-pro"]},
-            "groq": {"configured": True, "active_chain": ["openai/gpt-oss-120b"]},
-            "openrouter": {"configured": False, "active_chain": []},
-            "bilge": {"configured": False, "active_chain": []},
-            "tavily": {"configured": False},
-        }
-
-    def list_available_models(self) -> List[Dict[str, Any]]:
-        return [
-            {"id": "auto", "provider": "auto", "label": "Otomatik Yönlendirici (Önerilen)", "badge": "Auto"},
-            {"id": "gemini/gemini-2.5-pro", "provider": "gemini", "model": "gemini-2.5-pro", "label": "Gemini 2.5 Pro", "badge": "GEMINI"},
-            {"id": "groq/openai/gpt-oss-120b", "provider": "groq", "model": "openai/gpt-oss-120b", "label": "Groq 120B", "badge": "GROQ"},
-        ]
-
-    def stream_smart(
-        self,
-        messages: List[Dict[str, str]],
-        mode: str = "fast",
-        attachments: Optional[Sequence[AttachmentPart]] = None,
-        prefer_large_context: bool = False,
-        temperature: float = 0.35,
-        tier: Optional[str] = None,
-        model_override: Optional[str] = None,
-    ) -> Iterator[Tuple[str, Any]]:
-        self.last_messages = list(messages)
-        self.last_call_kwargs = {"mode": mode, "tier": tier, "model_override": model_override}
-        chosen = model_override or ("gemini/gemini-2.5-pro" if tier == "kun" else "groq/openai/gpt-oss-120b")
-        yield ("model", chosen)
-        yield ("thought", "Türkçe muhakeme: Varsayımlar kontrol ediliyor.")
-        yield ("token", "Gökbörü v3.0 analiz yanıtı hazırlandı.")
-
-    def complete_second_opinion(
-        self,
-        messages: List[Dict[str, str]],
-        primary_provider: str = "gemini",
-        temperature: float = 0.25,
-    ) -> Tuple[str, str]:
-        return ("groq/openai/gpt-oss-120b", "Hakem notu: Varsayım sınırları netleştirildi.")
-
-    def complete_background(
-        self,
-        messages: List[Dict[str, str]],
-        temperature: float = 0.15,
-    ) -> str:
-        sys_txt = messages[0].get("content", "") if messages else ""
-        if "matplotlib" in turkish_lower(sys_txt):
-            return (
-                "```python\n"
-                "import matplotlib.pyplot as plt\n"
-                "plt.figure(figsize=(6, 4))\n"
-                "plt.plot([0, 5, 8, 8], [2, 2, 5, 10], color='#38bdf8')\n"
-                "plt.title('Keynesyen AS')\n"
-                "```"
-            )
-        if "tek cümlelik" in turkish_lower(sys_txt):
-            return "Gökbörü kaynak mimarisi inceleme notu kaydedildi."
-        if "podcast" in turkish_lower(sys_txt):
-            return "AHMET: Bugün makroekonomi notlarını inceliyoruz.\nEMEL: Özellikle içsel para arzı çok kritik."
-        return json.dumps({"memories": [], "lessons": [], "edges": [], "study_cards": [], "notebook_note": None})
-
-
 def _run_self_tests() -> None:
-    db = DatabaseManager(":memory:")
-    try:
-        # 1. /yalin, /alaz, /kun slash komut ayrıştırma testi
-        msg_k, mode_k, _, tier_k = parse_slash_command("/kun Phillips eğrisi derin analiz", "fast")
-        assert mode_k == "deep" and tier_k == "kun" and "Phillips" in msg_k
-        msg_a, mode_a, _, tier_a = parse_slash_command("/alaz TCMB faiz mekanizması", "fast")
-        assert mode_a == "fast" and tier_a == "alaz" and "TCMB" in msg_a
+    sample_memories = [
+        {"id": 54, "topic": "EconChess v2.2 Simulation Bugs", "content": "double penalty in agents.py budget deficit", "importance": 5},
+    ]
+    assert _select_relevant_memories("Bu Python kod paketindeki hataları incele", sample_memories, has_documents=True) == []
+    assert decide_tools("Monopollü rekabet piyasa payı grafiği çiz").use_python is True
+    assert decide_tools("Bunu çizer misin").use_python is True
+    assert decide_tools("Monopollü rekabet nedir açıkla").use_python is False
+    assert has_memory_save_intent("bunları hafızana kaydetsene") is True
 
-        # 2. Alıntı + çoklu komut koruması
-        multi_cmd = (
-            '> "Evaluating agent_core.py and main.py architecture"\n\n'
-            'önce bunu hafızana kaydet ve sonrada burada ne yazıyor çevir türkçeye'
-        )
-        extracted = extract_explicit_norm_rule(multi_cmd)
-        assert extracted is not None and "çevir" not in extracted.lower() and "agent_core.py" in extracted
+    # 1. Çift gönderim kilidi testi
+    assert _register_or_reject_duplicate(99991, "Kısa dönem üretim grafiği çiz") is True
+    assert _register_or_reject_duplicate(99991, "Kısa dönem üretim grafiği çiz") is False
+    assert _register_or_reject_duplicate(99992, "Kısa dönem üretim grafiği çiz") is True
 
-        # 3. Gerçek grafik çizimi + PNG üretim doğrulaması
-        mock_router = _MockModelRouter()
-        agent = GokboruAgent(db=db, router=mock_router)
-        py_res = agent._run_python_for_query("Bana Keynesyen Toplam Arz (AS) eğrisini çiz.")
-        assert py_res["ok"] and len(py_res["plots"]) == 1
-        for p_url in py_res["plots"]:
-            p_file = Path(__file__).resolve().parent.parent / p_url.lstrip("/")
-            if p_file.is_file():
-                p_file.unlink()
+    # 2. Yazı içi [[GRAFIK_1]] otomatik yerleşim testi
+    sample_prose = (
+        "Kısa dönem üretim fonksiyonu artan, azalan ve negatif verim aşamalarını tek bir kübik yapı içinde gösterir.\n\n"
+        "Grafikte D noktası büküm noktasını, E noktası ortalama ürün maksimumunu, F noktası ise toplam ürün zirvesini verir."
+    )
+    placed = ensure_inline_chart_markers(sample_prose, 1)
+    assert "[[GRAFIK_1]]" in placed
+    assert not placed.startswith("[[GRAFIK_1]]") and not placed.endswith("[[GRAFIK_1]]")
 
-        # 4. Manuel model seçici (model_override) + Kün katmanı uçtan uca akış testi
-        c_id = db.create_chat("Faz 4 Test", profile_id="yunus")
-        events = list(
-            agent.stream_reply(
-                chat_id=c_id,
-                user_message="IS-LM modelinde likidite tuzağını açıkla.",
-                profile_id="yunus",
-                mode="deep",
-                tier="kun",
-                model_override="groq/openai/gpt-oss-120b",
-                auto_extract_memory=False,
-            )
-        )
-        assert mock_router.last_call_kwargs["tier"] == "kun"
-        assert mock_router.last_call_kwargs["model_override"] == "groq/openai/gpt-oss-120b"
-        done_payload = [p for ev, p in events if ev == "done"][0]
-        assert done_payload["tier"] == "kun" and done_payload["model_override"] == "groq/openai/gpt-oss-120b"
-        assert "GÖKBÖRÜ KÜN" in mock_router.last_messages[0]["content"]
+    already = "Giriş.\n\n[[GRAFIK_1]]\n\nYorum."
+    assert ensure_inline_chart_markers(already, 1) == already
 
-        # 5. 'konsey' kelimesi 'ons' altın tetiklememeli
-        assert not decide_tools("Konsey modu nasıl çalışıyor?").use_market
+    # 3. _MockModelRouter & LiveToolCallFilter testi
+    mock_rt = _MockModelRouter()
+    assert list(mock_rt.stream_smart([]))[0][0] == "model"
+    f = LiveToolCallFilter(active=True)
+    stream_sample = 'Giriş. {"tool": "python", "code": "import numpy as np"} [[GRAFIK_1]] Sonuç.'
+    out = [f.feed(stream_sample[i : i + 5]) for i in range(0, len(stream_sample), 5)]
+    out.append(f.flush())
+    final = "".join(out)
+    assert "import numpy" not in final and "[[GRAFIK_1]]" in final and "Sonuç." in final
 
-        print("FAZ 4 — PART 2 (agent_core.py — YALIN/ALAZ/KÜN + AUTO/MANUEL YÖNLENDİRİCİ) TÜM TESTLER GEÇTİ (5/5)!")
-    finally:
-        db.close()
+    # 4. Sistem promptu çelişki koruması & önceki tur chart_audit aktarımı testi
+    sp = build_system_prompt({}, [], [], {"greeting_name": "Yunus Bey", "role": "İktisat"})
+    assert "asla yeni grafik çizmeye çalışma" not in sp.lower()
+    assert "Chart Studio v8.0" in sp and "60/100" in sp
+    audit_ctx = _extract_recent_chart_audit_context([
+        {
+            "role": "assistant",
+            "content": "Grafik reddedildi.",
+            "meta": {
+                "chart_audit": {
+                    "attempted": True,
+                    "ok": False,
+                    "score": 52,
+                    "quality_rejected": True,
+                    "engine": "agentic-v8.0-mpl",
+                    "error": "CLIPPED_CURVE",
+                }
+            },
+        }
+    ])
+    assert "52/100" in audit_ctx and "CLIPPED_CURVE" in audit_ctx and "aracım yok" in audit_ctx
+
+    print("FAZ 2B-v7.3 (2/3 — agent_core.py: YAZI İÇİ GRAFİK + HIZLI YORUM + ÇİFT MESAJ KİLİDİ + CHART AUDIT) TÜM TESTLER GEÇTİ (11/11)!")
 
 
 if __name__ == "__main__":

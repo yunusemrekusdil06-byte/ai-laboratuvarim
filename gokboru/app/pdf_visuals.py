@@ -116,6 +116,7 @@ def normalize_latex(raw_latex: str) -> Tuple[str, str, bool]:
     delims = (
         (BS + "[", BS + "]"),
         (BS + "(", BS + ")"),
+        (BS + DLR, BS + DLR),
         (DLR * 2, DLR * 2),
         (DLR, DLR),
     )
@@ -123,6 +124,7 @@ def normalize_latex(raw_latex: str) -> Tuple[str, str, bool]:
         if s.startswith(left) and s.endswith(right) and len(s) >= len(left) + len(right):
             s = s[len(left) : len(s) - len(right)].strip()
             break
+    s = s.replace(BS + DLR, "")
 
     tag = ""
     tag_m = re.search(r"\\tag\*?\{([^}]+)\}", s)
@@ -152,12 +154,14 @@ def normalize_latex(raw_latex: str) -> Tuple[str, str, bool]:
     if len(re.findall(r"\\left\b", s)) != len(re.findall(r"\\right\b", s)):
         s = re.sub(r"\\(?:left|right)\s*", "", s)
 
+    s = re.sub(r"(?<!\\)%", r"\\%", s)
     s = re.sub(r"\s+", " ", s).strip()
     return s, tag, is_boxed
 
 
 def latex_to_clean_unicode(raw_latex: str) -> str:
     s, tag, _ = normalize_latex(raw_latex)
+    s = s.replace(r"\%", "%").replace(BS + DLR, "").replace(DLR, "").replace(BS + " ", " ")
     for _ in range(4):
         new_s = re.sub(r"\\frac\{([^{}]+)\}\{([^{}]+)\}", r"(\1)/(\2)", s)
         if new_s == s:

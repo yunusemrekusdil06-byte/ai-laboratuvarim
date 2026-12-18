@@ -9,3 +9,12 @@ __pycache__/
 *.bak*
 gokboru/uploads/
 gokboru/static/generated_plots/
+
+# --- GÖKBÖRÜ Faz 1 Güvenlik & Temizlik Koruması ---
+gokboru/.env
+gokboru/backups/
+gokboru/.backup_*
+gokboru_tum_kodlar.*
+gokboru_rontgen.*
+_tmp/
+

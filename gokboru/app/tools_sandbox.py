@@ -143,9 +143,11 @@ try:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     plt.rcParams.update({{
-        "figure.facecolor": "#12141a",
-        "axes.facecolor": "#181b23",
-        "axes.edgecolor": "#3f4452",
+        "figure.facecolor": "#0b0e15",
+        "axes.facecolor": "#111622",
+        "axes.edgecolor": "#475569",
+        "axes.spines.top": False,
+        "axes.spines.right": False,
         "axes.labelcolor": "#e4e6eb",
         "text.color": "#e4e6eb",
         "xtick.color": "#a1a1aa",
@@ -164,7 +166,11 @@ if plt is not None:
     for idx, num in enumerate(fignums, start=1):
         fig = plt.figure(num)
         out_file = os.path.join({repr(str(tmp_path))}, f"plot_{{idx}}.png")
-        fig.savefig(out_file, dpi=150, bbox_inches="tight", facecolor=fig.get_facecolor())
+        try:
+            fig.tight_layout()
+        except Exception:
+            pass
+        fig.savefig(out_file, dpi=200, bbox_inches="tight", pad_inches=0.25, facecolor=fig.get_facecolor())
     plt.close("all")
 """
         runner_script.write_text(runner_code, encoding="utf-8")

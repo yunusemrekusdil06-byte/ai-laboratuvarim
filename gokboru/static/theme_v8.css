@@ -96,3 +96,51 @@ form:focus-within,
 }
 
 /* === DOSYA SONU === */
+
+/* gb-hide-model-picker: Menüde yalnızca Yalın / Alaz / Kün kalsın */
+#tierDropdownMenu div:has(#modelOverrideSelect),
+#modelOverrideSelect,
+#lastUsedModelHint { display: none !important; }
+
+/* Canlı akış: yalnızca dönen beyaz 8 kare + tek satır sade durum metni */
+.gb-live-single-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 22px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Yanıt tamamlandıktan sonra en altta görünen sessiz motor rozeti */
+.gb-footer-model-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 10px;
+  line-height: 1.35;
+  color: rgba(161, 161, 170, 0.72);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  letter-spacing: 0.01em;
+}
+
+/* STT işlenirken mikrofon/gönder alanında minimalist dönen yuvarlak spinner (yazısız, sayaçsız) */
+@keyframes gbMicSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.gb-mic-spinner {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 2px solid rgba(56, 189, 248, 0.24);
+  border-top-color: #e4e4e7;
+  border-right-color: #38bdf8;
+  animation: gbMicSpin 0.75s linear infinite;
+}

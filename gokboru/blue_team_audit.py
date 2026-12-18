@@ -1,0 +1,259 @@
+"""
+GÖKBÖRÜ AI — Mekanik Blue Team Denetçisi
+Dosya: gokboru/blue_team_audit.py
+
+Her faz sonunda çalıştırılır. Sözlü kontrol yerine kodu, göbek bağlarını,
+JS fonksiyon çakışmalarını, ölü dosyaları, veritabanı hijyenini, Git/.env güvenliğini
+ve canlı sunucuyu mekanik olarak denetler.
+
+Kullanım:
+    .venv/bin/python gokboru/blue_team_audit.py
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import py_compile
+import re
+import sqlite3
+import subprocess
+import sys
+import urllib.request
+from collections import Counter
+from pathlib import Path
+from typing import Dict, List, Tuple
+
+ROOT = Path(__file__).resolve().parent        # gokboru/
+REPO_ROOT = ROOT.parent                       # /workspaces/ai-laboratuvarim
+APP_DIR = ROOT / "app"
+STATIC_DIR = ROOT / "static"
+DB_PATH = ROOT / "gokboru.db"
+
+
+class AuditReport:
+    def __init__(self) -> None:
+        self.passes: List[str] = []
+        self.warnings: List[str] = []
+        self.failures: List[str] = []
+
+    def ok(self, msg: str) -> None:
+        self.passes.append(msg)
+
+    def warn(self, msg: str) -> None:
+        self.warnings.append(msg)
+
+    def fail(self, msg: str) -> None:
+        self.failures.append(msg)
+
+
+def check_python_syntax_and_imports(rep: AuditReport) -> None:
+    py_files = sorted(APP_DIR.glob("*.py"))
+    failed_compile = []
+    for pf in py_files:
+        try:
+            py_compile.compile(str(pf), doraise=True)
+        except py_compile.PyCompileError as exc:
+            failed_compile.append(f"{pf.name}: {exc}")
+    if failed_compile:
+        for e in failed_compile:
+            rep.fail(f"Sözdizimi hatası -> {e}")
+    else:
+        rep.ok(f"Tüm app/*.py dosyaları ({len(py_files)} adet) sözdizimi testinden geçti.")
+
+    # Göbek bağı kontrolü: main.py'nin app.agent_core'dan çektiği semboller gerçekten var mı?
+    main_src = (APP_DIR / "main.py").read_text(encoding="utf-8", errors="ignore")
+    agent_tree = ast.parse((APP_DIR / "agent_core.py").read_text(encoding="utf-8", errors="ignore"))
+    agent_defs = set()
+    for node in agent_tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            agent_defs.add(node.name)
+        elif isinstance(node, ast.Assign):
+            for t in node.targets:
+                if isinstance(t, ast.Name):
+                    agent_defs.add(t.id)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            agent_defs.add(node.target.id)
+
+    main_tree = ast.parse(main_src)
+    missing_syms = []
+    for node in ast.walk(main_tree):
+        if isinstance(node, ast.ImportFrom) and node.module in ("app.agent_core", "agent_core"):
+            for alias in node.names:
+                if alias.name not in agent_defs:
+                    missing_syms.append(alias.name)
+    if missing_syms:
+        rep.fail(f"main.py -> agent_core.py kopuk göbek bağı: {missing_syms}")
+    else:
+        rep.ok("main.py <-> agent_core.py import sözleşmesi %100 uyumlu.")
+
+    # Kullanılmayan ölü app/*.py tespiti
+    all_app_text = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in py_files)
+    orphan_mods = []
+    for pf in py_files:
+        stem = pf.stem
+        if stem in ("__init__", "main"):
+            continue
+        other_text = "\n".join(
+            p.read_text(encoding="utf-8", errors="ignore") for p in py_files if p != pf
+        )
+        if f"app.{stem}" not in other_text and f"import {stem}" not in other_text and f"from {stem}" not in other_text:
+            orphan_mods.append(pf.name)
+    if orphan_mods:
+        rep.warn(f"Hiçbir yerden import edilmeyen (ölü/bekleyen) modüller: {orphan_mods} (Faz 3/4'te temizlenecek)")
+    else:
+        rep.ok("app/ içinde kullanılmayan ölü Python modülü yok.")
+
+
+def check_dead_patch_files(rep: AuditReport) -> None:
+    stray = []
+    for p in sorted(ROOT.iterdir()):
+        if p.name.startswith((".backup", "fix_", "upgrade_")) or p.name in ("apply_part3b.py", "diag_tts_yt.py"):
+            stray.append(p.name)
+    if (STATIC_DIR / "voice_lab.html").is_file():
+        stray.append("static/voice_lab.html")
+    if stray:
+        rep.fail(f"Klasörde hâlâ eski çöp/yama artıkları duruyor: {stray}")
+    else:
+        rep.ok("Eski fix_*/upgrade_*/.backup_* çöp dosya ve klasörleri tamamen temiz.")
+
+
+def check_frontend_duplicates(rep: AuditReport) -> None:
+    idx_path = STATIC_DIR / "index.html"
+    if not idx_path.is_file():
+        rep.fail("static/index.html bulunamadı!")
+        return
+    src = idx_path.read_text(encoding="utf-8", errors="ignore")
+    fn_names = re.findall(r"(?:async\s+)?function\s+([A-Za-z0-9_]+)\s*\(", src)
+    win_names = re.findall(r"window\.([A-Za-z0-9_]+)\s*=\s*(?:async\s+)?function\b", src)
+    counts = Counter(fn_names + win_names)
+    dups = {k: v for k, v in counts.items() if v > 1}
+    if dups:
+        rep.warn(f"index.html içinde üst üste binen JS fonksiyonları (Faz 3 refactoring hedefi): {dups}")
+    else:
+        rep.ok("index.html içinde mükerrer JS fonksiyon tanımı yok.")
+
+
+def check_git_and_security(rep: AuditReport) -> None:
+    gi = REPO_ROOT / ".gitignore"
+    gi_txt = gi.read_text(encoding="utf-8", errors="ignore") if gi.is_file() else ""
+    missing_gi = [x for x in (".env", "*.db") if x not in gi_txt]
+    if missing_gi:
+        rep.fail(f".gitignore içinde kritik güvenlik kuralları eksik: {missing_gi}")
+    else:
+        rep.ok(".gitignore içinde .env ve *.db koruması aktif.")
+
+    try:
+        proc = subprocess.run(
+            ["git", "ls-files", ".env", "gokboru/.env", "gokboru/gokboru.db"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        tracked = [ln.strip() for ln in (proc.stdout or "").splitlines() if ln.strip()]
+        if tracked:
+            rep.fail(f"GÜVENLİK ALARMI: Hassas dosyalar Git takibinde -> {tracked}")
+        else:
+            rep.ok("Git güvenlik taraması temiz (.env ve gokboru.db repoda yok).")
+    except Exception as exc:
+        rep.warn(f"Git güvenlik taraması çalıştırılamadı: {exc}")
+
+
+def check_database_hygiene(rep: AuditReport) -> None:
+    if not DB_PATH.is_file():
+        rep.warn("gokboru.db henüz oluşmamış.")
+        return
+    conn = sqlite3.connect(str(DB_PATH))
+    bad_mems = conn.execute(
+        """
+        SELECT id, topic FROM memories
+        WHERE profile_id='yunus' AND status='active'
+          AND (lower(topic) LIKE '%econchess%' OR lower(content) LIKE '%agents.py%' OR lower(content) LIKE '%double penalty%')
+        """
+    ).fetchall()
+    bad_lessons = conn.execute(
+        """
+        SELECT id, rule_text FROM lessons_learned
+        WHERE profile_id='yunus' AND active=1
+          AND (lower(rule_text) LIKE '%sabit genişlikli%' OR lower(rule_text) LIKE '%text bloğu%')
+        """
+    ).fetchall()
+    conn.close()
+
+    if bad_mems:
+        rep.fail(f"DB'de aktif EconChess/halüsinasyon hafızası hâlâ duruyor: {bad_mems}")
+    else:
+        rep.ok("DB hafıza hijyeni temiz (aktif EconChess/agents.py zehiri = 0).")
+
+    if bad_lessons:
+        rep.fail(f"DB'de bozuk ASCII grafik kuralı hâlâ aktif: {bad_lessons}")
+    else:
+        rep.ok("DB kural hijyeni temiz (bozuk ASCII grafik kuralı = 0).")
+
+
+def check_ledger_and_live_server(rep: AuditReport) -> None:
+    ev_file = ROOT / "engineering_ledger" / "events.jsonl"
+    sum_file = ROOT / "engineering_ledger" / "LESSONS_SUMMARY.md"
+    if ev_file.is_file() and sum_file.is_file():
+        n_lines = len([x for x in ev_file.read_text(encoding="utf-8").splitlines() if x.strip()])
+        rep.ok(f"Mühendislik Veri Defteri aktif ({n_lines} yapısal kayıt, LESSONS_SUMMARY.md güncel).")
+    else:
+        rep.fail("Mühendislik Veri Defteri (events.jsonl / LESSONS_SUMMARY.md) eksik!")
+
+    # Canlı HTTP kontrolü
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8001/api/health", timeout=6) as r:
+            h = json.loads(r.read().decode("utf-8"))
+        if h.get("status") == "ok":
+            rep.ok(f"Canlı sunucu 8001 AYAKTA (HTTP 200 | Sürüm: {h.get('version')}).")
+        else:
+            rep.fail(f"Sunucu /api/health beklenmeyen yanıt: {h}")
+    except Exception as exc:
+        rep.fail(f"Canlı sunucu 8001'e ulaşılamadı: {exc}")
+
+    # Decision 2 canlı kontrolü
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    try:
+        from app.decision_gate import GeminiDecisionGate
+        gate = GeminiDecisionGate()
+        if gate.enabled:
+            res = gate.plan_tools("Phillips eğrisi çiz", has_documents=False)
+            if res.ok and res.yes("need_chart"):
+                rep.ok(f"Gemini Decision 2 CANLI ve DOĞRU ({res.latency_ms} ms | need_chart={res.scores.get('need_chart')}).")
+            else:
+                rep.warn(f"Gemini Decision 2 beklenen kararı vermedi: ok={res.ok}, err={res.error}, scores={res.scores}")
+        else:
+            rep.warn("Gemini Decision 2 anahtarı tanımlı değil (pasif).")
+    except Exception as exc:
+        rep.fail(f"DecisionGate import/test hatası: {exc}")
+
+
+def main() -> None:
+    rep = AuditReport()
+    check_python_syntax_and_imports(rep)
+    check_dead_patch_files(rep)
+    check_frontend_duplicates(rep)
+    check_git_and_security(rep)
+    check_database_hygiene(rep)
+    check_ledger_and_live_server(rep)
+
+    print("==================================================================")
+    print("         GÖKBÖRÜ AI — BLUE TEAM MEKANİK DENETİM RAPORU")
+    print("==================================================================")
+    for p in rep.passes:
+        print(f"  [GEÇTİ ✅] {p}")
+    for w in rep.warnings:
+        print(f"  [UYARI ⚠️] {w}")
+    for f in rep.failures:
+        print(f"  [HATA  ❌] {f}")
+    print("------------------------------------------------------------------")
+    print(f"ÖZET: {len(rep.passes)} Geçti | {len(rep.warnings)} Uyarı | {len(rep.failures)} Kritik Hata")
+    print("==================================================================")
+    if rep.failures:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

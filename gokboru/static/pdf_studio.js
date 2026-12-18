@@ -79,8 +79,14 @@
         const q = String(m.content).trim().replace(/\n+/g, ' ');
         blocks.push(`## Soru ${turn}\n\n> ${q}`);
       } else {
-        blocks.push(String(m.content).trim());
-        charts.push(...collectChartsFromMeta(m.meta));
+        const offset = charts.length;
+        const turnPlots = collectChartsFromMeta(m.meta);
+        const renumbered = String(m.content).trim().replace(/\[\[GRAFIK_(\d+)\]\]/g, (_, n) => {
+          const idxNum = parseInt(n, 10);
+          return Number.isFinite(idxNum) && idxNum >= 1 ? `[[GRAFIK_${offset + idxNum}]]` : '';
+        });
+        blocks.push(renumbered);
+        charts.push(...turnPlots);
       }
     }
     return { markdown: blocks.join('\n\n---\n\n'), charts };
