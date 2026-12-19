@@ -106,12 +106,13 @@ def extract_template_params(template_id: str, user_message: str) -> Dict[str, An
             and not re.search(r"k[ıi]sa\s+d[öo]nem|s[üu]per\s*normal|rant|k[âa]r\s+alan", low)
         )
         # TC(Q) = F + c1*Q + c2*Q^2 -> U-şekilli ATC = F/Q + c1 + c2*Q ve artan MC = c1 + 2*c2*Q
-        # Q_min = sqrt(F / c2) = sqrt(121.5 / 1.5) = 9.0 -> ATC(9) = MC(9) = 33.0
-        # Kısa dönem talep P = 78 - 4.5*Q -> MR = 78 - 9*Q -> MR=MC => Q* = 6.0, P* = 51.0, ATC(6) = 35.25
+        a_val = _num_after(user_message, r"(?:talep\s+kesim\w*|\ba\s*=)", 78.0, 62.0, 95.0)
+        b_val = _num_after(user_message, r"(?:talep\s+eğim\w*|\bb\s*=)", 4.5, 3.0, 6.0)
+        f_val = _num_after(user_message, r"(?:sabit\s+maliyet|\bF\s*=)", 121.5, 70.0, 155.0)
         return {
-            "a": 78.0,
-            "b": 4.5,
-            "F": 121.5,
+            "a": a_val,
+            "b": b_val,
+            "F": f_val,
             "c1": 6.0,
             "c2": 1.5,
             "is_monopolistic": is_monopolistic,
@@ -502,6 +503,9 @@ def build_template_matplotlib_code(template_id: str, params: Dict[str, Any], pro
         atc_min_xytext = f"({qmin - 0.5:.2f}, {max(5.5, atcmin - 20.0):.2f})"
         mr_mc_xytext = f"({max(1.2, qs - 3.6):.2f}, {max(4.5, mcs - 16.5):.2f})"
         lbl_bbox = "dict(boxstyle='round,pad=0.18', facecolor='#FFFFFF', edgecolor='none', alpha=0.86)"
+        xlim_max = round(max(16.6, qmin * 1.65, qc * 1.45), 2)
+        ylim_max = round(max(86.0, a_e * 1.18), 2)
+        q_span_end = round(xlim_max - 0.4, 2)
         return (
             "import numpy as np\nimport matplotlib.pyplot as plt\nimport matplotlib.patches as patches\n"
             "plt.rcParams.update({'font.family': 'DejaVu Sans', 'axes.edgecolor': '#334155', 'axes.linewidth': 1.15})\n"
@@ -509,8 +513,8 @@ def build_template_matplotlib_code(template_id: str, params: Dict[str, Any], pro
             "ax.set_facecolor('#FFFFFF')\n"
             "ax.spines['top'].set_visible(False)\nax.spines['right'].set_visible(False)\n"
             "ax.grid(True, linestyle=':', linewidth=0.65, color='#CBD5E1', alpha=0.85)\n"
-            "Q_cost = np.linspace(2.2, 16.2, 450)\n"
-            "Q_dem = np.linspace(0.0, 16.2, 450)\n"
+            f"Q_cost = np.linspace(2.2, {q_span_end}, 450)\n"
+            f"Q_dem = np.linspace(0.0, {q_span_end}, 450)\n"
             f"P_d = {a_e} - {b_e} * Q_dem\n"
             f"MR = {a_e} - {2.0 * b_e} * Q_dem\n"
             f"ATC = ({F_c} / Q_cost) + {c1} + {c2} * Q_cost\n"
@@ -539,7 +543,7 @@ def build_template_matplotlib_code(template_id: str, params: Dict[str, Any], pro
             f"ax.annotate('Ölü Yük (DWL)', xy=({(qs + qc) / 2.0:.2f}, {(ps + mcs + pc) / 3.0:.2f}), "
             f"xytext={dwl_xytext}, fontsize=9.2, fontweight='bold', color='#B45309', bbox={lbl_bbox}, "
             "arrowprops=dict(arrowstyle='->', color='#B45309', lw=1.1))\n"
-            "ax.set_xlim(0, 16.6)\nax.set_ylim(0, 86)\n"
+            f"ax.set_xlim(0, {xlim_max})\nax.set_ylim(0, {ylim_max})\n"
             "ax.set_xlabel('Üretim Miktarı (Q)', fontsize=11.5, fontweight='bold', color='#1E293B')\n"
             "ax.set_ylabel('Fiyat ve Maliyet (P, MC, ATC)', fontsize=11.5, fontweight='bold', color='#1E293B')\n"
             f"ax.set_title('{market_title}', fontsize=13.0, fontweight='bold', color='#0F172A', pad=12)\n"

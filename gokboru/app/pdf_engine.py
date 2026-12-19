@@ -72,7 +72,9 @@ TR_SLUG_MAP = str.maketrans({
 
 
 def _clean_report_title(raw_title: str) -> str:
-    t = (raw_title or "").strip().strip('"').strip("'").strip("“”‘’").strip()
+    t = re.sub(r"\[\[GRAFIK_\d+\]\]", "", (raw_title or ""))
+    t = t.replace(r"\%", "%").replace(BS + DLR, DLR).replace(r"\_", "_").replace(r"\*", "*")
+    t = t.strip().strip('"').strip("'").strip("“”‘’").strip()
     return re.sub(r"\s+", " ", t) or "GÖKBÖRÜ AI Analiz Raporu"
 
 
@@ -181,7 +183,7 @@ _RE_DISP_D = re.compile(re.escape(DISP_DLR) + r"(.*?)" + re.escape(DISP_DLR), re
 _RE_CHART_SLOT = re.compile(r"\[\[GRAFIK_(\d+)\]\]")
 _RE_CHART_SLOT_LINE = re.compile(r"^\[\[GRAFIK_(\d+)\]\]$")
 _RE_INTERNAL_PLOT_STEM = re.compile(
-    r"^(?:agent|plot|svg|studio|gb|chart|fig|tmp|phillips|monopoly|tc_ac_mc|islm|adas|solow|edgeworth)_[0-9a-zA-Z_\-]+$",
+    r"(?:^(?:agent|plot|svg|studio|gb|chart|fig|tmp|phillips|monopoly|tc_ac_mc|islm|adas|solow|edgeworth)_[0-9a-zA-Z_\-]+$|(?:^|_)(?:agent|plot|gb)_[0-9a-zA-Z_\-]+|_[0-9a-f]{6,})",
     re.IGNORECASE,
 )
 _RE_ESCAPED_MATH_PAIR = re.compile(r"\\\$([^$\n]{1,120}?)\\\$")
@@ -622,6 +624,8 @@ class PdfReportEngine:
             raise RuntimeError("PyMuPDF (pymupdf) kurulu değil. Kurulum: pip install pymupdf")
 
         clean_title = _clean_report_title(title)
+        subtitle = _clean_prose_escapes(subtitle or "").strip()
+        author = _clean_prose_escapes(author or "GÖKBÖRÜ AI").strip() or "GÖKBÖRÜ AI"
         out_path = Path(output_path).resolve()
         out_path.parent.mkdir(parents=True, exist_ok=True)
         font_objs, font_names, use_u = self._build_font_objects()
@@ -770,14 +774,14 @@ class PdfReportEngine:
             fig_no += 1
             embedded_paths.add(str(resolved))
             clean_cap = _clean_prose_escapes((caption or "").strip())
-            if clean_cap and _RE_INTERNAL_PLOT_STEM.match(clean_cap):
+            if clean_cap and _RE_INTERNAL_PLOT_STEM.search(clean_cap):
                 clean_cap = ""
             if clean_cap:
                 cap_t = f"Şekil {fig_no}: {clean_cap}"
-            elif _RE_INTERNAL_PLOT_STEM.match(resolved.stem):
+            elif _RE_INTERNAL_PLOT_STEM.search(resolved.stem):
                 cap_t = f"Şekil {fig_no}: {clean_title}" if clean_title else f"Şekil {fig_no}"
             else:
-                cap_t = f"Şekil {fig_no}: {resolved.stem}"
+                cap_t = f"Şekil {fig_no}: {_clean_prose_escapes(resolved.stem.replace('_', ' '))}"
             for cl in self._wrap_plain(cap_t, font_objs["italic"], 8.8, content_w):
                 cw = float(font_objs["italic"].text_length(cl, fontsize=8.8))
                 page.insert_text(fitz.Point(self.MARGIN_X + max(0.0, (content_w - cw) / 2.0), y + 7.5), cl, fontname=font_names["italic"], fontsize=8.8, color=self.COLOR_MUTED)
