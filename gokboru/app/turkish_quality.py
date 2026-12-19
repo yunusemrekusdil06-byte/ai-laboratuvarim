@@ -128,10 +128,10 @@ def parse_model_override(model_override: Optional[str]) -> Optional[Tuple[str, O
     if "/" in raw:
         first, rest = raw.split("/", 1)
         pid = first.strip().lower()
-        if pid in ("bilge", "nvidia", "groq", "gemini", "openrouter", "mistral", "cerebras", "github"):
+        if pid in ("bilge", "nvidia", "groq", "gemini", "openrouter", "cerebras"):
             return (pid, rest.strip() or None)
     low = raw.lower()
-    if low in ("bilge", "nvidia", "groq", "gemini", "openrouter", "mistral", "cerebras", "github"):
+    if low in ("bilge", "nvidia", "groq", "gemini", "openrouter", "cerebras"):
         return (low, None)
     if low.startswith("bilge-"):
         return ("bilge", raw)

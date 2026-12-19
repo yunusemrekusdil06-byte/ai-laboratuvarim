@@ -230,7 +230,46 @@ def check_ledger_and_live_server(rep: AuditReport) -> None:
         rep.fail(f"DecisionGate import/test hatası: {exc}")
 
 
+def check_static_assets(rep: AuditReport) -> None:
+    """Kontrol 13: index.html'in yerel CSS/JS'i 200 + doğru Content-Type; harici CDN yok; inline SVG width/height."""
+    import re as _re
+    import urllib.request as _ur
+    html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+    cdn = sorted(set(_re.findall(r'(?:src|href)="(https?://(?!www\.w3\.org)[^"]+)"', html)))
+    if cdn:
+        rep.fail(f"Harici CDN bağımlılığı (Side Panel'de kırılır): {cdn[:4]}")
+    else:
+        rep.ok("index.html içinde harici CDN bağımlılığı yok.")
+    all_nowh = [
+        html[:m.start()].count("\n") + 1
+        for m in _re.finditer(r"<svg\b[^>]*>", html)
+        if "width=" not in m.group(0) and "height=" not in m.group(0)
+    ]
+    if all_nowh:
+        rep.fail(f"width/height olmayan inline SVG satırları: {all_nowh[:8]}")
+    else:
+        rep.ok("Tüm inline <svg> etiketlerinde açık width/height var.")
+    refs = _re.findall(r'<(?:link|script)[^>]*(?:href|src)="(/?static/[^"]+)"', html)
+    want = {".css": "text/css", ".js": "javascript"}
+    errs = []
+    for ref in refs:
+        url = "http://127.0.0.1:8001/" + ref.lstrip("/")
+        ext = "." + ref.split("?")[0].rsplit(".", 1)[-1]
+        try:
+            with _ur.urlopen(url, timeout=6) as r:
+                ctype = r.headers.get("content-type", "")
+                if r.status != 200 or want.get(ext, "") not in ctype:
+                    errs.append(f"{ref} -> {r.status} {ctype}")
+        except Exception as exc:
+            errs.append(f"{ref} -> {type(exc).__name__}")
+    if errs:
+        rep.fail(f"Statik dosya hataları: {errs[:5]}")
+    else:
+        rep.ok(f"{len(refs)} statik CSS/JS dosyası 200 + doğru Content-Type döndü.")
+
+
 def main() -> None:
+    strict = "--strict" in sys.argv
     rep = AuditReport()
     check_python_syntax_and_imports(rep)
     check_dead_patch_files(rep)
@@ -238,6 +277,11 @@ def main() -> None:
     check_git_and_security(rep)
     check_database_hygiene(rep)
     check_ledger_and_live_server(rep)
+    check_static_assets(rep)
+    if strict and rep.warnings:
+        # Fallback maskeleme yasağı: uyarılar sessizce geçmez, hata sayılır.
+        rep.failures.extend(f"[strict] {w}" for w in rep.warnings)
+        rep.warnings.clear()
 
     print("==================================================================")
     print("         GÖKBÖRÜ AI — BLUE TEAM MEKANİK DENETİM RAPORU")

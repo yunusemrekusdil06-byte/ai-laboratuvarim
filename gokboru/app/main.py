@@ -427,7 +427,7 @@ def create_app(
     def health_check() -> Dict[str, Any]:
         summary = router.status_summary()
         flat_models: List[str] = []
-        for p_name in ("nvidia", "openrouter", "gemini", "mistral", "groq", "bilge", "cerebras", "github"):
+        for p_name in ("nvidia", "openrouter", "gemini", "groq", "bilge", "cerebras"):
             p_info = summary.get(p_name) or {}
             if p_info.get("configured"):
                 flat_models.extend(p_info.get("active_chain") or [])

@@ -164,14 +164,12 @@ DEFAULT_MODEL_CHAINS: Dict[str, Dict[str, List[str]]] = {
         "alaz": ["openrouter/free"],
         "kun": ["openrouter/free"],
     },
-    "mistral": {"yalin": [], "alaz": [], "kun": []},
     "bilge": {
         "yalin": ["bilge-gemma3-9b-it", "bilge-gemma3-27b-it", "bilge-27b"],
         "alaz": ["bilge-gemma3-27b-it", "bilge-27b"],
         "kun": ["bilge-gemma3-27b-it", "bilge-27b"],
     },
     "cerebras": {"yalin": ["llama3.1-8b"], "alaz": ["llama-3.3-70b"], "kun": ["llama-3.3-70b"]},
-    "github": {"yalin": ["openai/gpt-4o-mini"], "alaz": ["openai/gpt-4o"], "kun": ["openai/gpt-4o"]},
 }
 
 
@@ -235,8 +233,6 @@ def load_all_env_keys(extra_env_paths: Optional[Sequence[Path]] = None) -> Dict[
         "GEMINI_API_KEY",
         "GROQ_API_KEY",
         "OPENROUTER_API_KEY",
-        "MISTRAL_API_KEY",
-        "GITHUB_MODELS_API_KEY",
         "CEREBRAS_API_KEY",
         "BILGE_API_KEY",
         "CARTESIA_API_KEY",
@@ -273,8 +269,6 @@ def load_all_env_keys(extra_env_paths: Optional[Sequence[Path]] = None) -> Dict[
         "GROQ_MODEL",
         "OPENROUTER_MODEL",
         "CEREBRAS_MODEL",
-        "MISTRAL_MODEL",
-        "GITHUB_MODELS_MODEL",
         "CARTESIA_VOICE_ALMILLA",
         "CARTESIA_VOICE_BORA",
         "ELEVENLABS_VOICE_ALMILLA",
@@ -904,15 +898,6 @@ class ModelRouter:
             supports_vision=True,
             max_tokens_cap=32768,
         )
-        self.mistral = OpenAICompatibleProvider(
-            provider_id="mistral",
-            display_name="Mistral AI",
-            base_url="https://api.mistral.ai/v1",
-            key_pool=ApiKeyPool(self.keys.get("MISTRAL_API_KEY", "")),
-            tier_models=DEFAULT_MODEL_CHAINS["mistral"],
-            custom_model=self.keys.get("MISTRAL_MODEL", ""),
-            max_tokens_cap=16384,
-        )
         bilge_url = self.keys.get("BILGE_API_BASE_URL", "")
         self.bilge = OpenAICompatibleProvider(
             provider_id="bilge",
@@ -933,25 +918,14 @@ class ModelRouter:
             custom_model=self.keys.get("CEREBRAS_MODEL", ""),
             max_tokens_cap=8192,
         )
-        self.github = OpenAICompatibleProvider(
-            provider_id="github",
-            display_name="GitHub Models",
-            base_url="https://models.github.ai/inference",
-            key_pool=ApiKeyPool(self.keys.get("GITHUB_MODELS_API_KEY", "")),
-            tier_models=DEFAULT_MODEL_CHAINS["github"],
-            custom_model=self.keys.get("GITHUB_MODELS_MODEL", ""),
-            max_tokens_cap=8192,
-        )
 
         self.providers: Dict[str, BaseProvider] = {
             "nvidia": self.nvidia,
             "gemini": self.gemini,
             "groq": self.groq,
             "openrouter": self.openrouter,
-            "mistral": self.mistral,
             "bilge": self.bilge,
             "cerebras": self.cerebras,
-            "github": self.github,
         }
 
     @property

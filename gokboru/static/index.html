@@ -9,38 +9,14 @@
   <title>GÖKBÖRÜ AI</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="static/vendor/fonts.css?v=1" />
 
   <!-- KaTeX Matematik & Formül Motoru -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <link rel="stylesheet" href="static/vendor/katex/katex.min.css?v=1" />
+  <script defer src="static/vendor/katex/katex.min.js?v=1"></script>
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Plus Jakarta Sans', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
-            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
-          },
-          colors: {
-            obsidian: '#080a0f',
-            sidebar: '#0f1219',
-            surface: '#161a23',
-            surfaceHover: '#1f2532',
-            gold: { 300: '#f3d77f', 400: '#e5c158', 500: '#c9a227' },
-          },
-        },
-      },
-    };
-  </script>
-  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/dompurify.min.js"></script>
+  <script src="static/vendor/marked.min.js?v=1"></script>
+  <script src="static/vendor/purify.min.js?v=1"></script>
 
   <style>
     * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
@@ -115,6 +91,7 @@
     .markdown-body code { font-family: "JetBrains Mono", monospace; }
   </style>
   <link rel="stylesheet" href="/static/theme_v8.css?v=75" />
+  <link rel="stylesheet" href="static/vendor_tailwind.css?v=1" />
 </head>
 <body class="bg-obsidian text-zinc-100 font-sans antialiased h-[100dvh] w-full overflow-hidden selection:bg-sky-400/30 selection:text-sky-100">
 
@@ -124,7 +101,7 @@
     <canvas id="splashMatrixCanvas" class="absolute inset-0 w-full h-full opacity-50 pointer-events-none"></canvas>
     <div class="relative z-10 flex flex-col items-center text-center px-6 space-y-4">
       <div class="w-24 h-24 rounded-3xl bg-sidebar/90 border border-sky-400/40 flex items-center justify-center shadow-2xl splash-logo-glow overflow-hidden">
-        <svg class="w-14 h-14" viewBox="0 0 512 512" fill="none">
+        <svg class="w-14 h-14" width="56" height="56" viewBox="0 0 512 512" fill="none">
           <path d="M148 340 L186 156 L256 226 L326 156 L364 340 L256 384 Z" stroke="#e2e8f0" stroke-width="20" stroke-linejoin="round"/>
           <circle cx="218" cy="264" r="15" fill="#38bdf8"/>
           <circle cx="294" cy="264" r="15" fill="#38bdf8"/>
@@ -176,7 +153,7 @@
       <div class="px-4 py-3 flex items-center justify-between gap-2 border-b border-white/[0.06] shrink-0">
         <button onclick="selectNotebook(null)" class="flex items-center gap-2.5 text-left group focus:outline-none">
           <div class="w-8 h-8 rounded-xl bg-obsidian border border-sky-400/35 flex items-center justify-center overflow-hidden shrink-0">
-            <svg class="w-5 h-5" viewBox="0 0 512 512" fill="none">
+            <svg class="w-5 h-5" width="20" height="20" viewBox="0 0 512 512" fill="none">
               <path d="M148 340 L186 156 L256 226 L326 156 L364 340 L256 384 Z" stroke="#e2e8f0" stroke-width="26" stroke-linejoin="round"/>
               <circle cx="218" cy="264" r="18" fill="#38bdf8"/>
               <circle cx="294" cy="264" r="18" fill="#38bdf8"/>
@@ -3312,10 +3289,11 @@
 
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
-  <script src="/static/pdf_studio.js?v=12"></script>
-  <script src="/static/live_charts.js?v=11"></script>
-  <script src="/static/workspace_reports.js?v=11"></script>
+  <script src="/static/gb_utils.js?v=1"></script>
+  <script src="/static/pdf_studio.js?v=13"></script>
+  <script src="/static/live_charts.js?v=12"></script>
+  <script src="/static/workspace_reports.js?v=12"></script>
   <script src="/static/voice_wave.js?v=44"></script>
-  <script src="/static/voice_tts_ui.js?v=9"></script>
+  <script src="/static/voice_tts_ui.js?v=10"></script>
 </body>
 </html>

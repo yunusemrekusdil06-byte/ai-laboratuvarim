@@ -117,10 +117,7 @@
   }
 
   window._gbCancelTtsTask = stopAudioNow;
-  window.gbCancelAllVoiceTasks = function () {
-    if (typeof window._gbCancelSttTask === 'function') window._gbCancelSttTask();
-    if (typeof window._gbCancelTtsTask === 'function') window._gbCancelTtsTask();
-  };
+  // window.gbCancelAllVoiceTasks tek kaynak: voice_wave.js
 
   function updateEngineBadges(engineRaw) {
     activeEngineLabel = prettyEngineBadge(engineRaw);

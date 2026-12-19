@@ -5,13 +5,7 @@
 
   let cachedReports = [];
 
-  function esc(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
+  const esc = window.gbEsc;
 
   function formatSize(bytes) {
     const b = Number(bytes || 0);

@@ -75,9 +75,7 @@ def _inspect_providers(router: Optional[ModelRouter] = None) -> Dict[str, Any]:
             ("nvidia", "NVIDIA_API_KEY"),
             ("gemini", "GEMINI_API_KEY"),
             ("openrouter", "OPENROUTER_API_KEY"),
-            ("mistral", "MISTRAL_API_KEY"),
             ("groq", "GROQ_API_KEY"),
-            ("github", "GITHUB_MODELS_API_KEY"),
             ("cerebras", "CEREBRAS_API_KEY"),
         )
     }
@@ -101,9 +99,7 @@ def build_manifest_dict(
         ("nvidia", "NVIDIA Build (NIM 2026)"),
         ("openrouter", "OpenRouter (2026 Free)"),
         ("gemini", "Google AI Studio (Gemini)"),
-        ("mistral", "Mistral AI"),
         ("groq", "Groq"),
-        ("github", "GitHub Models"),
         ("cerebras", "Cerebras"),
         ("bilge", "BİLGE AI"),
     ):
