@@ -33,6 +33,23 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+try:
+    from app.google_tools import (
+        check_fact_claims,
+        check_url_safety,
+        search_google_books,
+        search_knowledge_graph,
+        search_youtube_videos,
+    )
+except ImportError:
+    from google_tools import (  # type: ignore
+        check_fact_claims,
+        check_url_safety,
+        search_google_books,
+        search_knowledge_graph,
+        search_youtube_videos,
+    )
+
 
 APP_DIR = Path(__file__).resolve().parent
 BASE_DIR = APP_DIR.parent
@@ -384,10 +401,14 @@ def fetch_resmi_gazete(dt: Optional[datetime] = None) -> Tuple[str, List[Dict[st
 # =============================================================================
 
 def read_webpage_jina(url: str, max_chars: int = 4500) -> str:
-    """Verilen URL'nin reklam ve HTML karmaşasından arındırılmış tam metnini okur."""
+    """Verilen URL'nin zararlı bağlantı kontrolünü yapıp reklam/HTML karmaşasından arındırılmış tam metnini okur."""
     clean_url = (url or "").strip()
     if not clean_url.startswith(("http://", "https://")):
         return ""
+    safety = check_url_safety(clean_url, timeout_s=4.5)
+    if not safety.get("safe", True):
+        reasons = ", ".join(safety.get("threats") or ["Şüpheli bağlantı"])
+        return f"[Güvenlik engeli ({clean_url}): Bağlantı reddedildi — {reasons}]"
     try:
         txt = _http_get_text(f"https://r.jina.ai/{clean_url}", timeout=18)
         return txt.strip()[:max_chars]
@@ -417,7 +438,15 @@ def reverse_geocode_coords(lat: float, lon: float) -> Dict[str, str]:
 # 6. GÜVENLİ ÖZ-GELİŞTİRME MOTORU (SANDBOX SELF-PATCHING)
 # =============================================================================
 
-ALLOWED_SELF_FILES = {"db.py", "rag_processor.py", "providers.py", "tools_sandbox.py", "agent_core.py", "main.py"}
+ALLOWED_SELF_FILES = {
+    "db.py",
+    "rag_processor.py",
+    "providers.py",
+    "tools_sandbox.py",
+    "google_tools.py",
+    "agent_core.py",
+    "main.py",
+}
 
 
 def read_own_code(filename: str) -> str:
