@@ -170,6 +170,11 @@ DEFAULT_MODEL_CHAINS: Dict[str, Dict[str, List[str]]] = {
         "kun": ["bilge-gemma3-27b-it", "bilge-27b"],
     },
     "cerebras": {"yalin": ["llama3.1-8b"], "alaz": ["llama-3.3-70b"], "kun": ["llama-3.3-70b"]},
+    "cloudflare": {
+        "yalin": ["@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
+        "alaz": ["@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
+        "kun": ["@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
+    },
 }
 
 
@@ -233,6 +238,10 @@ def load_all_env_keys(extra_env_paths: Optional[Sequence[Path]] = None) -> Dict[
         "GEMINI_API_KEY",
         "GROQ_API_KEY",
         "OPENROUTER_API_KEY",
+        "CLOUDFLARE_API_TOKEN",
+        "CF_AI_TOKEN",
+        "CLOUDFLARE_ACCOUNT_ID",
+        "CF_ACCOUNT_ID",
         "CEREBRAS_API_KEY",
         "BILGE_API_KEY",
         "CARTESIA_API_KEY",
@@ -919,14 +928,30 @@ class ModelRouter:
             max_tokens_cap=8192,
         )
 
+        cf_acc = (self.keys.get("CLOUDFLARE_ACCOUNT_ID") or self.keys.get("CF_ACCOUNT_ID") or "").strip()
+        cf_tok = (self.keys.get("CLOUDFLARE_API_TOKEN") or self.keys.get("CF_AI_TOKEN") or "").strip()
+        cf_base = f"https://api.cloudflare.com/client/v4/accounts/{cf_acc}/ai/v1" if cf_acc else ""
+        self.cloudflare = OpenAICompatibleProvider(
+            provider_id="cloudflare",
+            display_name="Cloudflare Workers AI",
+            base_url=cf_base,
+            key_pool=ApiKeyPool(cf_tok if cf_base else ""),
+            tier_models=DEFAULT_MODEL_CHAINS["cloudflare"],
+            custom_model="",
+            max_tokens_cap=8192,
+        )
+
         self.providers: Dict[str, BaseProvider] = {
             "nvidia": self.nvidia,
             "gemini": self.gemini,
             "groq": self.groq,
             "openrouter": self.openrouter,
+            "cloudflare": self.cloudflare,
             "bilge": self.bilge,
             "cerebras": self.cerebras,
         }
+        self.last_skipped_candidates: List[Dict[str, Any]] = []
+        self.last_route_meta: Dict[str, Any] = {}
 
     @property
     def tavily_api_key(self) -> str:
@@ -985,9 +1010,16 @@ class ModelRouter:
         resolved_tier = self.resolve_tier(mode=mode, tier=tier)
         t_cfg = self.get_tier_cfg(resolved_tier)
         total_chars = sum(len(str(m.get("content", ""))) for m in messages)
+        est_tokens = max(1, total_chars // 3)
+        groq_tpm_skip = est_tokens > 5000
+        self.last_skipped_candidates = []
+        if groq_tpm_skip:
+            self.last_skipped_candidates.append(
+                {"provider": "groq", "reason": "SKIP_TPM_GUARD", "est_tokens": est_tokens}
+            )
         has_pdf = any((a.mime_type == "application/pdf") for a in (attachments or []))
         has_img = any((a.mime_type or "").startswith("image/") for a in (attachments or []))
-        needs_large = prefer_large_context or total_chars > 48_000
+        needs_large = prefer_large_context or total_chars > 48_000 or groq_tpm_skip
 
         eff_task = (task_type or "general").strip().lower()
         if has_pdf:
@@ -1006,11 +1038,12 @@ class ModelRouter:
         ov = parse_model_override(model_override)
         if ov is not None:
             ov_pid, ov_model = ov
-            ov_prov = self.providers.get(ov_pid)
-            if ov_prov and ov_prov.enabled:
-                chosen_m = ov_model or (ov_prov.get_models_for_tier(resolved_tier) or [""])[0]
-                if chosen_m:
-                    chain.append((ov_pid, chosen_m))
+            if not (groq_tpm_skip and ov_pid == "groq"):
+                ov_prov = self.providers.get(ov_pid)
+                if ov_prov and ov_prov.enabled:
+                    chosen_m = ov_model or (ov_prov.get_models_for_tier(resolved_tier) or [""])[0]
+                    if chosen_m:
+                        chain.append((ov_pid, chosen_m))
 
         bilge_st = inspect_bilge_status(self.keys)
         if bilge_st.get("prefer_primary") and self.bilge.enabled and eff_task in ("general", "econ"):
@@ -1022,19 +1055,23 @@ class ModelRouter:
         configured_pairs = list(task_chains.get(eff_task) or task_chains.get("general") or [])
 
         if needs_large and eff_task not in ("pdf", "vision"):
-            large_first = [p for p in configured_pairs if p[0] in ("gemini", "nvidia")]
-            others = [p for p in configured_pairs if p[0] not in ("gemini", "nvidia")]
+            large_first = [p for p in configured_pairs if p[0] in ("gemini", "openrouter", "cloudflare")]
+            others = [p for p in configured_pairs if p[0] not in ("gemini", "openrouter", "cloudflare")]
             configured_pairs = large_first + others
 
         for pair_raw in configured_pairs:
             if not isinstance(pair_raw, (list, tuple)) or len(pair_raw) != 2:
                 continue
             pid, m_name = str(pair_raw[0]).strip().lower(), str(pair_raw[1]).strip()
+            if groq_tpm_skip and pid == "groq":
+                continue
             prov = self.providers.get(pid)
             if prov and prov.enabled and (pid, m_name) not in chain:
                 chain.append((pid, m_name))
 
-        for pid in t_cfg.get("provider_order") or ("nvidia", "gemini", "groq"):
+        for pid in t_cfg.get("provider_order") or ("groq", "cloudflare", "openrouter", "gemini"):
+            if groq_tpm_skip and pid == "groq":
+                continue
             prov = self.providers.get(pid)
             if not prov or not prov.enabled:
                 continue
@@ -1072,17 +1109,20 @@ class ModelRouter:
             tier=resolved_tier,
             attachments=attachments,
             prefer_large_context=prefer_large_context,
-            model_override=None,
+            model_override=model_override,
             task_type=task_type,
         )
         if not chain:
             raise RuntimeError("Aktif yapay zekâ sağlayıcısı bulunamadı. Lütfen .env anahtarlarını kontrol edin.")
 
+        primary_pair = f"{chain[0][0]}/{chain[0][1]}"
+        skipped_snapshot = list(self.last_skipped_candidates)
         errors: List[str] = []
         for idx, (pid, model_name) in enumerate(chain):
             prov = self.providers[pid]
-            if idx > 0:
-                yield ("fallback", f"Yedek motora geçildi: {pretty_model_label(model_name)}")
+            fallback_used = idx > 0
+            if fallback_used:
+                yield ("fallback", f"Yedek motora geçildi: {pretty_model_label(model_name)} (birincil hata: {errors[-1][:120]})")
             yield ("model", f"{pid}/{model_name}")
 
             emitted_token = False
@@ -1106,6 +1146,18 @@ class ModelRouter:
                         emitted_token = True
                     yield (ev, val)
                 if emitted_token:
+                    self.last_route_meta = {
+                        "provider": pid,
+                        "model": model_name,
+                        "pretty_model": pretty_model_label(model_name),
+                        "tier": resolved_tier,
+                        "task_type": task_type,
+                        "primary_candidate": primary_pair,
+                        "fallback_used": fallback_used,
+                        "skipped": skipped_snapshot,
+                        "failed_candidates": list(errors),
+                    }
+                    yield ("route_meta", dict(self.last_route_meta))
                     return
             except Exception as exc:
                 errors.append(f"{pid}/{model_name}: {exc}")
