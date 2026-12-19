@@ -367,8 +367,10 @@ class LiveToolCallFilter:
 
 
 _STREAM_SECRET_RE = re.compile(
-    r"(AIza[0-9A-Za-z_\-]{20,}|gsk_[0-9A-Za-z]{20,}|nvapi-[0-9A-Za-z_\-]{20,}|"
-    r"sk-[A-Za-z0-9_\-]{20,}|ghp_[A-Za-z0-9]{20,}|Bearer\s+[A-Za-z0-9._\-]{16,})"
+    r"(AIza[0-9A-Za-z_\-]{20,}|AQ\.[0-9A-Za-z_\-]{20,}|gsk_[0-9A-Za-z]{20,}|nvapi-[0-9A-Za-z_\-]{20,}|"
+    r"sk-[A-Za-z0-9_\-]{20,}|sk_car_[A-Za-z0-9_\-]{12,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|"
+    r"tvly-[A-Za-z0-9_\-]{16,}|GOCSPX-[A-Za-z0-9_\-]{16,}|cfut_[A-Za-z0-9_\-]{16,}|mstrl_[A-Za-z0-9_\-]{16,}|"
+    r"Bearer\s+[A-Za-z0-9._\-]{16,})"
 )
 
 
@@ -1371,8 +1373,8 @@ class GokboruAgent:
 
         _engine_leak_re = re.compile(
             r"(?:nemotron|qwen|nvidia|groq|openrouter|gemini\s*decision|gemini[\s\-/]|"
-            r"bilge\s*\d*|gpt[\-_]oss|llama|mistral|cerebras|agentic[\-_]v\d|chart\s*studio|"
-            r"kalite\s*kap[ıi]s[ıi]|tur\s*\d+\s*/\s*\d+|\b\d+\s*/\s*100\b)",
+            r"bilge\s*\d*|gpt[\-_]oss|llama|mistral|cerebras|cartesia|elevenlabs|scribe|whisper|"
+            r"agentic[\-_]v\d|chart\s*studio|kalite\s*kap[ıi]s[ıi]|traceback|tur\s*\d+\s*/\s*\d+|\b\d+\s*/\s*100\b)",
             re.IGNORECASE,
         )
 

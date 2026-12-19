@@ -55,6 +55,7 @@ from app.agent_core import (
     VALID_TIERS,
     format_turkish_datetime,
     generate_podcast_dialogue,
+    redact_stream_text,
     run_async_research_job,
 )
 from app.db import (
@@ -251,8 +252,8 @@ class StudyCardReview(BaseModel):
 
 
 class SpeakRequest(BaseModel):
-    text: str = Field(..., min_length=1, max_length=3500)
-    voice: str = Field(default="ahmet")
+    text: str = Field(..., min_length=1, max_length=6000)
+    voice: str = Field(default="almila")
 
 
 class PodcastRequest(BaseModel):
@@ -836,7 +837,7 @@ def create_app(
                         break
                     if kind == "err":
                         stream_ok = False
-                        stream_err = str(data)
+                        stream_err = redact_stream_text(str(data)).strip() or "Yanıt akışı sırasında beklenmeyen bir teknik sorun oluştu."
                         yield _sse_pack("error", stream_err)
                         break
 
@@ -885,7 +886,7 @@ def create_app(
                     yield _sse_pack(event_type, payload)
             except Exception as exc:
                 stream_ok = False
-                stream_err = str(exc)
+                stream_err = redact_stream_text(str(exc)).strip() or "Yanıt akışı sırasında beklenmeyen bir teknik sorun oluştu."
                 yield _sse_pack("error", stream_err)
             finally:
                 latency_ms = int((time.perf_counter() - t0) * 1000)
@@ -1130,7 +1131,8 @@ def create_app(
         except AudioValidationError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Ses çözümlenemedi: {exc}")
+            safe_detail = redact_stream_text(str(exc)).strip() or "Ses servisi yanıt vermedi."
+            raise HTTPException(status_code=500, detail=f"Ses çözümlenemedi: {safe_detail[:200]}")
 
     @api.post("/api/voice/speak")
     async def speak_text(body: SpeakRequest) -> Response:
@@ -1152,7 +1154,8 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Ses üretilemedi: {exc}")
+            safe_detail = redact_stream_text(str(exc)).strip() or "Ses motoru yanıt vermedi."
+            raise HTTPException(status_code=500, detail=f"Ses üretilemedi: {safe_detail[:200]}")
 
     # --- GÖKBÖRÜ CANLI SES AKIŞI (POST STREAM — CARTESIA / ELEVENLABS) ---
     @api.post("/api/voice/stream")
@@ -1167,7 +1170,8 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Ses akışı başlatılamadı: {exc}")
+            safe_detail = redact_stream_text(str(exc)).strip() or "Ses akışı yanıt vermedi."
+            raise HTTPException(status_code=500, detail=f"Ses akışı başlatılamadı: {safe_detail[:200]}")
 
         async def _audio_gen():
             async for chunk in chunk_iter:

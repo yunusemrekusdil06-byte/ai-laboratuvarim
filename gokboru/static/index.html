@@ -2330,9 +2330,9 @@
         </div>`;
     }
 
-    const LIVE_SECRET_RE = /(AIza[0-9A-Za-z_\-]{20,}|gsk_[0-9A-Za-z]{20,}|nvapi-[0-9A-Za-z_\-]{20,}|sk-[A-Za-z0-9_\-]{20,}|ghp_[A-Za-z0-9]{20,}|Bearer\s+[A-Za-z0-9._\-]{16,})/g;
+    const LIVE_SECRET_RE = /(AIza[0-9A-Za-z_\-]{20,}|AQ\.[0-9A-Za-z_\-]{20,}|gsk_[0-9A-Za-z]{20,}|nvapi-[0-9A-Za-z_\-]{20,}|sk-[A-Za-z0-9_\-]{20,}|sk_car_[A-Za-z0-9_\-]{12,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|tvly-[A-Za-z0-9_\-]{16,}|GOCSPX-[A-Za-z0-9_\-]{16,}|cfut_[A-Za-z0-9_\-]{16,}|mstrl_[A-Za-z0-9_\-]{16,}|Bearer\s+[A-Za-z0-9._\-]{16,})/g;
     const LIVE_TOOLJSON_RE = /\{\s*"(?:action|tool|tool_call|function_call)"\s*:[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g;
-    const LIVE_ENGINE_LEAK_RE = /(?:nemotron|qwen|nvidia|groq|openrouter|gemini\s*decision|gemini[\s\-/]|bilge\s*\d*|gpt[\-_]oss|llama|mistral|cerebras|agentic[\-_]v\d|chart\s*studio|kalite\s*kap[ıi]s[ıi]|tur\s*\d+\s*\/\s*\d+|\b\d+\s*\/\s*100\b)/i;
+    const LIVE_ENGINE_LEAK_RE = /(?:nemotron|qwen|nvidia|groq|openrouter|gemini\s*decision|gemini[\s\-/]|bilge\s*\d*|gpt[\-_]oss|llama|mistral|cerebras|cartesia|elevenlabs|scribe|whisper|agentic[\-_]v\d|chart\s*studio|kalite\s*kap[ıi]s[ıi]|traceback\s*\(most\s*recent|[A-Za-z_]*(?:Error|Exception)\s*:|tur\s*\d+\s*\/\s*\d+|\b\d+\s*\/\s*100\b)/i;
 
     function gbSanitizeLive(text) {
       return String(text || '').replace(LIVE_TOOLJSON_RE, '').replace(LIVE_SECRET_RE, '[gizli-anahtar]');
@@ -2359,12 +2359,12 @@
       if (!cleanThought) return '';
       return `
         <details class="mb-2.5 gb-no-select select-none group">
-          <summary class="inline-flex items-center gap-1.5 text-[11.5px] text-zinc-400 hover:text-sky-300 cursor-pointer list-none transition-colors">
-            <span class="w-1.5 h-1.5 rounded-sm bg-sky-400/75"></span>
+          <summary class="inline-flex items-center gap-1.5 text-[11.5px] text-zinc-400 hover:text-zinc-100 cursor-pointer list-none transition-colors">
+            <span class="w-1.5 h-1.5 rounded-sm bg-zinc-200/80"></span>
             <span>Düşünce özeti</span>
             <span class="text-[10px] opacity-70 group-open:rotate-180 transition-transform">▾</span>
           </summary>
-          <div class="mt-1.5 pl-3 border-l border-sky-400/25 text-[11.5px] text-zinc-400 leading-relaxed whitespace-pre-wrap max-h-56 overflow-y-auto">${escapeHtml(cleanThought)}</div>
+          <div class="mt-1.5 pl-3 border-l border-white/20 text-[11.5px] text-zinc-300/90 leading-relaxed whitespace-pre-wrap max-h-56 overflow-y-auto">${escapeHtml(cleanThought)}</div>
         </details>`;
     }
 

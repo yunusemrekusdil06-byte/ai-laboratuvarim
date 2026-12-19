@@ -79,7 +79,9 @@ def transcribe(
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="ignore")[:180]
         msg = f"ElevenLabs Scribe HTTP {exc.code}: {detail}"
-        if exc.code in (401, 403):
+        if exc.code in (401, 402, 403) or (
+            exc.code == 400 and ("invalid_api_key" in detail or "authentication_error" in detail)
+        ):
             _AUTH_COOLDOWN[key_tag] = (now + _COOLDOWN_SEC, msg)
         raise RuntimeError(msg)
 

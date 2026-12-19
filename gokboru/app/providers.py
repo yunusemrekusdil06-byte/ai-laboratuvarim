@@ -242,8 +242,10 @@ def load_all_env_keys(extra_env_paths: Optional[Sequence[Path]] = None) -> Dict[
         "CARTESIA_API_KEY",
         "ELEVENLABS_API_KEY",
         "TAVILY_API_KEY",
+        "EVDS_API_KEY",
         "TCMB_EVDS_API_KEY",
         "FRED_API_KEY",
+        "GOOGLE_CLOUD_API_KEY",
     )
     result: Dict[str, str] = {}
     for base in pool_bases:
