@@ -76,7 +76,7 @@ except ImportError:
 GOKBORU_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = GOKBORU_ROOT / "static"
 PLOTS_DIR = STATIC_DIR / "generated_plots"
-PLOTS_URL_PREFIX = "/static/generated_plots"
+PLOTS_URL_PREFIX = "./static/generated_plots"
 DEBUG_LOG_PATH = Path("/tmp/gokboru_chart_debug.log")
 MIN_PUBLISH_SCORE = 60
 

@@ -1567,16 +1567,39 @@ class GokboruAgent:
                 yield _mk_step("chart", "Grafik hazırlandı")
                 v_note = f" (Görsel Hakem: {score_val}/100)" if score_val else ""
                 marker_list = ", ".join(f"[[GRAFIK_{i}]]" for i in range(1, len(py_plots) + 1)) or "[[GRAFIK_1]]"
+                sympy_contract = ""
+                t_proof = vrep.get("proof") if isinstance(vrep, dict) else None
+                if isinstance(t_proof, dict) and vrep.get("sympy_verified"):
+                    eq_bits = []
+                    if t_proof.get("a_eff") is not None and t_proof.get("b_eff") is not None:
+                        eq_bits.append(f"Ters Talep: P = {t_proof['a_eff']} - {t_proof['b_eff']}Q")
+                    if t_proof.get("TC_expr"):
+                        eq_bits.append(f"Toplam Maliyet: TC = {t_proof['TC_expr']}")
+                    elif t_proof.get("F") is not None and t_proof.get("c1") is not None and t_proof.get("c2") is not None:
+                        eq_bits.append(f"Toplam Maliyet: TC = {t_proof['c2']}Q^2 + {t_proof['c1']}Q + {t_proof['F']}")
+                    for k_lbl, k_key in (
+                        ("Q*", "Q_star"), ("P*", "P_star"), ("MR=MC", "MR_star"),
+                        ("ATC(Q*)", "ATC_star"), ("ATC_min", "ATC_min"), ("Kâr", "profit"), ("DWL", "dwl"),
+                    ):
+                        if t_proof.get(k_key) is not None:
+                            eq_bits.append(f"{k_lbl} = {t_proof[k_key]}")
+                    sympy_contract = (
+                        "\nDEĞİŞTİRİLEMEZ SYMPY DENKLEM SÖZLEŞMESİ (ZORUNLU KİLİT):\n"
+                        + (" | ".join(eq_bits) if eq_bits else str(py_res.get("stdout") or ""))
+                        + "\nAşağıdaki denklemleri ve sayıları birebir kullan; giriş paragrafında farklı bir P veya TC fonksiyonu ASLA uydurma.\n"
+                    )
                 python_context = (
                     f"=== HAZIRLANAN GRAFİĞİN GERÇEK MATEMATİKSEL ÖZETİ{v_note} ===\n"
-                    f"{py_res.get('stdout', 'Grafik başarıyla çizildi.')}\n\n"
+                    f"{py_res.get('stdout', 'Grafik başarıyla çizildi.')}\n"
+                    f"{sympy_contract}\n"
                     "SUNUM KURALI (ÇOK ÖNEMLİ — DOĞAL YAZI İÇİ AKIŞ):\n"
-                    f"1. Önce 1 kısa giriş paragrafı yaz: hangi fonksiyonu/modeli kurduğunu ve mantığını kısaca özetle.\n"
+                    f"1. Önce 1 kısa giriş paragrafı yaz: yukarıdaki KESİN fonksiyonu/modeli ve mantığını özetle.\n"
                     f"2. Hemen ardından tek başına ayrı bir satıra tam olarak şu işareti koy: {marker_list}\n"
                     "   (Arayüz bu işareti gördüğü noktaya gerçek grafiği anında gömecektir; grafiği en üste itme!)\n"
                     "3. İşaretin hemen altında, yukarıdaki gerçek hesaplara dayanarak grafikteki kritik noktaları, "
                     "bölgeleri ve iktisadi/bilimsel yorumu net maddelerle anlat.\n"
-                    "4. Grafik zaten yukarıda üretilip gömüldü; yanıt metnine ayrıca ham Python kodu veya araç çağrısı JSON'ı yapıştırma."
+                    "4. Grafik zaten yukarıda üretilip gömüldü; yanıt metnine ASLA ham Python kodu (import numpy/matplotlib, ax.plot) veya 'KATMAN-1 SYMPY DOĞRULANDI' logu yapıştırma.\n"
+                    "5. Gerçek bir PDF dosyası üretilmediyse asla 'XYZ.pdf oluşturuldu' diye dosya adı uydurma; kullanıcı PDF istediyse sistem gerçek indirme bağlantısını yanıt sonuna otomatik ekleyecektir."
                 )
                 # `inline: True` -> Arayüz grafiği en üste pat diye yapıştırmaz; metinle birlikte [[GRAFIK_1]] noktasına gömer!
                 yield ("python_result", {"code": py_code, "stdout": py_res.get("stdout", ""), "plots": py_plots, "inline": True})
@@ -1805,8 +1828,61 @@ class GokboruAgent:
         full_reply, bilge_refined = refine_with_bilge_translate(full_reply, self.router.keys)
         if bilge_refined:
             yield _mk_step("polish", "Türkçe anlatım düzenlendi")
+        # Faz 2: Ham Python/Matplotlib kod ve KATMAN-1 SYMPY log sızıntılarını deterministik kes
+        full_reply = re.sub(
+            r"```(?:python|py)?\s*[\s\S]*?(?:import\s+numpy|import\s+matplotlib|ax\.plot|KATMAN-1\s+SYMPY\s+DOĞRULANDI)[\s\S]*?```",
+            "",
+            full_reply,
+            flags=re.IGNORECASE,
+        )
+        full_reply = re.sub(
+            r"(?m)^\s*(?:print\([^)]*KATMAN-1\s+SYMPY[^)]*\)|KATMAN-1\s+SYMPY\s+DOĞRULANDI[^\n]*|import\s+(?:numpy|matplotlib)[^\n]*)\s*$",
+            "",
+            full_reply,
+        )
+        full_reply = re.sub(r"\n{3,}", "\n\n", full_reply).strip()
         if py_plots:
             full_reply = ensure_inline_chart_markers(full_reply, len(py_plots))
+
+        pdf_report_meta: Optional[Dict[str, Any]] = None
+        wants_pdf = bool(re.search(r"\b(pdf\s*(rapor\w*|indir|oluştur\w*|hazırla\w*|ver|çıktı\w*)|rapor\w*\s*pdf)\b", clean_msg, re.IGNORECASE))
+        if wants_pdf and full_reply != "Yanıt üretilemedi.":
+            try:
+                try:
+                    from app.pdf_engine import export_chat_report
+                except ImportError:
+                    from pdf_engine import export_chat_report  # type: ignore
+                gokboru_root = Path(__file__).resolve().parent.parent
+                reports_dir = gokboru_root / "uploads" / "reports"
+                reports_dir.mkdir(parents=True, exist_ok=True)
+                chart_paths: List[Dict[str, str]] = []
+                for i_p, p_url in enumerate(py_plots, 1):
+                    fname_p = Path(str(p_url).split("?")[0]).name
+                    cand = gokboru_root / "static" / "generated_plots" / fname_p
+                    if cand.is_file():
+                        chart_paths.append({"path": str(cand), "caption": f"Şekil {i_p}"})
+                pdf_res = export_chat_report(
+                    markdown_text=full_reply,
+                    export_dir=reports_dir,
+                    title=(clean_msg[:80].strip() or "GÖKBÖRÜ AI Analiz Raporu"),
+                    subtitle="GÖKBÖRÜ AI Akademik Analiz Raporu",
+                    author="GÖKBÖRÜ AI",
+                    charts=chart_paths or None,
+                    allowed_image_roots=[gokboru_root / "static" / "generated_plots"],
+                )
+                dl_url = f"./api/reports/download/{pdf_res.filename}"
+                pdf_report_meta = {
+                    "filename": pdf_res.filename,
+                    "output_path": pdf_res.output_path,
+                    "download_url": dl_url,
+                    "size_bytes": pdf_res.size_bytes,
+                    "page_count": pdf_res.page_count,
+                    "embedded_charts": pdf_res.embedded_charts,
+                }
+                used_tools.append("pdf_report")
+                full_reply = f"{full_reply}\n\n---\n**PDF Raporu Hazır:** [{pdf_res.filename} ({pdf_res.page_count} sayfa, {round(pdf_res.size_bytes / 1024, 1)} KB)]({dl_url})"
+            except Exception as pdf_exc:
+                pdf_report_meta = {"error": str(pdf_exc)[:240]}
 
         full_thought = redact_stream_text("".join(full_thought_parts).strip())
         total_sec = round(time.perf_counter() - t_start, 2)
@@ -1846,6 +1922,8 @@ class GokboruAgent:
             "inline_plots": bool(py_plots),
             "python_code": py_code,
             "chart_audit": chart_audit,
+            "pdf_report": pdf_report_meta,
+            "route_meta": dict(getattr(self.router, "last_route_meta", None) or {}),
             "thought": full_thought[:14000],
             "steps": steps_log[:40],
             "norm_saved": newly_saved_norm,

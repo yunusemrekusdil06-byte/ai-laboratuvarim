@@ -52,10 +52,10 @@
           <span class="font-medium text-zinc-200 truncate">${esc(title)}</span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <a href="${esc(imgUrl)}" target="_blank" rel="noopener"
-            class="px-2 py-0.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 transition-colors">Büyüt</a>
-          <a href="${esc(imgUrl)}" download="${esc(fname)}"
-            class="px-2 py-0.5 rounded-lg bg-sky-400/15 hover:bg-sky-400/25 text-sky-300 transition-colors">PNG İndir</a>
+          <button type="button" onclick="window.gbOpenChartLightbox && window.gbOpenChartLightbox('${esc(imgUrl)}','${esc(title)}')"
+            class="px-2 py-0.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 transition-colors">Tam Boy</button>
+          <button type="button" onclick="window.gbDownloadFile && window.gbDownloadFile('${esc(imgUrl)}','${esc(fname)}')"
+            class="px-2 py-0.5 rounded-lg bg-sky-400/15 hover:bg-sky-400/25 text-sky-300 transition-colors">PNG İndir</button>
           <button type="button" data-gb-toggle-json="1"
             class="px-2 py-0.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-zinc-200 transition-colors">JSON</button>
         </div>

@@ -89,6 +89,13 @@
     .markdown-body ol { list-style-type: decimal; padding-left: 1.25rem; margin-bottom: 0.75rem; }
     .markdown-body pre { background: #06080c; border: 1px solid rgba(255,255,255,0.09); border-radius: 0.9rem; padding: 0.85rem; overflow-x: auto; font-size: 0.78rem; margin: 0.75rem 0; }
     .markdown-body code { font-family: "JetBrains Mono", monospace; }
+    .gb-lb-backdrop{position:fixed;inset:0;z-index:9999;background:rgba(4,7,14,.86);display:flex;align-items:center;justify-content:center;padding:16px}
+    .gb-lb-backdrop[hidden]{display:none}
+    .gb-lb-card{position:relative;max-width:94vw;max-height:92vh;background:#0f1219;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+    .gb-lb-head{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#e4e4e7;font-size:13px}
+    .gb-lb-btn{background:rgba(255,255,255,.08);color:#e4e4e7;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer}
+    .gb-lb-btn:hover{background:rgba(255,255,255,.16)}
+    .gb-lb-img{max-width:90vw;max-height:80vh;object-fit:contain;background:#fff;border-radius:10px}
   </style>
   <link rel="stylesheet" href="/static/theme_v8.css?v=75" />
   <link rel="stylesheet" href="static/vendor_tailwind.css?v=1" />
@@ -1138,23 +1145,72 @@
     // -------------------------------------------------------------------------
     // KATEX + MARKDOWN + YAZI İÇİ GRAFİK ([[GRAFIK_1]]) RENDER MOTORU
     // -------------------------------------------------------------------------
+    function _gbRelUrl(url) {
+      return String(url || '').replace(/^\/(static|api)\//, './$1/');
+    }
+
+    window.gbOpenChartLightbox = function (url, title) {
+      const rel = _gbRelUrl(url);
+      let lb = document.getElementById('gbChartLightbox');
+      if (!lb) {
+        lb = document.createElement('div');
+        lb.id = 'gbChartLightbox';
+        lb.className = 'gb-lb-backdrop';
+        lb.innerHTML = `<div class="gb-lb-card"><div class="gb-lb-head"><span id="gbLbTitle"></span><span style="display:flex;gap:8px"><button type="button" id="gbLbDl" class="gb-lb-btn">İndir</button><button type="button" id="gbLbClose" class="gb-lb-btn">Kapat (ESC)</button></span></div><img id="gbLbImg" class="gb-lb-img" alt="Grafik" /></div>`;
+        lb.addEventListener('click', (e) => { if (e.target === lb) lb.hidden = true; });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !lb.hidden) lb.hidden = true; });
+        document.body.appendChild(lb);
+        lb.querySelector('#gbLbClose').onclick = () => { lb.hidden = true; };
+      }
+      lb.querySelector('#gbLbTitle').textContent = title || 'Grafik';
+      lb.querySelector('#gbLbImg').src = rel;
+      lb.querySelector('#gbLbDl').onclick = () => window.gbDownloadFile(rel, 'gokboru_grafik.png');
+      lb.hidden = false;
+    };
+
+    window.gbDownloadFile = async function (url, filename) {
+      const rel = _gbRelUrl(url);
+      const fname = filename || 'gokboru_dosya';
+      try {
+        const res = await fetch(rel, { credentials: 'same-origin' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const objUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = objUrl;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(objUrl), 60000);
+      } catch (err) {
+        const fullUrl = new URL(rel, window.location.href).href;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(fullUrl).catch(() => {});
+        }
+        if (typeof window.showToast === 'function') {
+          window.showToast(`İndirme engellendi; bağlantı kopyalandı: ${fullUrl}`, 'warning');
+        }
+      }
+    };
+
     function renderSingleChartFigureHtml(url, idxNum = 1) {
-      const safeUrl = escapeHtml(url);
+      const safeUrl = escapeHtml(_gbRelUrl(url));
       const isSvg = /\.svg(?:\?|$)/i.test(String(url || ''));
       const dlExt = isSvg ? 'svg' : 'png';
       const dlLabel = isSvg ? 'SVG İndir' : 'PNG İndir';
       return `
         <figure class="my-4 rounded-2xl overflow-hidden border border-sky-400/30 bg-white shadow-xl gb-no-select select-none">
           <div class="p-2.5 bg-white">
-            <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" title="Tam boy açmak için tıkla" class="block">
+            <button type="button" onclick="window.gbOpenChartLightbox('${safeUrl}','Şekil ${idxNum}')" title="Tam boy açmak için tıkla" class="block w-full bg-transparent border-0 p-0 cursor-zoom-in">
               <img src="${safeUrl}" alt="Grafik ${idxNum}" loading="lazy" class="w-full rounded-xl object-contain max-h-[540px] mx-auto bg-white" />
-            </a>
+            </button>
           </div>
           <figcaption class="px-3.5 py-1.5 bg-sidebar/95 border-t border-white/[0.08] flex items-center justify-between text-[11px] text-zinc-400">
             <span>Şekil ${idxNum} • GÖKBÖRÜ Evrensel Grafik Motoru</span>
             <span class="flex items-center gap-2.5">
-              <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-sky-300 hover:text-sky-200 font-medium">Tam Boy ↗</a>
-              <a href="${safeUrl}" download="gokboru_grafik_${idxNum}.${dlExt}" class="text-emerald-300 hover:text-emerald-200 font-medium">${dlLabel}</a>
+              <button type="button" onclick="window.gbOpenChartLightbox('${safeUrl}','Şekil ${idxNum}')" class="text-sky-300 hover:text-sky-200 font-medium bg-transparent border-0 cursor-pointer">Tam Boy ↗</button>
+              <button type="button" onclick="window.gbDownloadFile('${safeUrl}','gokboru_grafik_${idxNum}.${dlExt}')" class="text-emerald-300 hover:text-emerald-200 font-medium bg-transparent border-0 cursor-pointer">${dlLabel}</button>
             </span>
           </figcaption>
         </figure>`;
@@ -3290,8 +3346,8 @@
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
   <script src="/static/gb_utils.js?v=1"></script>
-  <script src="/static/pdf_studio.js?v=13"></script>
-  <script src="/static/live_charts.js?v=12"></script>
+  <script src="/static/pdf_studio.js?v=14"></script>
+  <script src="/static/live_charts.js?v=13"></script>
   <script src="/static/workspace_reports.js?v=12"></script>
   <script src="/static/voice_wave.js?v=44"></script>
   <script src="/static/voice_tts_ui.js?v=10"></script>

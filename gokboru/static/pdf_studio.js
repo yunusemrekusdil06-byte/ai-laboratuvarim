@@ -86,13 +86,24 @@
     return { markdown: blocks.join('\n\n---\n\n'), charts };
   }
 
-  function triggerDownload(url, filename) {
+  async function triggerDownload(url, filename) {
+    const relUrl = String(url || '').replace(/^\/(api|static)\//, './$1/');
+    const fname = filename || 'gokboru_rapor.pdf';
+    if (typeof window.gbDownloadFile === 'function') {
+      await window.gbDownloadFile(relUrl, fname);
+      return;
+    }
+    const res = await fetch(relUrl, { credentials: 'same-origin' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    const objUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url;
-    a.download = filename || 'gokboru_rapor.pdf';
+    a.href = objUrl;
+    a.download = fname;
     document.body.appendChild(a);
     a.click();
     a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 60000);
   }
 
   function formatReportToast(report) {
@@ -116,7 +127,7 @@
     }
     notify('Akademik PDF hazırlanıyor (300 DPI LaTeX + Grafikler)...', 'info');
     try {
-      const res = await fetch('/api/reports/pdf', {
+      const res = await fetch('./api/reports/pdf', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -129,7 +140,7 @@
       });
       const data = await res.json();
       if (!res.ok || !data.download_url) throw new Error(data.detail || 'PDF üretilemedi.');
-      triggerDownload(data.download_url, data.report && data.report.filename);
+      await triggerDownload(data.download_url, data.report && data.report.filename);
       notify(formatReportToast(data.report), 'success');
     } catch (err) {
       notify(`PDF hatası: ${err.message}`, 'error');
