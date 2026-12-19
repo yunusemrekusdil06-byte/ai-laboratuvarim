@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "command": ".venv/bin/python .agents/inject_ledger.py" }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "write_to_file|replace_file_content|Edit|Write",
+        "command": ".venv/bin/python .agents/preflight_gate.py"
+      }
+    ]
+  }
+}
