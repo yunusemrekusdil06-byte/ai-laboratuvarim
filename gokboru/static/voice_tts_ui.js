@@ -309,7 +309,14 @@
         slotPromises[i] = fetchChunkBlobUrl(chunks[i], voice, mySession, signal);
       }
 
-      const url = await slotPromises[i];
+      const url = await slotPromises[i].catch((err) => {
+        if (err && err.name === 'AbortError') throw err;
+        if (typeof window.showToast === 'function') {
+          window.showToast(`Ses parçası atlandı (PRIMARY_FAIL): ${err && err.message ? err.message : 'Ağ hatası'}`, 'warning');
+        }
+        return null;
+      });
+      if (!url) continue;
       if (mySession !== playSessionId || signal.aborted) return;
       if (typeof state !== 'undefined' && state.activeChatId !== originChatId) {
         stopAudioNow();
@@ -319,22 +326,28 @@
       // i. parça çalmaya başlarken i+1 ve i+2 kuyrukta (max 2 paralel) hazır beklesin
       pumpPrefetch();
 
-      await new Promise((resolve, reject) => {
+      await new Promise((resolve) => {
         const audio = new Audio(url);
         activeAudio = audio;
         applyLiveSpeed(audio);
+        const cleanup = () => {
+          try { URL.revokeObjectURL(url); } catch (_) {}
+          activeObjectUrls.delete(url);
+        };
         audio.onplaying = () => {
           applyLiveSpeed(audio);
           if (i === 0 && onStarted) onStarted();
         };
         audio.onended = () => {
-          try { URL.revokeObjectURL(url); } catch (_) {}
-          activeObjectUrls.delete(url);
+          cleanup();
           resolve();
         };
-        audio.onerror = () => reject(new Error('Ses parçası oynatılamadı'));
+        audio.onerror = () => {
+          cleanup();
+          resolve();
+        };
         const p = audio.play();
-        if (p && typeof p.catch === 'function') p.catch(reject);
+        if (p && typeof p.catch === 'function') p.catch(() => { cleanup(); resolve(); });
       });
     }
   }

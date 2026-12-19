@@ -1,6 +1,6 @@
 # GÖKBÖRÜ AI — Mühendislik Veri Defteri (Tek Sayfalık Yaşayan Özet)
 
-**Son Güncelleme:** 2026-12-20T00:42:21+03:00 | **Toplam Kayıt:** 20
+**Son Güncelleme:** 2026-12-20T00:44:46+03:00 | **Toplam Kayıt:** 21
 
 > Her yeni faza ve her yeni projeye (ör. EconChess) başlarken bu sayfa okunur; aynı hatalar tekrarlanmaz.
 
@@ -26,6 +26,7 @@
 18. **[Faz 1]** Sadece canli 200 OK probundan gecen modeller birincil rotalara girer; >5000 token istemlerde Groq SKIP_TPM_GUARD ile atlanir; fallback_used asla gizlenmez.
 19. **[Faz 2]** Grafik ve PDF URL'leri goreli (./static, ./api) verilir; lightbox icin yeni Tailwind sinifi degil saf CSS kullanilir; SymPy proof LLM promptuna degistirilemez sozlesme olarak enjekte edilir; gercek PDF uretilmeden dosya adi uydurulmaz.
 20. **[Faz 3]** Canli EVDS verisi alinamazsa PRIMARY_FAIL raporlanir, tahmini rakam uydurulmaz; Books langRestrict=tr ve YouTube regionCode=TR onceliklidir; saf iktisat/grafik sorularinda fact_check/teyit.org tetiklenmez.
+21. **[Faz 4]** TTS metni once HTML/grafik/kod bloklarindan arindirilir, sonra tts_normalizer.normalize_turkish_tts ile normalize edilir; audio.onerror tek parcayi atlar, tum kuyrugu oldurmez.
 
 ## 2. Olay ve Hata Günlüğü
 
@@ -51,3 +52,4 @@
 | `HIST-018-FAZ1-ROUTER-CHUNKING` | Faz 1 | agy | Her mesaja Kün/Gemini 3 Flash cevap veriyordu (NVIDIA 403 -> Gemini kilidi); holding_team.py dosyalari 6000 karakterde kesiyordu. | models.json ve providers.py'de 403 veren NVIDIA birincil siradaydi; Cloudflare Workers AI router'a bagli degildi; Groq >5000 token TPM korumasi yoktu. | holding_team.py --chunk-size 4500 parcalama + ozet birlestirme eklendi; models.json ve providers.py canli 200 OK dogrulanan Groq/Cloudflare/OpenRouter/Gemini rotasyonuna gecirildi; Groq SKIP_TPM_GUARD (>5000 token) ve makyajsiz route_meta (provider, model, fallback_used, skipped) eklendi. |
 | `HIST-019-FAZ2-CHART-PDF-LOCK` | Faz 2 | agy | Side Panel'de grafik URL/buton kirilmasi, ham matplotlib/SYMPY log sizintisi, SymPy-LLM denklem celiskisi ve sahte PDF beyani. | PLOTS_URL_PREFIX mutlak /static idi; target=_blank/download iframe sandbox'ta calismiyordu; SymPy proof LLM promptuna kilitlenmemisti; agent_core icinde gercek export_chat_report cagrisi yoktu. | PLOTS_URL_PREFIX ./static/generated_plots yapildi; index.html'de saf CSS lightbox (gbOpenChartLightbox) + fetch->Blob indirme (gbDownloadFile) kuruldu; agent_core.py'ye SymPy denklem sozlesmesi kilidi, deterministik kod/log sanitizer ve gercek pdf_engine.export_chat_report hatti eklendi. |
 | `HIST-020-FAZ3-TOOLS-TR-LOCK` | Faz 3 | agy | EVDS 3 / Books / YouTube araclari tetiklenmiyor ve saf iktisat sorularinda alakasiz teyit.org siziyordu. | agent_core.py'de EVDS canli cagrisi yoktu; google_tools.py YouTube'u yalnizca use_youtube=True ile calistiriyordu; Books langRestrict=tr ve YouTube regionCode=TR eksikti; check_fact_claims 'dogrula' kelimesiyle saf iktisatta tetikleniyordu. | tools_sandbox.py'ye fetch_evds_live (PRIMARY_FAIL dürüst raporlamali) eklendi; agent_core.py'ye EVDS + google_tools alt arac tetiklemesi eklendi; google_tools.py'de Books langRestrict=tr (+ uluslararasi etiketli yedek), YouTube regionCode=TR ve teyit.org saf iktisat kapisi kuruldu. |
+| `HIST-021-FAZ4-TTS-NORMALIZER` | Faz 4 | agy | TTS grafik/kod karti sonrasi duruyor ve 32.27, 12/12, %32,37 gibi ifadeleri bozuk okuyordu. | clean_text_for_tts HTML/chart-card/ondalik/kesir normalizasyonu icermiyordu; voice_tts_ui.js audio.onerror tum kuyrugu olduruyordu. | gokboru/app/tts_normalizer.py (URL/yol/surum korumali ondalik/kesir/yuzde/iktisat normalizasyonu) eklendi ve voice_tts.py'ye baglandi; voice_tts_ui.js bos/hatali chunk'i atlayip devam edecek ve ag hatasini PRIMARY_FAIL uyarisiyla gosterecek sekilde guncellendi; index.html ?v=11 artirildi. |

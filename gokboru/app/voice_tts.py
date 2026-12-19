@@ -269,9 +269,17 @@ def _speak_inline_math(expr: str) -> str:
 
 
 def clean_text_for_tts(text: str, max_chars: int = 3600) -> str:
+    try:
+        from app.tts_normalizer import normalize_turkish_tts
+    except ImportError:
+        from tts_normalizer import normalize_turkish_tts  # type: ignore
+
     t = str(text or "").replace("\r\n", "\n")
+    t = re.sub(r"<(?:figure|pre|code|script|style)\b[^>]*>[\s\S]*?</(?:figure|pre|code|script|style)>", " ", t, flags=re.IGNORECASE)
+    t = re.sub(r"<img\b[^>]*>", " ", t, flags=re.IGNORECASE)
+    t = re.sub(r"<[^>]+>", " ", t)
     t = re.sub(r"\[\[GRAFIK_\d+\]\]", " ", t)
-    t = re.sub(r"```[\s\S]*?```", ". Kod bloğu ekranda gösterildi. ", t)
+    t = re.sub(r"```[\s\S]*?```", " ", t)
     t = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", t)
     t = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", t)
     t = re.sub(r"https?://\S+", "", t)
@@ -285,8 +293,6 @@ def clean_text_for_tts(text: str, max_chars: int = 3600) -> str:
     )
     t = t.replace(r"\%", "%").replace(r"\$", "$")
     t = re.sub(r"\(\s*%\s*\)", "(yüzde)", t)
-    t = re.sub(r"%\s*(\d+(?:[.,]\d+)?)", r"yüzde \1", t)
-    t = re.sub(r"(\d+(?:[.,]\d+)?)\s*%", r"yüzde \1", t)
     t = re.sub(r"\bIS\s*[-–]\s*LM\b", "I S L M", t)
     t = re.sub(r"\bAD\s*[-–]\s*AS\b", "A D A S", t)
 
@@ -300,6 +306,7 @@ def clean_text_for_tts(text: str, max_chars: int = 3600) -> str:
             line += "."
         lines.append(line)
     out = " ".join(lines)
+    out = normalize_turkish_tts(out)
     out = re.sub(
         r"\b(denge fiyatı|denge miktarı|doğal işsizlik oranı|beklenen enflasyon|kararlı durum sermayesi|kararlı durum çıktısı)\s+\1\b",
         r"\1",
