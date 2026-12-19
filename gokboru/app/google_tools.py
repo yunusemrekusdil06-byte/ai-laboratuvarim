@@ -106,7 +106,7 @@ def search_knowledge_graph(
 
     if gkey:
         enc_q = urllib.parse.quote(clean_q)
-        url = f"https://kgsearch.googleapis.com/v1/entities:search?query={enc_q}&limit={max(1, min(5, limit))}&languages=tr,en"
+        url = f"https://kgsearch.googleapis.com/v1/entities:search?query={enc_q}&limit={max(1, min(5, limit))}&languages=tr&languages=en"
         g_status, data, g_err = _http_json(
             url,
             headers={"X-Goog-Api-Key": gkey},
@@ -119,7 +119,8 @@ def search_knowledge_graph(
                 res = (el or {}).get("result") or {}
                 name = str(res.get("name") or "").strip()
                 desc = str(res.get("description") or "").strip()
-                det = res.get("detailedDescription") or {}
+                raw_det = res.get("detailedDescription")
+                det = raw_det[0] if isinstance(raw_det, list) and raw_det and isinstance(raw_det[0], dict) else (raw_det if isinstance(raw_det, dict) else {})
                 body = str(det.get("articleBody") or "").strip()[:360]
                 link = str(det.get("url") or res.get("url") or "").strip()
                 types = res.get("@type") or []
@@ -170,6 +171,7 @@ def search_google_books(
     max_results: int = 4,
     api_key: str = "",
     timeout_s: float = 7.0,
+    country: str = "TR",
 ) -> Dict[str, Any]:
     """Akademik kitap, yazar ve ISBN kaynakçası (Google Books API v1 + OpenLibrary yedeği)."""
     t0 = time.perf_counter()
@@ -184,11 +186,12 @@ def search_google_books(
     sources: List[Dict[str, str]] = []
     provider = "unavailable"
     cap = max(1, min(6, max_results))
+    country_param = f"&country={urllib.parse.quote((country or 'TR').strip().upper())}" if (country or "").strip() else ""
 
     if gkey:
         url = (
             f"https://www.googleapis.com/books/v1/volumes?q={urllib.parse.quote(clean_q)}"
-            f"&maxResults={cap}&printType=books"
+            f"&maxResults={cap}&printType=books{country_param}"
         )
         g_status, data, g_err = _http_json(
             url,
