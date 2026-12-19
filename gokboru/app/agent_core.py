@@ -1475,11 +1475,14 @@ class GokboruAgent:
                 all_sources.extend(ac_srcs)
             yield _mk_step("academic", "Akademik kaynaklar tarandı")
 
-        g_acad_txt, g_acad_srcs, g_triggered = collect_google_academic_context(
-            user_message=_strip_quoted_lines(clean_msg) or clean_msg,
-            use_academic=plan.use_academic,
-            use_youtube=plan.use_youtube,
-        )
+        try:
+            g_acad_txt, g_acad_srcs, g_triggered = collect_google_academic_context(
+                user_message=_strip_quoted_lines(clean_msg) or clean_msg,
+                use_academic=plan.use_academic,
+                use_youtube=plan.use_youtube,
+            )
+        except Exception:
+            g_acad_txt, g_acad_srcs, g_triggered = "", [], []
         if g_acad_txt:
             academic_context = (academic_context + "\n\n" + g_acad_txt).strip() if academic_context else g_acad_txt
             if "google_academic" not in used_tools:

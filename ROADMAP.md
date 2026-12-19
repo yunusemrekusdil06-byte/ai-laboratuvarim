@@ -23,11 +23,11 @@
 
 ---
 
-## Faz 3 — Seslendirme (`voice_tts.py` — Bora ve Almilla) [`SUNUCU & CANLI E2E TAMAMLANDI — 12/12 Blue Team | Tarayıcı Onayı Bekliyor`]
+## Faz 3 — Seslendirme (`voice_tts.py` — Bora ve Almilla) [`CARTESIA SONIC 3.6 BİRİNCİL + CANLI 8001 TAMAMLANDI — 12/12 Blue Team`]
 
-- ~~Konuşma başında geç başlama ve yeni paragrafa geçerken oluşan duraksamaların azaltılması.~~ *(Uygulandı: `voice_tts.py` cümle bazlı akış + arka plan paralel ön-üretim `split_tts_stream_chunks` + `stream_tts_mp3`; Almilla TTFA ~1.08 sn, Bora TTFA ~1.27 sn, paragraf arası bekleme 0 sn.)*
-- ~~"Rusça/yabancı aksan gibi konuşma" hissiyatının giderilip doğal, akıcı Türkçe tonlama ve okuma sağlanması.~~ *(Uygulandı: `en-US-*MultilingualNeural` sesleri kaldırılıp doğal Türkçe `tr-TR-EmelNeural` [Almilla] ve `tr-TR-AhmetNeural` [Bora] seslerine geçildi; `[[GRAFIK_N]]`, `%` ve LaTeX okunabilir Türkçeye çevrildi; `voice_tts_ui.js?v=7` bağlandı.)*
-- ~~2026 doğal Türkçe TTS motor kancaları.~~ *(Uygulandı: `ELEVENLABS_API_KEY` Flash v2.5 TR `eleven_flash_v2_5` ve `FREYA_TTS_API_URL` açık ağırlıklı Türkçe TTS kancaları anahtarsız çalışmayı bozmadan eklendi.)*
+- ~~Konuşma başında geç başlama ve yeni paragrafa geçerken oluşan duraksamaların azaltılması.~~ *(Uygulandı: `voice_tts.py` Cartesia Sonic 3.6 birincil + ElevenLabs Flash v2.5 ikincil + Edge-TTS son acil yedek zinciri; ilk cümle <=138 krk akış + 2 paralel arka plan prefetch; Almilla TTFB=232 ms, Bora TTFB=136 ms, paragraf arası bekleme 0 sn.)*
+- ~~"Rusça/yabancı aksan gibi konuşma" hissiyatının giderilip doğal, akıcı Türkçe tonlama ve okuma sağlanması.~~ *(Uygulandı: Cartesia Sonic 3.6 doğal Türkçe Leyla [Almilla] ve Kerem [Bora] sesleri birincil yapıldı; `[[GRAFIK_N]]`, `%` ve kısa satır içi LaTeX ifadeleri okunabilir Türkçeye çevrildi; `main.py` GET/POST `/api/voice/stream` + `/api/voice/speak` ve `voice_tts_ui.js?v=9` entegrasyonu tamamlandı.)*
+- ~~2026 doğal Türkçe TTS motor kancaları.~~ *(Uygulandı: `CARTESIA_API_KEY` [`sonic-3.6` -> `sonic-3`], `ELEVENLABS_API_KEY` [`eleven_flash_v2_5`] ve HTTP 400/401/402/403 otomatik cooldown devre kesicisi aktif.)*
 
 ---
 
@@ -38,16 +38,16 @@
 
 ---
 
-## Faz 5 — Grafik, Görsel ve PDF Üretim Hattının Genişletilmesi [`KATMAN 1 SYMPY & PDF TEMİZLİĞİ TAMAMLANDI — 12/12 Blue Team`]
+## Faz 5 — Grafik, Görsel ve PDF Üretim Hattının Genişletilmesi [`KATMAN 1 (6 MODEL + MONOPOL) & PDF SIFIR-SIZINTI TAMAMLANDI — 12/12 Blue Team`]
 
 - `chart_studio.py`, `chart_svg.py`, `pdf_visuals.py` ve `pdf_engine.py` hata payının düşürülmesi; `.svg` gömme doğruluğu, eksen/etiket/ölçek bozukluğu olmayan iktisadi analiz ve sunum standartlarına uygun çıktılar.
 - Büyük belgelerde/PDF'lerde performans ve güvenilirliğin artırılması.
 - **4 Katmanlı Sıfır-Hata Grafik Mimarisi:**
-  - ~~**Katman 1 — Deterministik Parametrik İktisat Şablon Motoru (`econ_templates.py` + SymPy):**~~ *(Temel 5 model [Phillips, IS-LM, AD-AS, Solow, Edgeworth] + SymPy cebirsel eğim/dışbükeylik/denge doğrulaması + 0 BBox çakışma garantisi uygulandı ve `chart_studio.py` Katman 1'e bağlandı; kalan genişletilmiş mikro şablonlar sonraki iterasyonda eklenebilir.)*
+  - ~~**Katman 1 — Deterministik Parametrik İktisat Şablon Motoru (`econ_templates.py` + SymPy):**~~ *(6 temel model [Phillips, IS-LM, AD-AS, Solow, Edgeworth, Tekel / Monopol & Monopolcü Rekabet Kısa/Uzun Dönem] + SymPy cebirsel türev/dışbükeylik/rant dikdörtgeni/teğet denge doğrulaması + dinamik eksen ölçekleme + 0 BBox çakışma [96/100] uygulandı ve `chart_studio.py` Katman 1'e bağlandı.)*
   - **Katman 2 — Etkileşimli Veri Grafikleri:** TCMB, FRED, World Bank, DBnomics serileri ve bar/çizgi/pasta/ısı haritaları için Apache ECharts / Plotly.js (veya AntV GPT-Vis) ile JSON şema tabanlı, hover'lı ve yakınlaştırılabilir canlı grafikler.
   - **Katman 3 — Vektörel Özel Diyagramlar & PaperBanana Doğrulaması:** Şablon dışı özel teorik diyagramlarda vektörel SVG (`chart_svg.py`) + PaperBanana mimarisi (Planlayıcı -> Çizici -> VLM Görsel Eleştirmen) + SymPy matematik tutarlılık denetimi.
   - **Katman 4 — Etkileşimli İktisat Laboratuvarı (JSXGraph):** Tarayıcıda parametre kaydırıcıları (slider) ve sürüklenebilir noktalarla eğrileri canlı oynatma (ör. `u_n` veya `\pi^e` değişince Phillips eğrisinin anlık kayması).
-- ~~**PDF Üretim Hattı Temizliği:** PDF içindeki `[[GRAFIK_1]]` yer tutucu kaçaklarının, dahili dosya adı (`Şekil 1: agent_...`) sızıntılarının, ham LaTeX (`\%`) kalıntılarının ve etiket çakışmalarının kökünden temizlenmesi~~ *(Uygulandı ve canlı 8001 Phillips Eğrisi PDF çıktısıyla görsel/mekanik olarak doğrulandı)*; `.svg` gömme doğruluğu korundu (ileride isteğe bağlı Typst + CeTZ değerlendirmesi açık).
+- ~~**PDF Üretim Hattı Temizliği:** PDF içindeki `[[GRAFIK_1]]` yer tutucu kaçaklarının, dahili dosya adı (`Şekil 1: agent_...`) sızıntılarının, ham LaTeX (`(\%)` / `\%`) kalıntılarının (rapor başlığı, altbaşlık ve şekil başlığı dahil) kökünden temizlenmesi~~ *(Uygulandı; Monopol grafiği + PyMuPDF metin/görsel denetimi ve canlı 8001 `/api/reports/pdf` testiyle sıfır sızıntı doğrulandı)*.
 
 ---
 
@@ -72,12 +72,31 @@
 
 - Belgelerin birbirine karışmasının önlenmesi ve anlamsal arama/bağlam kalitesinin yükseltilmesi.
 - Kalıcı hafıza ile bağlam yönetiminin gereksiz şişme olmadan tutarlı çalışması.
-- TCMB EVDS, FRED, DBnomics (IMF, OECD, Eurostat, ECB, BIS), World Bank ve akademik/iktisat API'lerinden (OpenAlex, Semantic Scholar, arXiv vb.) canlı veri çekip analiz ve grafiklere entegre etme (`econ_data.py`).
-- Codespaces açık olmadan telefon veya tabletten 7/24 erişilebilir kalıcı çalışma/yayın kurgusunun (ör. Hugging Face Spaces + SQLite senkronizasyonu) oluşturulması.
-- **Standart MCP (Model Context Protocol) araç katmanı:** Yeni veri ve grafik araçlarının (TCMB EVDS, FRED, World Bank, OpenAlex, JSXGraph, AntV vb.) `agent_core.py` içine spagetti kodla değil, standart MCP araç katmanı olarak bağlanması.
-- **Kişisel Hafıza <-> STT Dinamik Terim Köprüsü:** Kullanıcının sık kullandığı özel terimlerin ve ses düzeltmelerinin küçük bir JSON sözlükte birikerek her STT çağrısında otomatik olarak prompt içine beslenmesi (zamanla kullanıcının konuşma tarzına adapte olan kişisel ses tanıma). *(Faz 2'de `stt_terms.py` içinde bu köprü için kanca bırakıldı.)*
-- Önceki 10 fazlı mimari ve faz planlarında tanımlanan diğer modüler iyileştirmelerin sırayla tamamlanması.
+- TCMB EVDS (`EVDS_API_KEY` canlı HTTP 200), FRED (`FRED_API_KEY` canlı HTTP 200), DBnomics (IMF, OECD, Eurostat, ECB, BIS), World Bank ve akademik/iktisat API'lerinden (OpenAlex, Semantic Scholar, arXiv vb.) canlı veri çekip analiz ve grafiklere entegre etme (`econ_data.py`).
+- Codespaces açık olmadan telefon veya tabletten 7/24 erişilebilir kalıcı çalışma/yayın kurgusunun (ör. Firebase Spark / Google Cloud Run / Hugging Face Spaces + SQLite/Firestore senkronizasyonu) oluşturulması.
+- **Standart MCP (Model Context Protocol) araç katmanı:** Yeni veri ve grafik araçlarının `agent_core.py` içine spagetti kodla değil, standart MCP araç katmanı olarak bağlanması.
+- **Kişisel Hafıza <-> STT Dinamik Terim Köprüsü:** Kullanıcının sık kullandığı özel terimlerin ve ses düzeltmelerinin küçük bir JSON sözlükte birikerek her STT çağrısında otomatik olarak prompt içine beslenmesi.
 - GÖKBÖRÜ'yü şu 3 temel konuda aşırı derinleştirmek için internetten detaylı araştırmaların yapılıp ekstra uygun API/araçların entegre edilmesi:
   1. Ekonomi / İktisat,
   2. Kodlama yapmak ve uygulama geliştirmek,
   3. Aşırı analiz yeteneği — kullanıcıyı çok iyi analiz etme, sürekli öğrenme ve isteklerini/beklentilerini çok iyi anlama.
+
+---
+
+## Bonus Paket 7 — Google Cloud Akademik & Güvenlik Araçları (`gokboru/app/google_tools.py`) [`TAMAMLANDI — ANAHTAR BAZLI, OAUTH'SUZ`]
+
+- `search_knowledge_graph(query)` — Google Knowledge Graph Search API (+ Wikidata açık varlık yedeği, `<= 8 sn` timeout).
+- `search_google_books(query)` — Google Books API v1 akademik kitap, yazar, ISBN kaynakçası (+ OpenLibrary açık yedeği, `<= 8 sn` timeout).
+- `check_fact_claims(query)` — Google Fact Check Tools API v1alpha1 iddia/haber doğrulama (+ güvenilir doğrulama alan adları yedeği, `<= 8 sn` timeout).
+- `check_url_safety(url)` — Google Safe Browsing API v4 + yerel oltalama/homograf/IPv4 denetimi (`tools_sandbox.read_webpage_jina` önünde aktif kalkan).
+- `search_youtube_videos(query)` — YouTube Data API v3 ders/analiz videosu arama (+ `web_search.search_youtube_live` / Tavily YouTube yedeği).
+- *Not:* Mevcut `GOOGLE_CLOUD_API_KEY` Google tarafında `HTTP 400 (API key not valid)` döndüğü için tüm fonksiyonlar anahtarı birincil dener ve açık akademik/güvenlik yedekleriyle sıfır kesintiyle çalışır; GCP konsolundan geçerli anahtar girildiğinde kod değişikliği gerekmeden doğrudan `google_cloud` birincil yanıtına geçer.
+
+---
+
+## Hazır `.env` Envanteri (Sonraki Fazlar İçin Bekleyen — Henüz Kod Yazılmayacak Kaynaklar)
+
+- **Google Workspace OAuth 2.0 (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`):** Yerel `.env` (git-ignored) içinde hazır bekliyor; Faz 6+ kullanıcı onayından sonra Google Drive, Google Docs aktarım, Gmail ve Calendar OAuth giriş akışında devreye alınacak.
+- **Firebase Spark (Ücretsiz Katman):** Kalıcı kimlik doğrulama, çapraz cihaz oturum/hafıza senkronizasyonu ve 7/24 bulut erişimi fazında değerlendirilmek üzere yol haritası envanterine kaydedildi.
+- **Stüdyo & Görsel/Video Üretim Anahtarları (`PIXABAY_API_KEY`, `COVERR_API_KEY`, `UNSPLASH_ACCESS_KEY`, `CLOUDFLARE_API_TOKEN` / `CF_AI_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` / `CF_ACCOUNT_ID` — Cloudflare Workers AI FLUX):** Yerel `.env` içinde hazır bekliyor; Faz 6+ Medya/Sunum Stüdyosu onaylandığında aktif kodlaması yapılacak.
+

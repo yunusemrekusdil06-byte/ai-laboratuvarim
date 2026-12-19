@@ -13,6 +13,7 @@ Fonksiyonlar (her biri sert <= 8.0 sn toplam bütçe ve tam hata toleransı ile 
 from __future__ import annotations
 
 import html
+import ipaddress
 import json
 import os
 import re
@@ -105,8 +106,13 @@ def search_knowledge_graph(
 
     if gkey:
         enc_q = urllib.parse.quote(clean_q)
-        url = f"https://kgsearch.googleapis.com/v1/entities:search?query={enc_q}&limit={max(1, min(5, limit))}&languages=tr,en&key={urllib.parse.quote(gkey)}"
-        g_status, data, g_err = _http_json(url, timeout_s=min(4.5, deadline - time.perf_counter()), secret_to_scrub=gkey)
+        url = f"https://kgsearch.googleapis.com/v1/entities:search?query={enc_q}&limit={max(1, min(5, limit))}&languages=tr,en"
+        g_status, data, g_err = _http_json(
+            url,
+            headers={"X-Goog-Api-Key": gkey},
+            timeout_s=min(4.5, deadline - time.perf_counter()),
+            secret_to_scrub=gkey,
+        )
         if g_status == 200 and data is not None:
             provider = "google_cloud"
             for el in (data.get("itemListElement") or [])[:limit]:
@@ -182,9 +188,14 @@ def search_google_books(
     if gkey:
         url = (
             f"https://www.googleapis.com/books/v1/volumes?q={urllib.parse.quote(clean_q)}"
-            f"&maxResults={cap}&printType=books&key={urllib.parse.quote(gkey)}"
+            f"&maxResults={cap}&printType=books"
         )
-        g_status, data, g_err = _http_json(url, timeout_s=min(4.5, deadline - time.perf_counter()), secret_to_scrub=gkey)
+        g_status, data, g_err = _http_json(
+            url,
+            headers={"X-Goog-Api-Key": gkey},
+            timeout_s=min(4.5, deadline - time.perf_counter()),
+            secret_to_scrub=gkey,
+        )
         if g_status == 200 and data is not None:
             provider = "google_cloud"
             for raw_it in (data.get("items") or [])[:cap]:
@@ -266,9 +277,14 @@ def check_fact_claims(
     if gkey:
         url = (
             f"https://factchecktools.googleapis.com/v1alpha1/claims:search"
-            f"?query={urllib.parse.quote(clean_q)}&pageSize={cap}&key={urllib.parse.quote(gkey)}"
+            f"?query={urllib.parse.quote(clean_q)}&pageSize={cap}"
         )
-        g_status, data, g_err = _http_json(url, timeout_s=min(4.5, deadline - time.perf_counter()), secret_to_scrub=gkey)
+        g_status, data, g_err = _http_json(
+            url,
+            headers={"X-Goog-Api-Key": gkey},
+            timeout_s=min(4.5, deadline - time.perf_counter()),
+            secret_to_scrub=gkey,
+        )
         if g_status == 200 and data is not None:
             provider = "google_cloud"
             for cl in (data.get("claims") or [])[:cap]:
@@ -334,8 +350,16 @@ def _heuristic_url_risks(clean_url: str) -> List[str]:
         risks.append("Kimlik gizleme (@ userinfo) oltalama kalıbı tespit edildi")
     if "xn--" in host:
         risks.append("Punycode / IDN homograf alan adı tespit edildi")
-    if re.match(r"^\d{1,3}(?:\.\d{1,3}){3}$", host):
-        risks.append("Doğrudan ham IPv4 adresi kullanımı")
+    if host in ("localhost", "localhost.localdomain") or host.endswith(".internal"):
+        risks.append("Dahili/yerel ağ adresi (SSRF koruması)")
+    try:
+        ip_obj = ipaddress.ip_address(host.strip("[]"))
+        if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved:
+            risks.append("Özel/yerel IP adresi engellendi (SSRF koruması)")
+        else:
+            risks.append("Doğrudan ham IP adresi kullanımı")
+    except ValueError:
+        pass
     if host.count(".") >= 4:
         risks.append("Aşırı alt-alan adı zinciri (şüpheli yönlendirme)")
     return risks
@@ -359,8 +383,8 @@ def check_url_safety(
     threats: List[str] = list(local_risks)
     provider = "fallback:local_url_heuristics"
 
-    if gkey and clean_url.startswith(("http://", "https://")):
-        sb_url = f"https://safebrowsing.googleapis.com/v4/threatMatches:find?key={urllib.parse.quote(gkey)}"
+    if gkey and clean_url.startswith(("http://", "https://")) and not local_risks:
+        sb_url = "https://safebrowsing.googleapis.com/v4/threatMatches:find"
         payload = {
             "client": {"clientId": "gokboru-ai", "clientVersion": "1.0.0"},
             "threatInfo": {
@@ -374,13 +398,14 @@ def check_url_safety(
             sb_url,
             method="POST",
             payload=payload,
+            headers={"X-Goog-Api-Key": gkey},
             timeout_s=min(4.5, deadline - time.perf_counter()),
             secret_to_scrub=gkey,
         )
         if g_status == 200 and data is not None:
             provider = "google_cloud"
             for m in data.get("matches") or []:
-                tt = str((m or {}).get("threatType") or " ZARARLI_BAGLANTI").strip()
+                tt = str((m or {}).get("threatType") or "ZARARLI_BAGLANTI").strip()
                 if tt not in threats:
                     threats.append(tt)
 
@@ -421,9 +446,14 @@ def search_youtube_videos(
     if gkey:
         yt_url = (
             "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&safeSearch=moderate"
-            f"&relevanceLanguage=tr&maxResults={cap}&q={urllib.parse.quote(clean_q)}&key={urllib.parse.quote(gkey)}"
+            f"&relevanceLanguage=tr&maxResults={cap}&q={urllib.parse.quote(clean_q)}"
         )
-        g_status, data, g_err = _http_json(yt_url, timeout_s=min(4.5, deadline - time.perf_counter()), secret_to_scrub=gkey)
+        g_status, data, g_err = _http_json(
+            yt_url,
+            headers={"X-Goog-Api-Key": gkey},
+            timeout_s=min(4.5, deadline - time.perf_counter()),
+            secret_to_scrub=gkey,
+        )
         if g_status == 200 and data is not None:
             provider = "google_cloud"
             for it in (data.get("items") or [])[:cap]:
@@ -505,45 +535,54 @@ def collect_google_academic_context(
     user_message: str,
     use_academic: bool = False,
     use_youtube: bool = False,
+    total_budget_s: float = 7.5,
 ) -> Tuple[str, List[Dict[str, str]], List[str]]:
-    """`agent_core.py` için mesaj niyetine göre uygun Google akademik/güvenlik araçlarını çalıştırır."""
+    """`agent_core.py` için mesaj niyetine göre toplam <= 7.5 sn bütçeyle uygun araçları çalıştırır."""
     msg = (user_message or "").strip()
     if not msg:
         return "", [], []
+    total_deadline = time.perf_counter() + max(2.0, min(HARD_MAX_TIMEOUT_S, float(total_budget_s)))
     low = msg.lower()
     blocks: List[str] = []
     sources: List[Dict[str, str]] = []
     triggered: List[str] = []
 
     for found_url in _URL_IN_TEXT_RE.findall(msg)[:2]:
-        sb = check_url_safety(found_url, timeout_s=5.0)
+        rem = total_deadline - time.perf_counter()
+        if rem < 1.0:
+            break
+        sb = check_url_safety(found_url, timeout_s=min(3.5, rem))
         if sb.get("text"):
             blocks.append(sb["text"])
             triggered.append("url_safety")
 
-    if any(k in low for k in ("kitap", "isbn", "kaynakça", "kaynakca", "ders kitabı", "literatür")) or use_academic:
-        bk = search_google_books(msg[:140], max_results=3, timeout_s=5.5)
+    rem = total_deadline - time.perf_counter()
+    if rem >= 1.5 and (any(k in low for k in ("kitap", "isbn", "kaynakça", "kaynakca", "ders kitabı", "literatür")) or use_academic):
+        bk = search_google_books(msg[:140], max_results=3, timeout_s=min(4.5, rem))
         if bk.get("text"):
             blocks.append(bk["text"])
             sources.extend(bk.get("sources") or [])
             triggered.append("books")
 
-    if any(k in low for k in ("doğrula", "dogrula", "iddia", "gerçek mi", "doğru mu", "teyit", "fact check", "yalan haber")):
-        fc = check_fact_claims(msg[:160], max_results=3, timeout_s=5.5)
+    rem = total_deadline - time.perf_counter()
+    if rem >= 1.5 and any(k in low for k in ("doğrula", "dogrula", "iddia", "gerçek mi", "doğru mu", "teyit", "fact check", "yalan haber")):
+        fc = check_fact_claims(msg[:160], max_results=3, timeout_s=min(4.5, rem))
         if fc.get("text"):
             blocks.append(fc["text"])
             sources.extend(fc.get("sources") or [])
             triggered.append("fact_check")
 
-    if any(k in low for k in ("kimdir", "kurumu nedir", "kavramı nedir", "knowledge graph")):
-        kg = search_knowledge_graph(msg[:120], limit=2, timeout_s=5.0)
+    rem = total_deadline - time.perf_counter()
+    if rem >= 1.5 and any(k in low for k in ("kimdir", "kurumu nedir", "kavramı nedir", "knowledge graph")):
+        kg = search_knowledge_graph(msg[:120], limit=2, timeout_s=min(4.0, rem))
         if kg.get("text"):
             blocks.append(kg["text"])
             sources.extend(kg.get("sources") or [])
             triggered.append("knowledge_graph")
 
-    if use_youtube:
-        yt = search_youtube_videos(msg[:140], max_results=3, timeout_s=6.0)
+    rem = total_deadline - time.perf_counter()
+    if rem >= 1.5 and use_youtube:
+        yt = search_youtube_videos(msg[:140], max_results=3, timeout_s=min(4.5, rem))
         if yt.get("text"):
             blocks.append(yt["text"])
             sources.extend(yt.get("sources") or [])

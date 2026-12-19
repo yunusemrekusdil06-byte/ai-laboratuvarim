@@ -846,7 +846,7 @@ class OpenAICompatibleProvider(BaseProvider):
                         pass
                     if exc.code in (400, 422) and extra_opts and not strip_extras and not emitted_any_token:
                         continue
-                    is_quota = exc.code in (429, 503)
+                    is_quota = exc.code in (401, 402, 403, 429, 503)
                     if is_quota and api_key:
                         self.key_pool.mark_rate_limited(api_key)
                         last_err = ProviderError(

@@ -1,42 +1,51 @@
 # GÖKBÖRÜ AI — Son Oturum Devir-Teslim Özeti (Handoff)
 
-**Tarih:** 2026-12-18
-**Depo:** `/workspaces/ai-laboratuvarim` (`gokboru/` projesi)
-**Durum:** Faz 2, Faz 3, Faz 4 ve Faz 5 (Katman 1 `econ_templates.py` + SymPy & PDF Temizliği) tamamlandı; canlı 8001 E2E testleri ve `blue_team_audit.py` **12/12** geçti. Sunucu 8001 portunda güncel kodla ayakta bırakıldı.
+**Tarih:** 2026-12-19
+**Dal:** `codespace-ominous-tribble-775w459x7r7ghpq76`
+**Durum:** GÖKBÖRÜ v1.0 Tam Kurtarma (Paket 1–6) + Bonus Paket 7 (`gokboru/app/google_tools.py` — Google Cloud Akademik & Güvenlik Araçları) tamamlandı; dış API Red-Team denetimi, 8001 canlı sunucu duman testleri ve `gokboru/blue_team_audit.py` **12/12 PASS (0 Uyarı | 0 Kritik Hata)** geçti. Sunucu 8001 portunda (`nohup`, `/tmp/gokboru_8001.log`) ayakta bırakıldı.
 
 ---
 
-## 1. Tamamlanan Çalışmalar
+## 1. Canlı API Sağlık Testi Özeti (Anahtar Değerleri Gizli, HTTP Durum Kodları)
 
-### Faz 2 — STT v2, Koruyucu Fonetik Onarım ve Beyaz 8 Kareli Tek-Satır Akış
-- `voice_stt.py`, `stt_terms.py`, `stt_repair.py`, `stt_elevenlabs.py` ve `voice_wave.js` bağlantıları doğrulandı, tamamlanmış kod yeniden yazılmadı.
-- `gokboru/static/index.html` içinde canlı işlem akışı `<details>` kutusunun Kün katmanında otomatik çok-satırlı açılmasını tetikleyen `open` özniteliği kaldırılıp beyaz 8 kareli (`.gb-sq8`) **tek-satır akış** varsayılan hale getirildi (tıklanınca açılır).
-- Canlı 8001 testi: `"Philips ayırsı / Eçvört"` -> `"Phillips eğrisi / Edgeworth kutusu"` (`439 ms`), normal cümlede sıfır bozulma; 22.5 sn Türkçe ses `/api/voice/transcribe` üzerinde `groq/whisper-large-v3` ile **814 ms** içinde eksiksiz çözüldü.
-
-### Faz 3 — Doğal Türkçe Seslendirme (`voice_tts.py` — Almilla & Bora)
-- Kök neden: `providers.py` içinde İngilizce `en-US-EmmaMultilingualNeural` ve `en-US-BrianMultilingualNeural` seslerinin `+16%` hızla kullanılması yabancı/Rusça aksan hissiyatı yaratıyor, `voice_tts.py` temizleyicisi akışta hiç çağrılmıyordu.
-- `gokboru/app/voice_tts.py` doğal Türkçe `tr-TR-EmelNeural` (**Almilla**) ve `tr-TR-AhmetNeural` (**Bora**) sinirsel seslerine, cümle bazlı ardışık ön-üretim (`split_tts_stream_chunks` + arka plan paralel prefetch -> konuşma başı hızlı başlangıç, paragraf arası 0 sn bekleme) mimarisine ve opsiyonel `ELEVENLABS_API_KEY` (Flash v2.5 TR) / `FREYA_TTS_API_URL` kancalarına yükseltildi.
-- `providers.py` ve `voice_tts_ui.js?v=7` doğrudan `voice_tts.py` motoruna bağlandı; `[[GRAFIK_1]]`, `%` ve LaTeX ifadelerinin okunabilir Türkçeye çevrimi canlı `/api/voice/stream` ile doğrulandı (`Almilla TTFA=1086 ms`, `Bora TTFA=1278 ms`).
-
-### Faz 4 — Türkçe Yanıt Kalitesi ve BİLGE AI Entegrasyonu
-- `gokboru/app/turkish_quality.py` oluşturuldu: `build_system_prompt` içine 5. Anayasa ilkesi (İngilizce kalıp çevirisi yasağı, etken Türkçe sözdizimi, yerleşik Türkçe iktisat terimleri: *ödünleşim*, *dışlama etkisi*, *kararlı durum*, *farksızlık eğrisi*) eklendi; kod/LaTeX/URL/`[[GRAFIK_N]]` bloklarına dokunmayan CJK ve kalıp arındırıcısı devreye alındı.
-- TÜBİTAK BİLGEM açık ağırlıklı BİLGE ailesi (`bilge-gemma3-27b-it`, `bilge-gemma3-9b-it`, `bilge-gemma3-27b-translate`) `config/models.json`, `providers.py` (`model_override` düzeltmesi + `BILGE_PRIMARY` + `BILGE_TRANSLATE_REWRITE`), `manifest_builder.py` ve `/api/health` akışına bağlandı. Self-hosted vLLM mock akışı ve canlı 8001 Türkçe sohbet testi geçti.
-
-### Faz 5 — Katman 1 Deterministik İktisat Şablonları (`econ_templates.py` + SymPy) ve PDF Temizliği
-- `gokboru/app/econ_templates.py` kuruldu ve `chart_studio.py` Katman 1 hattına bağlandı: **Phillips, IS-LM, AD-AS, Solow, Edgeworth** şablonları çizim öncesi **SymPy** ile cebirsel eğim/dışbükeylik/denge doğrulamasından (`dπ/du < 0`, `d²π/du² > 0` vb.) ve Matplotlib BBox geometri denetiminden (`0` çakışma, ~1.3–1.6 sn) geçirildi.
-- `chart_studio.py` Matplotlib metinlerinde `$...$` dışı ham `\%` kaçışlarını `%` olarak temizleyen koruma eklendi.
-- `pdf_engine.py`, `pdf_visuals.py` ve `pdf_studio.js?v=11` içinde:
-  1. `[[GRAFIK_1]]` yer tutucuları ilgili grafiği tam paragraf arasına **satır içi** gömecek (ve eşleşmeyen yer tutucuları sızdırmayacak) biçimde çözüldü.
-  2. Dahili dosya adı sızıntısı (`Şekil 1: agent_...`) temiz akademik şekil başlığına dönüştürüldü.
-  3. Düz metin, tablo, başlık ve LaTeX içindeki ham `(\%)` / `\%` sızıntıları giderildi.
-  4. Canlı 8001 üzerinde Phillips eğrisi sohbeti + `/api/reports/pdf` üretimi çalıştırılıp oluşan PDF hem metin hem 150 DPI sayfa görüntüsüyle gözle doğrulandı.
+- **200 OK Veren Aktif Sağlayıcılar:**
+  - `GEMINI_API_KEY` (`models` HTTP 200 — 148 ms; `gemini-decision-2` HTTP 200 — 314 ms; Native Audio STT HTTP 200 — 1187 ms)
+  - `GROQ_API_KEY` (HTTP 200 — 208 ms)
+  - `OPENROUTER_API_KEY` (`auth/key` & `models` HTTP 200 — 204 ms)
+  - `GITHUB_MODELS_API_KEY` (`chat/completions` HTTP 200 — 299 ms)
+  - `CARTESIA_API_KEY` (`sonic-3.6` TTS HTTP 200 — 136–232 ms TTFB)
+  - `TAVILY_API_KEY` (`search` HTTP 200 — 634 ms)
+  - `EVDS_API_KEY` / `TCMB_EVDS_API_KEY` (`evds2.tcmb.gov.tr` HTTP 200 — 591 ms)
+  - `FRED_API_KEY` (`api.stlouisfed.org` HTTP 200 — 456 ms)
+- **Hata / Yetki Uyarısı Veren Sağlayıcılar (Devre Kesici & Yedek Korumalı):**
+  - `NVIDIA_API_KEY`: `GET /v1/models` HTTP 200 (70 ms), ancak `POST /v1/chat/completions` **HTTP 403 Forbidden** (`providers.py` içinde 401/402/403 otomatik cooldown eklendi; istekler kesintisiz Groq/Gemini/OpenRouter zincirine düşer).
+  - `MISTRAL_API_KEY`: **HTTP 401 Unauthorized** (`Invalid API Key`).
+  - `ELEVENLABS_API_KEY`: **HTTP 400 Bad Request** (`authentication_error` / `invalid_api_key` — `stt_elevenlabs.py` ve `voice_tts.py` içinde HTTP 400 auth hatası 180 sn cooldown kalkanına alındı; TTS birincil olarak Cartesia Sonic 3.6, STT ise Gemini Native Audio -> Groq Whisper v3 Turbo ile kesintisiz çalışır).
+  - `GOOGLE_CLOUD_API_KEY`: **HTTP 400 Bad Request** (`API key not valid` — `google_tools.py` birincil olarak Google Cloud uç noktalarını dener, 4xx durumunda `<= 8 sn` bütçe içinde Wikidata / OpenLibrary / Tavily Fact-Check / yerel URL güvenlik / canlı YouTube yedeklerine düşer).
 
 ---
 
-## 2. Doğrulama ve Kalan Riskler / Adımlar
+## 2. Tamamlanan Paketler ve Değişen Dosyalar
 
-- `gokboru/blue_team_audit.py`: **12 Geçti | 0 Uyarı | 0 Kritik Hata** (25 `app/*.py` modülü).
-- `gokboru/engineering_ledger/events.jsonl`: `HIST-012` .. `HIST-015` eklendi (`LESSONS_SUMMARY.md` 15 kayıtla güncel).
-- **Kalan / Sonraki Adımlar:**
-  1. Kullanıcının tarayıcıda (`Ctrl+Shift+R`) mikrofon, Almilla/Bora ses, beyaz 8 kareli tek-satır akış ve Phillips PDF indirme testi.
-  2. Faz 5'in opsiyonel ileri alt katmanları (Katman 2 ECharts/Plotly etkileşimli veri grafikleri, Katman 4 JSXGraph kaydırıcılı laboratuvar, Typst değerlendirmesi) ve Faz 6 (`artifact_studio.js` Canvas/Split-Screen) kullanıcı onayından sonra ele alınacaktır.
+1. **Paket 1 & Paket 2 (`agent_core.py`, `main.py`, `providers.py`, `stt_elevenlabs.py`, `static/index.html`, `requirements.txt`):**
+   - Tek satır beyaz/monokrom canlı düşünce akışı (`.gb-sq8`) + monokrom `renderThoughtAccordion`, tüm yeni anahtar öneklerini (`AQ.`, `sk_car_`, `tvly-`, `github_pat_`, `GOCSPX-`, `cfut_`, `mstrl_`) kapsayan gizli anahtar maskelemesi, SSE ve `/api/voice/*` HTTP 500 yanıtlarında sıfır ham traceback/motor adı sızıntısı.
+   - `stt_elevenlabs.py` HTTP 400 `invalid_api_key` cooldown optimizasyonu ile Türkçe ses çözümleme süresi **1187 ms** olarak doğrulandı.
+2. **Paket 3 (`voice_tts.py`, `main.py`, `static/voice_tts_ui.js?v=9`, `static/index.html`):**
+   - Birincil Türkçe TTS motoru **Cartesia Sonic 3.6** (`cartesia/sonic-3.6` -> `sonic-3` -> ElevenLabs Flash v2.5 -> Edge-TTS son acil yedek) olarak tamamlandı.
+   - `voice_tts.py <-> providers.py` döngüsel üst seviye import hatası tembel importla giderildi; `voice_tts_ui.js?v=9` içinde kısa satır içi LaTeX formüllerinin (`$P^* = 51$`, `$u_n = %5$`) sunucu `_speak_inline_math` okumasından önce ezilmesi düzeltildi; `GET /api/voice/stream` eklendi.
+   - Canlı ölçüm: **Almilla** `TTFB=232 ms` (`199,873 B`, `12.49 sn` geçerli MP3), **Bora** `TTFB=136 ms` (`189,425 B`, `11.84 sn` geçerli MP3).
+3. **Paket 4 (`econ_templates.py`, `pdf_engine.py`):**
+   - Monopol / Monopolcü Rekabet (kısa dönem süper normal kâr/rant dikdörtgeni, parametrik talep/maliyet girişi, dinamik eksen ölçekleme ve uzun dönem Chamberlin teğet dengesi) SymPy + Matplotlib BBox denetiminden **96/100** puanla geçti.
+   - `pdf_engine.py` içinde rapor başlığı, altbaşlık ve şekil başlıklarındaki `(\%)` / `\%` kaçışları ile dahili `agent_*` / `plot_*` dosya adı sızıntıları tamamen sıfırlandı (PyMuPDF mekanik denetimi geçti).
+4. **Bonus Paket 7 (`gokboru/app/google_tools.py`, `tools_sandbox.py`, `agent_core.py`, `static/index.html`):**
+   - Anahtar bazlı, OAuth'suz 5 fonksiyon (`search_knowledge_graph`, `search_google_books`, `check_fact_claims`, `check_url_safety`, `search_youtube_videos`) sert `<= 8 sn` timeout ve tam hata toleransıyla oluşturuldu; `tools_sandbox.read_webpage_jina` önüne `check_url_safety` kalkanı ve `agent_core.py` içine `collect_google_academic_context` bağlandı.
+5. **Paket 5 & 6 (`ROADMAP.md`, `engineering_ledger/events.jsonl`, `LESSONS_SUMMARY.md`, `.agents/handoff/LATEST_SESSION.md`):**
+   - Bağımsız dış API Red-Team kod incelemesi, 8001 canlı sunucu 7/7 duman testi ve `blue_team_audit.py` **12/12 PASS** tamamlandı.
+   - Google Workspace OAuth, Firebase Spark ve Stüdyo stok medya / Cloudflare FLUX anahtarları erken kod yazılmadan yalnızca `.env` (git-ignored) ve `ROADMAP.md` envanterine işlendi.
+
+---
+
+## 3. Sonraki Adımlar
+
+1. Tarayıcıda (`Ctrl+Shift+R` ile önbellek yenileyerek) Almilla/Bora Cartesia Sonic 3.6 ses okumasını, mikrofon STT kaydını, beyaz tek-satır düşünce akışını ve Monopol grafiği + PDF indirme akışını gözle doğrulama.
+2. GCP konsolundan yeni bir `GOOGLE_CLOUD_API_KEY` ve geçerli `ELEVENLABS_API_KEY` / `NVIDIA_API_KEY` üretildiğinde `.env` içindeki ilgili satırın güncellenmesi (kod değişikliği gerekmez).
