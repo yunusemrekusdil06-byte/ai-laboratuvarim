@@ -1189,6 +1189,14 @@ def create_app(
                 "X-TTS-Engine": engine_used,
             },
         )
+
+    @api.get("/api/voice/stream")
+    async def stream_voice_get(
+        request: Request,
+        text: str = Query(..., min_length=1, max_length=6000),
+        voice: str = Query(default="almila"),
+    ) -> StreamingResponse:
+        return await stream_voice_post(SpeakRequest(text=text, voice=voice), request)
     # --- GÖKBÖRÜ CANLI SES AKIŞI SONU ---
 
     @api.post("/api/podcast/generate")

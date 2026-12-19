@@ -35,15 +35,15 @@
 
   function prettyEngineBadge(engineId) {
     const s = String(engineId || '').toLowerCase();
-    if (s.includes('cartesia')) return 'Cartesia Sonic';
-    if (s.includes('elevenlabs')) return 'ElevenLabs';
+    if (s.includes('cartesia') || s.includes('sonic')) return 'Cartesia Sonic 3.6';
+    if (s.includes('elevenlabs')) return 'ElevenLabs Flash v2.5';
     if (s.includes('edge')) return 'Acil Yedek';
-    return 'Cartesia Sonic';
+    return 'Cartesia Sonic 3.6';
   }
 
   let activeVoice = readVoice();
   let activeSpeed = readSpeed();
-  let activeEngineLabel = 'Cartesia Sonic';
+  let activeEngineLabel = 'Cartesia Sonic 3.6';
   let playSessionId = 0;
   let activeAudio = null;
   let activeAbort = null;
@@ -170,10 +170,10 @@
       .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
       .replace(/https?:\/\/\S+/g, '')
       .replace(/\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]/g, ' Denklem ekranda gösterildi. ')
-      .replace(/\$[^$\n]+\$|\\\([^\n]+?\\\)/g, ' matematiksel ifade ')
+      .replace(/\$([^$\n]{90,})\$/g, ' matematiksel ifade ')
       .replace(/\n\s*[-*•]\s+/g, '. ')
       .replace(/\n+/g, ' ')
-      .replace(/[#*_`>|~\\]/g, ' ')
+      .replace(/[#*_`>|~]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 3600);

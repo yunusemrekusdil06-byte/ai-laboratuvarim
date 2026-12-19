@@ -31,14 +31,10 @@ import urllib.error
 import urllib.request
 from typing import Any, AsyncIterator, Dict, List, Optional, Sequence, Tuple
 
-try:
-    from app.providers import load_all_env_keys
-except ImportError:
-    from providers import load_all_env_keys  # type: ignore
-
 FIRST_BYTE_TIMEOUT_S = 6.0
 CARTESIA_API_VERSION = "2025-04-16"
-CARTESIA_MODEL_ID = "sonic-3"
+CARTESIA_MODEL_ID = "sonic-3.6"
+CARTESIA_FALLBACK_MODEL_ID = "sonic-3"
 ELEVENLABS_MODEL_ID = "eleven_flash_v2_5"
 
 VOICE_CATALOG: Dict[str, Dict[str, str]] = {
@@ -144,6 +140,10 @@ _LAST_TTS_STATE: Dict[str, Any] = {
 
 def _get_tts_env() -> Dict[str, str]:
     try:
+        try:
+            from app.providers import load_all_env_keys
+        except ImportError:
+            from providers import load_all_env_keys  # type: ignore
         keys = load_all_env_keys()
     except Exception:
         keys = {}
@@ -187,7 +187,7 @@ def get_voice_engine_status() -> Dict[str, Any]:
 
     if has_cartesia and not cartesia_blocked:
         active_id = f"cartesia/{CARTESIA_MODEL_ID}"
-        active_label = "Cartesia Sonic-3"
+        active_label = "Cartesia Sonic 3.6"
     elif has_eleven and not eleven_blocked:
         active_id = f"elevenlabs/{ELEVENLABS_MODEL_ID}"
         active_label = "ElevenLabs Flash v2.5"
@@ -198,7 +198,7 @@ def get_voice_engine_status() -> Dict[str, Any]:
     tts_chain: List[Dict[str, Any]] = [
         {
             "engine": f"cartesia/{CARTESIA_MODEL_ID}",
-            "label": "Cartesia Sonic-3",
+            "label": "Cartesia Sonic 3.6",
             "configured": has_cartesia,
             "healthy": has_cartesia and not cartesia_blocked,
         },
@@ -300,6 +300,12 @@ def clean_text_for_tts(text: str, max_chars: int = 3600) -> str:
             line += "."
         lines.append(line)
     out = " ".join(lines)
+    out = re.sub(
+        r"\b(denge fiyatı|denge miktarı|doğal işsizlik oranı|beklenen enflasyon|kararlı durum sermayesi|kararlı durum çıktısı)\s+\1\b",
+        r"\1",
+        out,
+        flags=re.IGNORECASE,
+    )
     out = re.sub(r"\.{2,}", ".", out)
     out = re.sub(r"\s+([.,!?;:])", r"\1", out)
     out = re.sub(r"\s+", " ", out).strip()
@@ -343,13 +349,26 @@ def split_tts_stream_chunks(clean_text: str, first_max: int = 135, next_max: int
     return chunks
 
 
-def _build_cartesia_request(chunk_text: str, spec: Dict[str, str], env: Dict[str, str]) -> Optional[urllib.request.Request]:
+def _is_auth_or_quota_http_error(code: int, detail: str) -> bool:
+    if code in (401, 402, 403):
+        return True
+    if code == 400 and ("invalid_api_key" in detail or "authentication_error" in detail):
+        return True
+    return False
+
+
+def _build_cartesia_request(
+    chunk_text: str,
+    spec: Dict[str, str],
+    env: Dict[str, str],
+    model_id: str = CARTESIA_MODEL_ID,
+) -> Optional[urllib.request.Request]:
     ckey = _first_key(env.get("CARTESIA_API_KEY", ""))
     if not ckey or _is_in_cooldown("cartesia"):
         return None
     voice_id = (env.get(spec["cartesia_voice_env"]) or spec["cartesia_default_id"]).strip()
     payload = json.dumps({
-        "model_id": CARTESIA_MODEL_ID,
+        "model_id": model_id,
         "transcript": chunk_text,
         "voice": {"mode": "id", "id": voice_id},
         "language": "tr",
@@ -425,7 +444,7 @@ async def _stream_http_request_mp3(
                 pkt_q.put(("end", None))
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="ignore")[:180]
-            if exc.code in (401, 402, 403):
+            if _is_auth_or_quota_http_error(exc.code, detail):
                 _mark_cooldown(cooldown_key, f"HTTP {exc.code}: {detail}", sec=180.0)
             pkt_q.put(("err", RuntimeError(f"{engine_id} HTTP {exc.code}: {detail}")))
         except Exception as exc:
@@ -449,10 +468,12 @@ async def _stream_http_request_mp3(
 
 
 def _synth_cloud_chunk_sync(chunk_text: str, spec: Dict[str, str], env: Dict[str, str]) -> Optional[Tuple[bytes, str]]:
-    """1) Cartesia Sonic-3 -> 2) ElevenLabs Flash v2.5 (sert 6.0 sn ilk bayt / okuma timeout)."""
-    t0 = time.perf_counter()
-    c_req = _build_cartesia_request(chunk_text, spec, env)
-    if c_req is not None:
+    """1) Cartesia Sonic 3.6 (yedek: Sonic 3) -> 2) ElevenLabs Flash v2.5 (sert 6.0 sn ilk bayt / okuma timeout)."""
+    for c_mid in (CARTESIA_MODEL_ID, CARTESIA_FALLBACK_MODEL_ID):
+        t0 = time.perf_counter()
+        c_req = _build_cartesia_request(chunk_text, spec, env, model_id=c_mid)
+        if c_req is None:
+            break
         try:
             with urllib.request.urlopen(c_req, timeout=FIRST_BYTE_TIMEOUT_S) as resp:
                 first = resp.read(4096)
@@ -460,17 +481,19 @@ def _synth_cloud_chunk_sync(chunk_text: str, spec: Dict[str, str], env: Dict[str
                 rest = resp.read()
                 data = first + rest
                 if len(data) > 256:
-                    eng = f"cartesia/{CARTESIA_MODEL_ID}"
+                    eng = f"cartesia/{c_mid}"
                     _LAST_TTS_STATE["last_engine"] = eng
                     _LAST_TTS_STATE["last_ttfb_ms"] = ttfb_ms
                     return data, eng
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="ignore")[:180]
-            _LAST_TTS_STATE["last_error"] = f"cartesia HTTP {exc.code}: {detail}"
-            if exc.code in (401, 402, 403):
+            _LAST_TTS_STATE["last_error"] = f"cartesia/{c_mid} HTTP {exc.code}: {detail}"
+            if _is_auth_or_quota_http_error(exc.code, detail):
                 _mark_cooldown("cartesia", f"HTTP {exc.code}: {detail}", sec=180.0)
+                break
         except Exception as exc:
-            _LAST_TTS_STATE["last_error"] = f"cartesia: {exc}"
+            _LAST_TTS_STATE["last_error"] = f"cartesia/{c_mid}: {exc}"
+            break
 
     t1 = time.perf_counter()
     e_req = _build_elevenlabs_request(chunk_text, spec, env)
@@ -489,7 +512,7 @@ def _synth_cloud_chunk_sync(chunk_text: str, spec: Dict[str, str], env: Dict[str
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="ignore")[:180]
             _LAST_TTS_STATE["last_error"] = f"elevenlabs HTTP {exc.code}: {detail}"
-            if exc.code in (401, 402, 403):
+            if _is_auth_or_quota_http_error(exc.code, detail):
                 _mark_cooldown("elevenlabs", f"HTTP {exc.code}: {detail}", sec=180.0)
         except Exception as exc:
             _LAST_TTS_STATE["last_error"] = f"elevenlabs: {exc}"
@@ -565,7 +588,8 @@ async def stream_tts_mp3_with_meta(text: str, voice_key: str = "almila") -> Tupl
     first_pkt: bytes = b""
 
     for eng_id, cd_key, req_obj in (
-        (f"cartesia/{CARTESIA_MODEL_ID}", "cartesia", _build_cartesia_request(first_chunk_text, spec, env)),
+        (f"cartesia/{CARTESIA_MODEL_ID}", "cartesia", _build_cartesia_request(first_chunk_text, spec, env, model_id=CARTESIA_MODEL_ID)),
+        (f"cartesia/{CARTESIA_FALLBACK_MODEL_ID}", "cartesia", _build_cartesia_request(first_chunk_text, spec, env, model_id=CARTESIA_FALLBACK_MODEL_ID)),
         (f"elevenlabs/{ELEVENLABS_MODEL_ID}", "elevenlabs", _build_elevenlabs_request(first_chunk_text, spec, env)),
     ):
         if req_obj is None:
