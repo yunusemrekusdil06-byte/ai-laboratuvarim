@@ -1487,9 +1487,31 @@ class GokboruAgent:
             academic_context = (academic_context + "\n\n" + g_acad_txt).strip() if academic_context else g_acad_txt
             if "google_academic" not in used_tools:
                 used_tools.append("google_academic")
+            for _gt in g_triggered:
+                if _gt not in used_tools:
+                    used_tools.append(_gt)
             all_sources.extend(g_acad_srcs)
             if g_triggered:
                 yield _mk_step("academic", "Doğrulama ve kaynakça tarandı")
+
+        evds_low = clean_msg.lower()
+        wants_evds = any(k in evds_low for k in ("evds", "tcmb", "enflasyon", "tüfe", "tufe", "politika faizi", "dolar kuru", "döviz kuru"))
+        if wants_evds:
+            yield ("status", {"tool": "evds", "label": "TCMB EVDS verisi çekiliyor..."})
+            try:
+                try:
+                    from app.tools_sandbox import fetch_evds_live
+                except ImportError:
+                    from tools_sandbox import fetch_evds_live  # type: ignore
+                evds_txt, evds_srcs, _evds_meta = fetch_evds_live(clean_msg)
+            except Exception as _ev_exc:
+                evds_txt, evds_srcs = f"=== TCMB EVDS (PRIMARY_FAIL) ===\nHata: {_ev_exc}", []
+            if evds_txt:
+                academic_context = (academic_context + "\n\n" + evds_txt).strip() if academic_context else evds_txt
+                if "evds" not in used_tools:
+                    used_tools.append("evds")
+                all_sources.extend(evds_srcs)
+            yield _mk_step("evds", "TCMB EVDS sorgulandı")
 
         resmi_gazete_context = ""
         if plan.use_resmi_gazete:

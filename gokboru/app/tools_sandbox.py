@@ -567,5 +567,100 @@ plt.title("Test Grafigi")
     print("TÜM BÖLÜM v2.0-ADIM 2 (tools_sandbox.py) TESTLERİ BAŞARIYLA GEÇTİ (4/4)!")
 
 
+def fetch_evds_live(query: str, timeout_s: float = 8.0) -> Tuple[str, List[Dict[str, str]], Dict[str, Any]]:
+    """TCMB EVDS 3 / EVDS 2 canlı seri çekici (DD-MM-YYYY, path-segment, key başlığı).
+
+    Veri çekilemezse asla tahmini rakam uydurmaz; PRIMARY_FAIL bilgisini açıkça döndürür.
+    """
+    import json as _json
+    import urllib.error as _uerr
+    import urllib.request as _ureq
+    from datetime import datetime as _dt, timedelta as _td
+
+    low = (query or "").lower()
+    if any(k in low for k in ("faiz", "politika faizi", "hafta repo")):
+        series_code, series_label = "TP.APIFON4", "TCMB Politika Faizi / AOFM"
+    elif any(k in low for k in ("dolar", "usd", "kur", "döviz", "doviz")):
+        series_code, series_label = "TP.DK.USD.A.YTL", "TCMB USD/TRY Alış Kuru"
+    elif any(k in low for k in ("euro", "eur")):
+        series_code, series_label = "TP.DK.EUR.A.YTL", "TCMB EUR/TRY Alış Kuru"
+    else:
+        series_code, series_label = "TP.FG.J0", "TÜFE Genel Endeksi (2003=100)"
+
+    env_key = ""
+    try:
+        from app.providers import load_all_env_keys
+    except ImportError:
+        from providers import load_all_env_keys  # type: ignore
+    keys = load_all_env_keys()
+    env_key = (keys.get("TCMB_EVDS_API_KEY") or keys.get("EVDS_API_KEY") or "").strip()
+
+    now = _dt.now()
+    start_s = (now - _td(days=365)).strftime("%d-%m-%Y")
+    end_s = now.strftime("%d-%m-%Y")
+    meta: Dict[str, Any] = {
+        "series": series_code,
+        "label": series_label,
+        "http_status": 0,
+        "ok": False,
+        "primary_fail": True,
+        "error": "",
+    }
+    if not env_key:
+        meta["error"] = "EVDS_API_KEY / TCMB_EVDS_API_KEY tanımlı değil"
+        txt = (
+            f"=== TCMB EVDS CANLI VERİ SONUCU (PRIMARY_FAIL) ===\n"
+            f"Seri: {series_code} ({series_label}) | Durum: {meta['error']}.\n"
+            "KURAL: Canlı EVDS verisi alınamadığı için tahmini enflasyon/faiz/kur rakamı ASLA uydurma; "
+            "kullanıcıya TCMB EVDS erişim hatasını dürüstçe bildir."
+        )
+        return txt, [], meta
+
+    last_err = ""
+    for base in ("https://evds3.tcmb.gov.tr/igmevdsms-dis", "https://evds2.tcmb.gov.tr/service/evds"):
+        url = f"{base}/series={series_code}&startDate={start_s}&endDate={end_s}&type=json"
+        req = _ureq.Request(url, headers={"key": env_key, "User-Agent": "gokboru-evds/1.0"})
+        try:
+            with _ureq.urlopen(req, timeout=max(3.0, min(8.0, float(timeout_s)))) as r:
+                meta["http_status"] = r.status
+                raw = r.read().decode("utf-8", errors="replace").strip()
+                if not raw:
+                    last_err = f"{base} boş yanıt döndü (HTTP {r.status})"
+                    continue
+                data = _json.loads(raw)
+                items = [it for it in (data.get("items") or []) if isinstance(it, dict)]
+                if items:
+                    tail = items[-6:]
+                    col = series_code.replace(".", "_")
+                    rows = [f"- {it.get('Tarih', '?')}: {it.get(col, it.get(series_code, '—'))}" for it in tail]
+                    meta["ok"] = True
+                    meta["primary_fail"] = False
+                    meta["endpoint"] = base
+                    meta["count"] = len(items)
+                    txt = (
+                        f"=== TCMB EVDS CANLI VERİ ({series_code} — {series_label}) ===\n"
+                        f"Kaynak: {base} (HTTP {r.status}, {len(items)} gözlem)\n"
+                        + "\n".join(rows)
+                        + "\nKURAL: Yalnızca yukarıdaki gerçek TCMB EVDS gözlemlerini kullan; başka rakam uydurma."
+                    )
+                    srcs = [{"title": f"TCMB EVDS ({series_code} — {series_label})", "url": "https://evds2.tcmb.gov.tr/"}]
+                    return txt, srcs, meta
+                last_err = f"{base} boş gözlem listesi döndü"
+        except _uerr.HTTPError as he:
+            meta["http_status"] = he.code
+            last_err = f"{base} HTTP {he.code}"
+        except Exception as exc:
+            last_err = f"{base} {type(exc).__name__}"
+
+    meta["error"] = last_err or "EVDS verisi alınamadı"
+    txt = (
+        f"=== TCMB EVDS CANLI VERİ SONUCU (PRIMARY_FAIL) ===\n"
+        f"Seri: {series_code} ({series_label}) | Hata: {meta['error']}.\n"
+        "KURAL: Canlı EVDS verisi alınamadığı için tahmini enflasyon/faiz/kur rakamı ASLA uydurma; "
+        "kullanıcıya bu teknik hatayı (PRIMARY_FAIL) dürüstçe bildir."
+    )
+    return txt, [], meta
+
+
 if __name__ == "__main__":
     _run_self_tests()

@@ -189,31 +189,44 @@ def search_google_books(
     country_param = f"&country={urllib.parse.quote((country or 'TR').strip().upper())}" if (country or "").strip() else ""
 
     if gkey:
-        url = (
-            f"https://www.googleapis.com/books/v1/volumes?q={urllib.parse.quote(clean_q)}"
-            f"&maxResults={cap}&printType=books{country_param}"
-        )
-        g_status, data, g_err = _http_json(
-            url,
-            headers={"X-Goog-Api-Key": gkey},
-            timeout_s=min(4.5, deadline - time.perf_counter()),
-            secret_to_scrub=gkey,
-        )
-        if g_status == 200 and data is not None:
-            provider = "google_cloud"
-            for raw_it in (data.get("items") or [])[:cap]:
-                vi = (raw_it or {}).get("volumeInfo") or {}
-                title = str(vi.get("title") or "").strip()
-                authors = ", ".join(vi.get("authors") or []) or "Bilinmeyen Yazar"
-                pub_date = str(vi.get("publishedDate") or "?")[:4]
-                publisher = str(vi.get("publisher") or "").strip()
-                isbns = [str(x.get("identifier") or "") for x in (vi.get("industryIdentifiers") or []) if x.get("identifier")]
-                isbn = isbns[0] if isbns else "ISBN yok"
-                link = str(vi.get("infoLink") or vi.get("canonicalVolumeLink") or "").strip()
-                if title:
-                    items.append({"title": title, "authors": authors, "year": pub_date, "publisher": publisher, "isbn": isbn, "url": link})
-                    if link:
-                        sources.append({"title": f"[Kitap] {title} ({pub_date})", "url": link})
+        for is_tr_only in (True, False):
+            if len(items) >= cap:
+                break
+            lang_param = "&langRestrict=tr" if is_tr_only else ""
+            url = (
+                f"https://www.googleapis.com/books/v1/volumes?q={urllib.parse.quote(clean_q)}"
+                f"&maxResults={cap}&printType=books{country_param}{lang_param}"
+            )
+            g_status, data, g_err = _http_json(
+                url,
+                headers={"X-Goog-Api-Key": gkey},
+                timeout_s=min(4.5, deadline - time.perf_counter()),
+                secret_to_scrub=gkey,
+            )
+            if g_status == 200 and data is not None:
+                provider = "google_cloud"
+                seen_titles = {it.get("title", "").lower() for it in items}
+                for raw_it in (data.get("items") or []):
+                    if len(items) >= cap:
+                        break
+                    vi = (raw_it or {}).get("volumeInfo") or {}
+                    title = str(vi.get("title") or "").strip()
+                    if not title or title.lower() in seen_titles:
+                        continue
+                    seen_titles.add(title.lower())
+                    authors = ", ".join(vi.get("authors") or []) or "Bilinmeyen Yazar"
+                    pub_date = str(vi.get("publishedDate") or "?")[:4]
+                    lang_code = str(vi.get("language") or "").lower()
+                    tag = "" if (is_tr_only or lang_code == "tr") else " [Türkçe dışı kaynak]"
+                    title = f"{title}{tag}"
+                    publisher = str(vi.get("publisher") or "").strip()
+                    isbns = [str(x.get("identifier") or "") for x in (vi.get("industryIdentifiers") or []) if x.get("identifier")]
+                    isbn = isbns[0] if isbns else "ISBN yok"
+                    link = str(vi.get("infoLink") or vi.get("canonicalVolumeLink") or "").strip()
+                    if title:
+                        items.append({"title": title, "authors": authors, "year": pub_date, "publisher": publisher, "isbn": isbn, "url": link})
+                        if link:
+                            sources.append({"title": f"[Kitap] {title} ({pub_date})", "url": link})
 
     rem = deadline - time.perf_counter()
     if not items and rem >= 1.2:
@@ -449,7 +462,7 @@ def search_youtube_videos(
     if gkey:
         yt_url = (
             "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&safeSearch=moderate"
-            f"&relevanceLanguage=tr&maxResults={cap}&q={urllib.parse.quote(clean_q)}"
+            f"&relevanceLanguage=tr&regionCode=TR&maxResults={cap}&q={urllib.parse.quote(clean_q)}"
         )
         g_status, data, g_err = _http_json(
             yt_url,
@@ -560,15 +573,21 @@ def collect_google_academic_context(
             triggered.append("url_safety")
 
     rem = total_deadline - time.perf_counter()
-    if rem >= 1.5 and (any(k in low for k in ("kitap", "isbn", "kaynakça", "kaynakca", "ders kitabı", "literatür")) or use_academic):
-        bk = search_google_books(msg[:140], max_results=3, timeout_s=min(4.5, rem))
+    wants_books = any(k in low for k in ("kitap", "isbn", "kaynakça", "kaynakca", "ders kitabı", "literatür", "google books", "books"))
+    if rem >= 1.5 and (wants_books or use_academic):
+        bk_q = "mikroiktisat" if "mikroiktisat" in low else (msg[:120])
+        bk = search_google_books(bk_q, max_results=3, timeout_s=min(4.5, rem))
         if bk.get("text"):
             blocks.append(bk["text"])
             sources.extend(bk.get("sources") or [])
             triggered.append("books")
 
     rem = total_deadline - time.perf_counter()
-    if rem >= 1.5 and any(k in low for k in ("doğrula", "dogrula", "iddia", "gerçek mi", "doğru mu", "teyit", "fact check", "yalan haber")):
+    is_pure_econ_or_chart = any(
+        k in low for k in ("tekel", "monopol", "sympy", "grafik", "grafiğini", "phillips", "is-lm", "ad-as", "solow", "cournot", "marjinal", "denge", "pdf raporu")
+    )
+    wants_fact = any(k in low for k in ("iddia", "gerçek mi", "teyit", "fact check", "yalan haber", "haber doğru mu", "söylenti"))
+    if rem >= 1.5 and wants_fact and not is_pure_econ_or_chart:
         fc = check_fact_claims(msg[:160], max_results=3, timeout_s=min(4.5, rem))
         if fc.get("text"):
             blocks.append(fc["text"])
@@ -584,8 +603,10 @@ def collect_google_academic_context(
             triggered.append("knowledge_graph")
 
     rem = total_deadline - time.perf_counter()
-    if rem >= 1.5 and use_youtube:
-        yt = search_youtube_videos(msg[:140], max_results=3, timeout_s=min(4.5, rem))
+    wants_yt = use_youtube or any(k in low for k in ("youtube", "video", "ders videosu", "anlatım videosu"))
+    if rem >= 1.5 and wants_yt:
+        yt_q = "mikroiktisat dersi" if "mikroiktisat" in low else msg[:120]
+        yt = search_youtube_videos(yt_q, max_results=3, timeout_s=min(4.5, rem))
         if yt.get("text"):
             blocks.append(yt["text"])
             sources.extend(yt.get("sources") or [])
