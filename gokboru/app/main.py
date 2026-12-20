@@ -49,6 +49,10 @@ DEFAULT_DB_PATH = str(BASE_DIR / "gokboru.db")
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+from app.mock_external import install as _install_mock_external
+
+_install_mock_external()  # yalnızca GOKBORU_MOCK_EXTERNAL_AI=1 iken etkin
+
 from app.agent_core import (
     GokboruAgent,
     VALID_MODES,

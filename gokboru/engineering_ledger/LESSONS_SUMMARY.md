@@ -1,6 +1,6 @@
 # GÖKBÖRÜ AI — Mühendislik Veri Defteri (Tek Sayfalık Yaşayan Özet)
 
-**Son Güncelleme:** 2026-12-20T00:44:46+03:00 | **Toplam Kayıt:** 21
+**Son Güncelleme:** 2026-12-21T00:41:19+03:00 | **Toplam Kayıt:** 22
 
 > Her yeni faza ve her yeni projeye (ör. EconChess) başlarken bu sayfa okunur; aynı hatalar tekrarlanmaz.
 
@@ -27,6 +27,7 @@
 19. **[Faz 2]** Grafik ve PDF URL'leri goreli (./static, ./api) verilir; lightbox icin yeni Tailwind sinifi degil saf CSS kullanilir; SymPy proof LLM promptuna degistirilemez sozlesme olarak enjekte edilir; gercek PDF uretilmeden dosya adi uydurulmaz.
 20. **[Faz 3]** Canli EVDS verisi alinamazsa PRIMARY_FAIL raporlanir, tahmini rakam uydurulmaz; Books langRestrict=tr ve YouTube regionCode=TR onceliklidir; saf iktisat/grafik sorularinda fact_check/teyit.org tetiklenmez.
 21. **[Faz 4]** TTS metni once HTML/grafik/kod bloklarindan arindirilir, sonra tts_normalizer.normalize_turkish_tts ile normalize edilir; audio.onerror tek parcayi atlar, tum kuyrugu oldurmez.
+22. **[Faz 0]** Faz 1+ düzeltmeleri E2E-04'ü yeşile çevirmeden bitmiş sayılmaz; stub dışı canlı-LLM arızaları (alaz'a düşme, uzun SSE) ayrıca canlı doğrulanır.
 
 ## 2. Olay ve Hata Günlüğü
 
@@ -53,3 +54,4 @@
 | `HIST-019-FAZ2-CHART-PDF-LOCK` | Faz 2 | agy | Side Panel'de grafik URL/buton kirilmasi, ham matplotlib/SYMPY log sizintisi, SymPy-LLM denklem celiskisi ve sahte PDF beyani. | PLOTS_URL_PREFIX mutlak /static idi; target=_blank/download iframe sandbox'ta calismiyordu; SymPy proof LLM promptuna kilitlenmemisti; agent_core icinde gercek export_chat_report cagrisi yoktu. | PLOTS_URL_PREFIX ./static/generated_plots yapildi; index.html'de saf CSS lightbox (gbOpenChartLightbox) + fetch->Blob indirme (gbDownloadFile) kuruldu; agent_core.py'ye SymPy denklem sozlesmesi kilidi, deterministik kod/log sanitizer ve gercek pdf_engine.export_chat_report hatti eklendi. |
 | `HIST-020-FAZ3-TOOLS-TR-LOCK` | Faz 3 | agy | EVDS 3 / Books / YouTube araclari tetiklenmiyor ve saf iktisat sorularinda alakasiz teyit.org siziyordu. | agent_core.py'de EVDS canli cagrisi yoktu; google_tools.py YouTube'u yalnizca use_youtube=True ile calistiriyordu; Books langRestrict=tr ve YouTube regionCode=TR eksikti; check_fact_claims 'dogrula' kelimesiyle saf iktisatta tetikleniyordu. | tools_sandbox.py'ye fetch_evds_live (PRIMARY_FAIL dürüst raporlamali) eklendi; agent_core.py'ye EVDS + google_tools alt arac tetiklemesi eklendi; google_tools.py'de Books langRestrict=tr (+ uluslararasi etiketli yedek), YouTube regionCode=TR ve teyit.org saf iktisat kapisi kuruldu. |
 | `HIST-021-FAZ4-TTS-NORMALIZER` | Faz 4 | agy | TTS grafik/kod karti sonrasi duruyor ve 32.27, 12/12, %32,37 gibi ifadeleri bozuk okuyordu. | clean_text_for_tts HTML/chart-card/ondalik/kesir normalizasyonu icermiyordu; voice_tts_ui.js audio.onerror tum kuyrugu olduruyordu. | gokboru/app/tts_normalizer.py (URL/yol/surum korumali ondalik/kesir/yuzde/iktisat normalizasyonu) eklendi ve voice_tts.py'ye baglandi; voice_tts_ui.js bos/hatali chunk'i atlayip devam edecek ve ag hatasini PRIMARY_FAIL uyarisiyla gosterecek sekilde guncellendi; index.html ?v=11 artirildi. |
+| `FAZ0-PLAYWRIGHT-RED-GATE` | Faz 0 | agy | Gerçek tarayıcıda mekanik kabul kapısı yoktu; arızalar elle fark ediliyordu. | E2E altyapısı ve dış-AI stub'ı yoktu. Ön-röntgen: LLM HTTP tek merkez değil (providers.py:576 Gemini, :766 OpenAI-uyumlu, + ~10 modülde urlopen); event_generator (main.py:796) senkron def, worker thread'de stream_reply; db.py row_factory=sqlite3.Row, isimle okuma. Gemini anahtarı providers.py:561 URL ?key= ile gidiyor (kural ihlali, düzeltilmedi). | mock_external.py (urlopen host-bazlı stub, yalnız GOKBORU_MOCK_EXTERNAL_AI=1) + tests/e2e (6 test, gerçek uvicorn/Chromium) + gokboru_ci.yml. Sonuç: 5 PASS, 1 FAIL (E2E-04: Tur 2 gönderilince eski TTS sesi durmuyor). E2E-01/02/03/05/06 bu stub ortamında kırmızı vermedi. |

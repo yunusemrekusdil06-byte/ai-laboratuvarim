@@ -19,3 +19,7 @@ gokboru_rontgen.*
 _tmp/
 
 .agents/.plan_approved
+
+e2e_failed.txt
+e2e_raw.txt
+tests/e2e/.server.log

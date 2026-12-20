@@ -1,0 +1,37 @@
+name: gokboru-ci
+on:
+  push:
+    branches: ["auto/**"]
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GOKBORU_MOCK_EXTERNAL_AI: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Bağımlılıklar
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -q -r requirements.txt pytest playwright
+          .venv/bin/playwright install --with-deps chromium-headless-shell
+      - name: py_compile
+        run: find gokboru scripts tests -name '*.py' -not -path '*/.venv/*' -print0 | xargs -0 python3 -m py_compile
+      - name: node --check
+        run: for f in gokboru/static/*.js; do node --check "$f"; done
+      - name: blue_team_audit --strict
+        run: .venv/bin/python gokboru/blue_team_audit.py --strict
+      - name: Playwright E2E-01..06
+        id: e2e
+        continue-on-error: true
+        run: .venv/bin/python -m pytest tests/e2e/test_gokboru_e2e.py -v -rA --tb=short | tee e2e_raw.txt; exit ${PIPESTATUS[0]}
+      - name: CEO Sağlık Özeti
+        if: always()
+        run: .venv/bin/python scripts/ci_summary.py e2e_raw.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Kapı sonucu
+        if: steps.e2e.outcome == 'failure'
+        run: echo "E2E kırmızı (Faz 0 beklenen arızalar)"; exit 1
