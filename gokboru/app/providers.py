@@ -556,14 +556,16 @@ class GeminiProvider(BaseProvider):
                     think_mode=t_mode,
                 )
                 body_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-                url = (
-                    f"{self.BASE_URL}/{urllib.parse.quote(model)}:streamGenerateContent"
-                    f"?alt=sse&key={urllib.parse.quote(api_key)}"
-                )
+                url = f"{self.BASE_URL}/{urllib.parse.quote(model)}:streamGenerateContent?alt=sse"
                 req = urllib.request.Request(
                     url,
                     data=body_bytes,
-                    headers={"Content-Type": "application/json", "User-Agent": "GokboruAI/5.2"},
+                    headers={
+                        "Content-Type": "application/json",
+                        "User-Agent": "GokboruAI/5.2",
+                        # ?key= YASAK (AGENTS.md §3): anahtar yalnızca HTTP başlığında gider.
+                        "x-goog-api-key": api_key,
+                    },
                     method="POST",
                 )
                 emitted_any_token = False

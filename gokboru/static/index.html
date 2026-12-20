@@ -2617,6 +2617,10 @@
       state.lastSubmittedAt = nowMs;
       updateSendButtonUI();
 
+      // FAZ 1 / E2E-04 — Atomik TTS iptali: yeni tur, eski sesi (pause + currentTime=0 + kaynak temizliği)
+      // ve devam eden /api/voice prefetch'lerini (AbortController) anında keser.
+      if (typeof window.gbCancelAllVoiceTasks === 'function') window.gbCancelAllVoiceTasks();
+
       const activeMode = getEffectiveMode();
       const activeTier = state.tier;
       const activeProfileId = state.activeProfileId;
@@ -3350,6 +3354,6 @@
   <script src="/static/live_charts.js?v=13"></script>
   <script src="/static/workspace_reports.js?v=12"></script>
   <script src="/static/voice_wave.js?v=44"></script>
-  <script src="/static/voice_tts_ui.js?v=11"></script>
+  <script src="/static/voice_tts_ui.js?v=12"></script>
 </body>
 </html>

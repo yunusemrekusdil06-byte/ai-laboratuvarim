@@ -5,7 +5,8 @@
  * - İlk parça en fazla 138 karakter (120–150 krk aralığı): <2.0 sn içinde ses başlar.
  * - 1. parça çalarken arka planda en fazla 2 paralel ön-yükleme (prefetch) çalışır; geçişlerde bekleme 0 ms.
  * - Hız kaydırıcısı (1.0x–2.0x) sunucuya yeniden istek atmadan doğrudan <audio>.playbackRate ile anında çalışır.
- * - Sohbet değiştiğinde veya Durdur'a basıldığında window.gbCancelAllVoiceTasks() tüm kuyruğu AbortController ile keser.
+ * - Sohbet değiştiğinde, Durdur'a basıldığında veya yeni tur gönderildiğinde window.gbCancelAllVoiceTasks()
+ *   tüm kuyruğu atomik keser: pause + currentTime=0 + src/blob temizliği + AbortController ile prefetch iptali.
  */
 (function () {
   const VOICE_KEY = 'gokboru_tts_voice_v6';
@@ -50,6 +51,7 @@
   let activeTimers = new Set();
   let activeObjectUrls = new Set();
   let activeListenBtn = null;
+  let activeChunkStop = null; // çalan parçanın askıda kalan await'ini bitiren atomik iptal kancası
   let settingsMountTimer = null;
 
   function removeLegacyFloatingBar() {
@@ -99,6 +101,7 @@
         activeAudio.onended = null;
         activeAudio.onerror = null;
         activeAudio.pause();
+        try { activeAudio.currentTime = 0; } catch (_) {}
         activeAudio.removeAttribute('src');
         activeAudio.load();
       } catch (_) {}
@@ -107,12 +110,19 @@
     document.querySelectorAll('audio').forEach((el) => {
       try {
         el.pause();
+        try { el.currentTime = 0; } catch (_) {}
         el.removeAttribute('src');
         el.load();
       } catch (_) {}
     });
     activeObjectUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (_) {} });
     activeObjectUrls.clear();
+    // Askıda bekleyen parça vaadini çöz: kuyruk döngüsü asılı kalmasın (atomik iptal)
+    if (activeChunkStop) {
+      const stopNow = activeChunkStop;
+      activeChunkStop = null;
+      try { stopNow(); } catch (_) {}
+    }
     resetListenButton();
   }
 
@@ -290,6 +300,8 @@
             inFlight = Math.max(0, inFlight - 1);
             pumpPrefetch();
           });
+        // İptal anında reddedilen ama hiç beklenmeyen prefetch unhandledrejection üretmesin
+        slotPromises[idx].catch(() => {});
       }
     }
 
@@ -330,24 +342,28 @@
         const audio = new Audio(url);
         activeAudio = audio;
         applyLiveSpeed(audio);
+        let settled = false;
         const cleanup = () => {
           try { URL.revokeObjectURL(url); } catch (_) {}
           activeObjectUrls.delete(url);
         };
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          if (activeChunkStop === finish) activeChunkStop = null;
+          cleanup();
+          resolve();
+        };
+        // stopAudioNow() bu kanca ile askıdaki parça vaadini anında çözer (atomik iptal)
+        activeChunkStop = finish;
         audio.onplaying = () => {
           applyLiveSpeed(audio);
           if (i === 0 && onStarted) onStarted();
         };
-        audio.onended = () => {
-          cleanup();
-          resolve();
-        };
-        audio.onerror = () => {
-          cleanup();
-          resolve();
-        };
+        audio.onended = finish;
+        audio.onerror = finish;
         const p = audio.play();
-        if (p && typeof p.catch === 'function') p.catch(() => { cleanup(); resolve(); });
+        if (p && typeof p.catch === 'function') p.catch(finish);
       });
     }
   }
