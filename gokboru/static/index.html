@@ -97,7 +97,7 @@
     .gb-lb-btn:hover{background:rgba(255,255,255,.16)}
     .gb-lb-img{max-width:90vw;max-height:80vh;object-fit:contain;background:#fff;border-radius:10px}
   </style>
-  <link rel="stylesheet" href="/static/theme_v8.css?v=75" />
+  <link rel="stylesheet" href="/static/theme_v8.css?v=76" />
   <link rel="stylesheet" href="static/vendor_tailwind.css?v=1" />
 </head>
 <body class="bg-obsidian text-zinc-100 font-sans antialiased h-[100dvh] w-full overflow-hidden selection:bg-sky-400/30 selection:text-sky-100">
@@ -2724,7 +2724,7 @@
       };
 
       state.activeStreams.set(chatId, ctx);
-      state.isSubmittingMessage = false;
+      // state.isSubmittingMessage = false; // YASAK: finally bloğuna kadar kilit korunmalı
 
       if (state.activeChatId === chatId) {
         state.userScrolledUp = false;

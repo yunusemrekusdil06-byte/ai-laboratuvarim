@@ -106,6 +106,7 @@ TEXTBOOK_RCPARAMS: Dict[str, Any] = {
     "legend.framealpha": 0.96,
     "legend.fontsize": 9.0,
     "mathtext.fontset": "dejavusans",
+    "figure.constrained_layout.use": True,
 }
 
 _DANGEROUS_SANDBOX_PATTERNS: Tuple[str, ...] = (
@@ -453,11 +454,15 @@ def _call_gemini_generate(
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     last_err = ""
     for key in api_keys[:1]:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent?key={key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent"
         req = urllib.request.Request(
             url,
             data=body,
-            headers={"Content-Type": "application/json", "User-Agent": "GokboruAI/8.1"},
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": key,
+                "User-Agent": "GokboruAI/8.1",
+            },
             method="POST",
         )
         try:
@@ -819,9 +824,21 @@ print("__GB_PLOTS__:" + json.dumps(_saved))
         if ok:
             for p_url in plots:
                 p_file = _resolve_plot_path(p_url)
-                if not p_file.is_file() or p_file.stat().st_size < 8000:
+                if not p_file.is_file() or p_file.stat().st_size < 1024:
                     ok = False
-                    stderr_raw = f"Üretilen grafik dosyası boş veya eksik ({p_url})."
+                    stderr_raw = f"Üretilen grafik dosyası boş veya yetersiz ({p_url})."
+                    break
+                # PNG Magic-Byte Doğrulaması (\x89PNG\r\n\x1a\n)
+                try:
+                    with p_file.open("rb") as f_png:
+                        header = f_png.read(8)
+                        if header != b"\x89PNG\r\n\x1a\n":
+                            ok = False
+                            stderr_raw = f"Geçersiz PNG formatı: {p_url}"
+                            break
+                except Exception:
+                    ok = False
+                    stderr_raw = f"Grafik dosyası okunamadı: {p_url}"
                     break
 
         return {

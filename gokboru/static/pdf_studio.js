@@ -96,6 +96,7 @@
     const res = await fetch(relUrl, { credentials: 'same-origin' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const blob = await res.blob();
+    if (blob.size < 100) throw new Error('PDF dosyası boş veya bozuk.');
     const objUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = objUrl;

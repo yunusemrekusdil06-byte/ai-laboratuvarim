@@ -74,6 +74,7 @@ TR_SLUG_MAP = str.maketrans({
 def _clean_report_title(raw_title: str) -> str:
     t = re.sub(r"\[\[GRAFIK_\d+\]\]", "", (raw_title or ""))
     t = t.replace(r"\%", "%").replace(BS + DLR, DLR).replace(r"\_", "_").replace(r"\*", "*")
+    t = re.sub(r"(?:^|_)(?:agent|plot|gb)_[0-9a-zA-Z_\-]+|_[0-9a-f]{6,}", "", t)
     t = t.strip().strip('"').strip("'").strip("“”‘’").strip()
     return re.sub(r"\s+", " ", t) or "GÖKBÖRÜ AI Analiz Raporu"
 
@@ -1017,9 +1018,15 @@ class PdfReportEngine:
         except Exception:
             pass
         total_pages = len(doc)
+        # PDF Magic-Byte (%PDF-) ve Garbage Collection ile güvenli kayıt
         doc.set_metadata({"title": clean_title, "author": author, "subject": subtitle or "GÖKBÖRÜ AI", "creator": "GÖKBÖRÜ AI PDF Engine v6.0"})
-        doc.save(str(out_path), deflate=True, garbage=3)
+        doc.save(str(out_path), deflate=True, garbage=3, clean=True)
         doc.close()
+
+        if out_path.exists() and out_path.stat().st_size > 100:
+            with out_path.open("rb") as f_pdf:
+                if f_pdf.read(5) != b"%PDF-":
+                    warnings.append("Üretilen PDF geçerli bir başlığa sahip değil.")
 
         return PdfBuildResult(
             output_path=str(out_path), filename=out_path.name, size_bytes=out_path.stat().st_size,

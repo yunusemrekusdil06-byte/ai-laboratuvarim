@@ -255,7 +255,10 @@
       recorder.onstop = async () => {
         const durationMs = Math.max(0, Math.round(performance.now() - recordingStartedAt));
         cleanupAudio();
-        try { stream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} }); } catch (_) {}
+        // Parazit engelleme: Tüm track'leri durdur
+        try { 
+          if (stream) stream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} }); 
+        } catch (_) {}
         if (activeStream === stream) activeStream = null;
         showWaveUI(false);
 
@@ -274,6 +277,9 @@
         const blob = new Blob(chunks, { type: chosenMime });
         if (durationMs < 300 || blob.size < 512) {
           setMicSpinner(false);
+          if (!cancelFlag && durationMs >= 10) {
+             if (typeof showToast === 'function') showToast('Ses kaydı çok kısa veya boş.', 'error');
+          }
           return;
         }
 
