@@ -1,6 +1,6 @@
 # GÖKBÖRÜ AI — Mühendislik Veri Defteri (Tek Sayfalık Yaşayan Özet)
 
-**Son Güncelleme:** 2026-12-21T01:20:14+03:00 | **Toplam Kayıt:** 23
+**Son Güncelleme:** 2026-12-21T12:14:06+03:00 | **Toplam Kayıt:** 25
 
 > Her yeni faza ve her yeni projeye (ör. EconChess) başlarken bu sayfa okunur; aynı hatalar tekrarlanmaz.
 
@@ -29,6 +29,8 @@
 21. **[Faz 4]** TTS metni once HTML/grafik/kod bloklarindan arindirilir, sonra tts_normalizer.normalize_turkish_tts ile normalize edilir; audio.onerror tek parcayi atlar, tum kuyrugu oldurmez.
 22. **[Faz 0]** Faz 1+ düzeltmeleri E2E-04'ü yeşile çevirmeden bitmiş sayılmaz; stub dışı canlı-LLM arızaları (alaz'a düşme, uzun SSE) ayrıca canlı doğrulanır.
 23. **[Faz 1]** Gemini API anahtarı asla URL query parametresinde gösterilmez; yalnızca x-goog-api-key HTTP başlığı ile gönderilir.
+24. **[Faz 2]** Gemini API çağrılarında 0 ?key= kullanılır; her yeni JS/CSS değişiminde index.html ?v= sürümü artırılır; grafik/PDF magic-byte doğrulanmadan dışarı verilmez.
+25. **[Faz 3]** PDF bağlamı FTS5 top-K [s. X] kanıtıyla verilir ve yanıt sonunda validate_page_citations uygulanır; Groq >5500 tahminî token isteği SKIPPED_TPM_GUARD ile atlanır.
 
 ## 2. Olay ve Hata Günlüğü
 
@@ -57,3 +59,5 @@
 | `HIST-021-FAZ4-TTS-NORMALIZER` | Faz 4 | agy | TTS grafik/kod karti sonrasi duruyor ve 32.27, 12/12, %32,37 gibi ifadeleri bozuk okuyordu. | clean_text_for_tts HTML/chart-card/ondalik/kesir normalizasyonu icermiyordu; voice_tts_ui.js audio.onerror tum kuyrugu olduruyordu. | gokboru/app/tts_normalizer.py (URL/yol/surum korumali ondalik/kesir/yuzde/iktisat normalizasyonu) eklendi ve voice_tts.py'ye baglandi; voice_tts_ui.js bos/hatali chunk'i atlayip devam edecek ve ag hatasini PRIMARY_FAIL uyarisiyla gosterecek sekilde guncellendi; index.html ?v=11 artirildi. |
 | `FAZ0-PLAYWRIGHT-RED-GATE` | Faz 0 | agy | Gerçek tarayıcıda mekanik kabul kapısı yoktu; arızalar elle fark ediliyordu. | E2E altyapısı ve dış-AI stub'ı yoktu. Ön-röntgen: LLM HTTP tek merkez değil (providers.py:576 Gemini, :766 OpenAI-uyumlu, + ~10 modülde urlopen); event_generator (main.py:796) senkron def, worker thread'de stream_reply; db.py row_factory=sqlite3.Row, isimle okuma. Gemini anahtarı providers.py:561 URL ?key= ile gidiyor (kural ihlali, düzeltilmedi). | mock_external.py (urlopen host-bazlı stub, yalnız GOKBORU_MOCK_EXTERNAL_AI=1) + tests/e2e (6 test, gerçek uvicorn/Chromium) + gokboru_ci.yml. Sonuç: 5 PASS, 1 FAIL (E2E-04: Tur 2 gönderilince eski TTS sesi durmuyor). E2E-01/02/03/05/06 bu stub ortamında kırmızı vermedi. |
 | `FAZ1-GEMINI-XGOOG-API-KEY` | Faz 1 | agy | media_pipeline.py içinde Gemini generateContent, Files upload başlatma, dosya durum sorgusu ve DELETE çağrılarında API anahtarı ?key= query parametresi ile URL'de gösteriliyordu (AGENTS.md §3 kural ihlali). | GeminiMediaAnalyzer._generate ve analyze_video_via_files_api içinde urllib.parse.quote(api_key) sorgu dizgesine eklenip transport'a URL üzerinden iletiliyordu. | Tüm 4 Gemini çağrısından ?key= kaldırıldı; anahtar artık yalnızca x-goog-api-key HTTP başlığıyla gönderiliyor. providers.py:561 zaten uygundu (dokunulmadı); voice_tts_ui.js ve index.html ?v=12 dokunulmadı. |
+| `FAZ2-STABILITY-XGOOG-WAL-PDF-STT` | Faz 2 | agy+opencode | chart_studio.py ve chart_vision.py içinde Gemini ?key= sızıntısı, grafikli Kün turunda alaz düşüş riski, PDF yer tutucu sızıntısı ve boş/kısa STT kaydı kilidi. | Kalan Gemini URL query parametreleri, agent_core.py tier override, constrained_layout/PNG magic-byte doğrulama ve STT track/400 korumaları eksikti. | 3fe5c8c ile tüm Gemini uçları x-goog-api-key başlığına taşındı, Kün modu kilitlendi, SQLite WAL+busy_timeout doğrulandı, chart_studio/pdf_engine/voice_wave/submit sertleştirildi, index.html ?v=15/?v=45 artırıldı ve test_faz2_stability.py (5/5) eklendi. |
+| `FAZ3-TRFOLD-FTS5-KUNV2-QUOTAGUARD` | Faz 3 | agy | 90+ sayfalık Türkçe PDF'lerde güvenilir BM25 sayfa-kilitli arama, uyarlanabilir Kün v2 adım planlaması ve Groq TPM/cooldown kota bekçisi eksikti. | Standart Python .lower() Türkçe İ/I katlamasını bozuyor; tüm PDF ham bağlam olarak basılıyor; [s. X] atıfları doğrulanmıyor; sağlayıcı cooldown/TPM koruması modüler değildi. | gokboru/app/pdf_rag.py (tr_fold, FTS5 index_pdf_document, BM25+LIKE search_pdf_chunks, validate_page_citations), db.py FTS5 şema/trigger, main.py upload kancası, agent_core.py RAG+plan_kun_v2_steps (2/3 adım), providers.py HybridQuotaGuard ve tests/unit/test_faz3_rag_kun.py + E2E-07 eklendi. |

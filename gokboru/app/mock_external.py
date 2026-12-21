@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -82,6 +83,10 @@ def _reply_text(body: str) -> tuple[str, int]:
         return " ".join(f"Bu {i}. sahte cümledir ve ses kuyruğu testi içindir." for i in range(1, 9)), 0
     if "[MOCK:SLOW]" in body:
         return "Yavaş sahte yanıt. " * 8, 17
+    m_cite = re.search(r"\[s\.\s*(\d+)\]", body, flags=re.IGNORECASE)
+    if m_cite:
+        p = m_cite.group(1)
+        return f"Sahte yanıt: Belgedeki kanıta göre [s. {p}] bu analiz doğrulanmıştır.", 0
     return "Sahte yanıt: deterministik test cevabı.", 0
 
 

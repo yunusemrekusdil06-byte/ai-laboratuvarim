@@ -93,3 +93,41 @@ def test_e2e_06_zero_console_errors_pageerrors_cdn(ctx):
     assert w.console_errors == [], f"console.error: {w.console_errors}"
     assert w.page_errors == [], f"pageerror: {w.page_errors}"
     assert w.external == [], f"dış (CDN) istek: {w.external}"
+
+
+def test_e2e_07_pdf_fts5_citation_and_kun_v2_flow(ctx, server):
+    import fitz
+
+    _, page, w = ctx
+    # Gerçek küçük Türkçe PDF üret ve mevcut FastAPI /api/documents/upload ucuna yükle
+    doc = fitz.open()
+    pg = doc.new_page()
+    pg.insert_text((72, 72), "Sayfa 1: Enflasyon hedeflemesi ve para politikasi analizi. IKTISAT raporu.")
+    pdf_bytes = doc.tobytes()
+    doc.close()
+
+    page.click("#tierMenuTrigger")
+    page.click("#tierOption_kun")
+    assert page.evaluate("state.tier") == "kun"
+
+    # Upload to active profile session so agent_core FTS5 finds it immediately
+    resp = page.request.post(
+        f"{server}/api/documents/upload",
+        multipart={
+            "file": {
+                "name": "iktisat_e2e.pdf",
+                "mimeType": "application/pdf",
+                "buffer": pdf_bytes,
+            },
+            "profile_id": "yunus",
+        },
+    )
+    assert resp.status == 200, f"PDF upload başarısız: {resp.status} {resp.text()}"
+
+    send(page, "Yüklü PDF raporundaki enflasyon hedeflemesi ve iktisat analizini karşılaştır")
+    last_msg = page.evaluate("state.messages[state.messages.length - 1]")
+    assert "[s. 1]" in (last_msg.get("content") or ""), f"Beklenen [s. 1] atfı yok: {last_msg}"
+    badge = page.locator(".gb-footer-model-badge").last.inner_text()
+    assert badge.startswith("Kün"), f"Kün rozeti korunmadı: {badge!r}"
+    assert w.console_errors == [], f"console.error: {w.console_errors}"
+    assert w.page_errors == [], f"pageerror: {w.page_errors}"

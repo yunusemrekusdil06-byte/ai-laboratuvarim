@@ -1081,6 +1081,34 @@ def create_app(
             mime_type=mime_type,
             raw_path=raw_path_str,
         )
+
+        # --- FAZ 3A: PDF FTS5 endeksi (tr_fold + BM25 + [s. X] sayfa kilidi altyapısı) ---
+        if ext == ".pdf":
+            try:
+                from app.pdf_rag import index_pdf_document
+                _sess_id = str(target_chat_id if target_chat_id is not None else (target_notebook_id or DEFAULT_PROFILE_ID))
+                with database._connect() as _conn:
+                    index_pdf_document(
+                        _conn,
+                        doc_id=doc_id,
+                        filename=filename,
+                        pdf_bytes_or_path=raw_bytes,
+                        session_id=_sess_id,
+                    )
+            except Exception as _idx_exc:
+                # FTS5 endeksleme hatasi PDF yuklenmesini bozmaz; friction sinyali kaydedilir.
+                try:
+                    record_friction_signal(
+                        db=database,
+                        profile_id=pid,
+                        signal_type="pdf_fts_index_error",
+                        summary=str(_idx_exc)[:200],
+                        model_used="",
+                        mode="",
+                        details={"doc_id": doc_id, "filename": filename},
+                    )
+                except Exception:
+                    pass
         return {
             "id": doc_id,
             "profile_id": pid,

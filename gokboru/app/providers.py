@@ -290,6 +290,110 @@ def load_all_env_keys(extra_env_paths: Optional[Sequence[Path]] = None) -> Dict[
     return result
 
 
+class HybridQuotaGuard:
+    """Thread-safe sağlayıcı kota/TPM bekçisi (anahtar değeri saklamaz/sızdırmaz)."""
+
+    def __init__(
+        self,
+        groq_tpm_limit: int = 5500,
+        default_cooldown_sec: int = 60,
+        daily_cooldown_sec: int = 300,
+    ) -> None:
+        self._lock = threading.Lock()
+        self.groq_tpm_limit = int(groq_tpm_limit)
+        self.default_cooldown_sec = int(default_cooldown_sec)
+        self.daily_cooldown_sec = int(daily_cooldown_sec)
+        self._cooldown_until: Dict[str, float] = {}
+        self._last_reason: Dict[str, str] = {}
+        self._degraded_count: int = 0
+        self._skipped_tpm_count: int = 0
+
+    @staticmethod
+    def estimate_tokens(text_or_messages: Any) -> int:
+        if isinstance(text_or_messages, str):
+            return len(text_or_messages) // 3
+        if isinstance(text_or_messages, (list, tuple)):
+            total = 0
+            for item in text_or_messages:
+                if isinstance(item, dict):
+                    total += len(str(item.get("content", "")))
+                else:
+                    total += len(str(item))
+            return total // 3
+        return len(str(text_or_messages or "")) // 3
+
+    def should_skip_provider(self, provider: str, estimated_tokens: int = 0) -> Tuple[bool, str]:
+        pid = (provider or "").strip().lower()
+        if os.environ.get("GOKBORU_MOCK_EXTERNAL_AI") == "1":
+            return False, ""
+        with self._lock:
+            now = time.monotonic()
+            until = self._cooldown_until.get(pid, 0.0)
+            if until > now:
+                return True, f"COOLDOWN:{self._last_reason.get(pid, 'ERR')}"
+            if pid == "groq" and int(estimated_tokens) > self.groq_tpm_limit:
+                self._skipped_tpm_count += 1
+                return True, "SKIPPED_TPM_GUARD"
+            return False, ""
+
+    def record_error(self, provider: str, status_code: Optional[int] = None, error_text: str = "") -> None:
+        pid = (provider or "").strip().lower()
+        if not pid or os.environ.get("GOKBORU_MOCK_EXTERNAL_AI") == "1":
+            return
+        msg_low = (error_text or "").lower()
+        code = status_code
+        if code is None:
+            if "429" in msg_low or "rate limit" in msg_low:
+                code = 429
+            elif "503" in msg_low or "unavailable" in msg_low:
+                code = 503
+            elif "402" in msg_low or "payment" in msg_low:
+                code = 402
+        if code not in (429, 503, 402):
+            return
+        is_daily = any(k in msg_low for k in ("per-day", "per day", "daily", "free-models-per-day", "rpd"))
+        cd = self.daily_cooldown_sec if is_daily else self.default_cooldown_sec
+        with self._lock:
+            self._cooldown_until[pid] = time.monotonic() + cd
+            self._last_reason[pid] = f"HTTP_{code}_{'DAILY' if is_daily else 'TEMP'}"
+            self._degraded_count += 1
+
+    def record_fallback(self) -> None:
+        with self._lock:
+            self._degraded_count += 1
+
+    def reset(self) -> None:
+        with self._lock:
+            self._cooldown_until.clear()
+            self._last_reason.clear()
+            self._degraded_count = 0
+            self._skipped_tpm_count = 0
+
+    def snapshot(self) -> Dict[str, Any]:
+        with self._lock:
+            now = time.monotonic()
+            active_cd = {
+                pid: round(until - now, 1)
+                for pid, until in self._cooldown_until.items()
+                if until > now
+            }
+            return {
+                "groq_tpm_limit": self.groq_tpm_limit,
+                "active_cooldowns": active_cd,
+                "last_reasons": dict(self._last_reason),
+                "degraded": self._degraded_count,
+                "skipped_tpm_count": self._skipped_tpm_count,
+            }
+
+
+_QUOTA_GUARD = HybridQuotaGuard()
+
+
+def get_quota_guard_snapshot() -> Dict[str, Any]:
+    """Anahtar değeri içermeyen salt-okunur kota bekçisi özeti."""
+    return _QUOTA_GUARD.snapshot()
+
+
 class ApiKeyPool:
     def __init__(self, raw_keys: str = "", default_cooldown_sec: int = 60) -> None:
         self._lock = threading.Lock()
@@ -1012,12 +1116,12 @@ class ModelRouter:
         resolved_tier = self.resolve_tier(mode=mode, tier=tier)
         t_cfg = self.get_tier_cfg(resolved_tier)
         total_chars = sum(len(str(m.get("content", ""))) for m in messages)
-        est_tokens = max(1, total_chars // 3)
-        groq_tpm_skip = est_tokens > 5000
+        est_tokens = max(1, _QUOTA_GUARD.estimate_tokens(messages))
+        groq_tpm_skip, groq_skip_reason = _QUOTA_GUARD.should_skip_provider("groq", est_tokens)
         self.last_skipped_candidates = []
         if groq_tpm_skip:
             self.last_skipped_candidates.append(
-                {"provider": "groq", "reason": "SKIP_TPM_GUARD", "est_tokens": est_tokens}
+                {"provider": "groq", "reason": groq_skip_reason or "SKIPPED_TPM_GUARD", "est_tokens": est_tokens}
             )
         has_pdf = any((a.mime_type == "application/pdf") for a in (attachments or []))
         has_img = any((a.mime_type or "").startswith("image/") for a in (attachments or []))
@@ -1162,6 +1266,7 @@ class ModelRouter:
                     yield ("route_meta", dict(self.last_route_meta))
                     return
             except Exception as exc:
+                _QUOTA_GUARD.record_error(pid, getattr(exc, "status_code", None), str(exc))
                 errors.append(f"{pid}/{model_name}: {exc}")
                 if emitted_token:
                     return

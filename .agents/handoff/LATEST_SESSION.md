@@ -18,3 +18,9 @@
 - Side Panel'de görsel doğrulama kullanıcı tarafından yapılmalı (Ctrl+Shift+R).
 - Tailwind derlemesi sabit: yeni yardımcı sınıf eklenirse CSS yeniden derlenmeli (tailwindcss 3.4 CLI, içerik: index.html, static/*.js, app/*.py).
 - NVIDIA chat 403, ElevenLabs 400 hâlâ anahtar/hesap kaynaklı.
+
+## Faz 2 & Faz 3 Kapanışı (2026-12-21)
+- **Dal:** `auto/gun-03-faz3-rag-kun`
+- **Faz 2 (`3fe5c8c`):** Kalan Gemini `?key=` -> `x-goog-api-key`, `Kün` mod kilidi, SQLite WAL+busy_timeout, genel grafik PNG doğrulama, PDF sızıntı kalkanı, STT track/400 koruması, `pdf_studio.js?v=15` ve `voice_wave.js?v=45` (`index.html`).
+- **Faz 3:** `gokboru/app/pdf_rag.py` (`tr_fold`, SQLite FTS5 BM25+LIKE, `validate_page_citations`), `db.py` FTS5 şema/trigger, `main.py` PDF upload kancası, `agent_core.py` RAG enjeksiyonu + `[s. X]` sayfa kilidi + `plan_kun_v2_steps` (2/3 adım), `providers.py` `HybridQuotaGuard` (Groq TPM >5500 + 429/503/402 cooldown), `mock_external.py` `[s. X]` yankısı, `tests/unit/test_faz3_rag_kun.py` (5/5) ve `E2E-07`.
+- **Doğrulama:** `test_faz2_stability.py` + `test_faz3_rag_kun.py` + `test_gokboru_e2e.py` (7/7) + `blue_team_audit.py --strict` (15/0/0) çalıştırılıyor.

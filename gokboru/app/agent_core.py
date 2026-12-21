@@ -37,6 +37,7 @@ try:
         tokenize_turkish,
         turkish_lower,
     )
+    from app.pdf_rag import search_pdf_chunks, validate_page_citations
     from app.tools_sandbox import (
         ALLOWED_SELF_FILES,
         fetch_market_data,
@@ -76,6 +77,7 @@ except ImportError:
         tokenize_turkish,
         turkish_lower,
     )
+    from pdf_rag import search_pdf_chunks, validate_page_citations  # type: ignore
     from tools_sandbox import (
         ALLOWED_SELF_FILES,
         fetch_market_data,
@@ -427,6 +429,45 @@ def _split_quote_and_own(text: str) -> Tuple[str, str]:
 def _strip_quoted_lines(text: str) -> str:
     _, own = _split_quote_and_own(text)
     return own
+
+
+def plan_kun_v2_steps(
+    query: str,
+    has_pdf: bool = False,
+    needs_chart: bool = False,
+    needs_data: bool = False,
+) -> Dict[str, Any]:
+    """Kün v2 uyarlanabilir 2/3-adımlı planlayıcı (mod kilidi daima 'kun')."""
+    q_low = (query or "").lower()
+    complex_markers = (
+        "karşılaştır", "karsilastir", "derin analiz", "ispat", "adım adım",
+        "adim adim", "kapsamlı", "kapsamli", "çok kısıt", "grafik", "hesapla",
+        "denge", "türev", "integral", "ölü yük", "olu yuk",
+    )
+    hits = sum(1 for m in complex_markers if m in q_low)
+    is_complex = bool(
+        (has_pdf and (needs_chart or needs_data or hits >= 1))
+        or (needs_chart and needs_data)
+        or hits >= 2
+        or ("karşılaştır" in q_low)
+        or ("derin analiz" in q_low)
+        or ("ispat" in q_low)
+    )
+    steps = 3 if is_complex else 2
+    stage_labels = (
+        ["Aşama 0: Kanıt Toplama", "Aşama 1: Analitik Taslak", "Aşama 2: Deterministik Revizyon"]
+        if steps == 3
+        else ["Aşama 0: Kanıt Toplama", "Aşama 1: Yapılandırılmış Sentez ve Kontrol"]
+    )
+    return {
+        "steps": steps,
+        "mode_lock": "kun",
+        "is_complex": is_complex,
+        "has_pdf": bool(has_pdf),
+        "needs_chart": bool(needs_chart),
+        "needs_data": bool(needs_data),
+        "stages": stage_labels,
+    }
 
 
 def should_auto_rename_chat(existing_title: Optional[str]) -> bool:
@@ -1408,6 +1449,9 @@ class GokboruAgent:
         ordered_docs: List[Dict[str, Any]] = []
         used_tools: List[str] = []
         all_sources: List[Dict[str, str]] = []
+        pdf_total_pages = 0
+        pdf_allowed_pages: Optional[set] = None
+        kun_v2_plan: Optional[Dict[str, Any]] = None
 
         if plan.use_documents:
             yield ("status", {"tool": "documents", "label": "Belgeler okunuyor..."})
@@ -1417,6 +1461,49 @@ class GokboruAgent:
             if doc_context or attachments:
                 used_tools.append("documents")
                 yield _mk_step("docs", "Belgeler incelendi")
+
+        # FAZ 3: SQLite FTS5 PDF RAG top-K [s. X] kanıt enjeksiyonu
+        try:
+            sess_candidates = [str(chat_id)]
+            if active_nb_id is not None:
+                sess_candidates.append(str(active_nb_id))
+            sess_candidates.append(str(profile_id))
+            with self.db._connect() as _pconn:
+                _pconn.row_factory = None
+                _hits = []
+                for _sid in sess_candidates:
+                    _rows = _pconn.execute(
+                        "SELECT MAX(total_pages) FROM pdf_documents WHERE session_id = ?",
+                        (_sid,),
+                    ).fetchone()
+                    _tp = int(_rows[0] or 0) if _rows else 0
+                    if _tp > 0:
+                        pdf_total_pages = max(pdf_total_pages, _tp)
+                        _found = search_pdf_chunks(_pconn, clean_msg, session_id=_sid, top_k=6)
+                        if _found:
+                            _hits.extend(_found)
+                            break
+                if _hits:
+                    pdf_allowed_pages = {int(h["page_num"]) for h in _hits if int(h.get("page_num") or 0) > 0}
+                    ev_lines = [
+                        f"[s. {int(h['page_num'])}] {str(h.get('content') or '').strip()}"
+                        for h in _hits[:6]
+                    ]
+                    ev_block = "=== PDF FTS5 KANIT PARÇALARI (YALNIZCA BU SAYFALARA [s. X] İLE ATIF YAP) ===\n" + "\n\n".join(ev_lines)
+                    doc_context = f"{ev_block}\n\n{doc_context}".strip() if doc_context else ev_block
+                    if "documents" not in used_tools:
+                        used_tools.append("documents")
+        except Exception:
+            pass
+
+        if active_tier == "kun":
+            kun_v2_plan = plan_kun_v2_steps(
+                clean_msg,
+                has_pdf=bool(pdf_total_pages > 0 or doc_context),
+                needs_chart=bool(plan.use_python),
+                needs_data=bool(getattr(plan, "use_web", False) or getattr(plan, "use_market", False)),
+            )
+            yield ("status", {"tool": "think", "label": f"Kün v2 ({kun_v2_plan['steps']} adım)...", "kun_v2_steps": kun_v2_plan["steps"]})
 
         has_img_att = any((a.mime_type or "").startswith("image/") for a in attachments)
         if has_img_att and not plan.use_python:
@@ -1906,6 +1993,18 @@ class GokboruAgent:
             except Exception as pdf_exc:
                 pdf_report_meta = {"error": str(pdf_exc)[:240]}
 
+        # FAZ 3: Deterministik [s. X] sayfa kilidi (uydurma/kapsam dışı atıfları DB ve done olayında temizle)
+        citation_audit: Optional[Dict[str, Any]] = None
+        if pdf_total_pages > 0 and full_reply:
+            try:
+                full_reply, citation_audit = validate_page_citations(
+                    full_reply,
+                    total_pages=pdf_total_pages,
+                    allowed_pages=pdf_allowed_pages,
+                )
+            except Exception:
+                citation_audit = None
+
         full_thought = redact_stream_text("".join(full_thought_parts).strip())
         total_sec = round(time.perf_counter() - t_start, 2)
         est_thought_tok = usage_stats["thought_tokens"] or (len(full_thought) // 4 if full_thought else 0)
@@ -1925,6 +2024,7 @@ class GokboruAgent:
             "docs_loaded": len(ordered_docs),
             "decision_source": plan.decision_source,
             "decision_latency_ms": plan.decision_latency_ms,
+            "kun_v2_steps": kun_v2_plan["steps"] if kun_v2_plan else None,
         }
 
         th_badge = f" • ~{est_thought_tok} tok" if est_thought_tok > 0 else ""
@@ -1950,6 +2050,8 @@ class GokboruAgent:
             "steps": steps_log[:40],
             "norm_saved": newly_saved_norm,
             "telemetry": telemetry_obj,
+            "kun_v2_steps": kun_v2_plan["steps"] if kun_v2_plan else None,
+            "citation_audit": citation_audit,
         }
         msg_id = self.db.add_message(chat_id, "assistant", full_reply, meta=meta_obj)
 

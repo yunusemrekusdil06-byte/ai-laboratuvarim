@@ -430,8 +430,56 @@ class DatabaseManager:
             created_at TEXT NOT NULL
         );
         """
+
+        # ---- FAZ 3A: SQLite FTS5 PDF RAG endeksi (mevcut kolon sırası bozulmaz) ----
+        pdf_fts_schema_sql = """
+        CREATE TABLE IF NOT EXISTS pdf_documents (
+            doc_id INTEGER PRIMARY KEY,
+            session_id TEXT NOT NULL DEFAULT '',
+            filename TEXT NOT NULL,
+            total_pages INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS pdf_chunks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            doc_id INTEGER NOT NULL,
+            page_num INTEGER NOT NULL,
+            chunk_index INTEGER NOT NULL,
+            content TEXT NOT NULL,
+            folded_content TEXT NOT NULL
+        );
+
+        CREATE VIRTUAL TABLE IF NOT EXISTS pdf_chunks_fts USING fts5(
+            folded_content,
+            content=pdf_chunks,
+            content_rowid=id,
+            tokenize='unicode61 remove_diacritics 2'
+        );
+
+        CREATE TRIGGER IF NOT EXISTS pdf_chunks_ai AFTER INSERT ON pdf_chunks BEGIN
+            INSERT INTO pdf_chunks_fts(rowid, folded_content) VALUES (new.id, new.folded_content);
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS pdf_chunks_ad AFTER DELETE ON pdf_chunks BEGIN
+            INSERT INTO pdf_chunks_fts(pdf_chunks_fts, rowid, folded_content) VALUES ('delete', old.id, old.folded_content);
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS pdf_chunks_au AFTER UPDATE ON pdf_chunks BEGIN
+            INSERT INTO pdf_chunks_fts(pdf_chunks_fts, rowid, folded_content) VALUES ('delete', old.id, old.folded_content);
+            INSERT INTO pdf_chunks_fts(rowid, folded_content) VALUES (new.id, new.folded_content);
+        END;
+        """
+        pdf_fts_index_sql = """
+        CREATE INDEX IF NOT EXISTS idx_pdf_documents_session ON pdf_documents(session_id, filename);
+        CREATE INDEX IF NOT EXISTS idx_pdf_chunks_lookup ON pdf_chunks(doc_id, page_num, chunk_index);
+        """
         with self._connect() as conn:
             conn.executescript(schema_sql)
+            try:
+                conn.executescript(pdf_fts_schema_sql)
+            except sqlite3.OperationalError as fts_exc:  # FTS5 bu SQLite derlemesinde yoksa degrade
+                print(f"[pdf_rag] FTS5 şeması oluşturulamadı (degrade mod): {fts_exc}")
             self._migrate_existing_tables(conn)
             conn.executescript(
                 """
@@ -450,6 +498,10 @@ class DatabaseManager:
                 CREATE INDEX IF NOT EXISTS idx_feedback_status ON beta_feedback(status, id DESC);
                 """
             )
+            try:
+                conn.executescript(pdf_fts_index_sql)
+            except sqlite3.OperationalError as fts_exc:  # pragma: no cover - FTS5 yoksa degrade
+                print(f"[pdf_rag] FTS5 dizinleri oluşturulamadı (degrade mod): {fts_exc}")
 
     def _migrate_existing_tables(self, conn: sqlite3.Connection) -> None:
         nb_cols = self._table_columns(conn, "notebooks")
