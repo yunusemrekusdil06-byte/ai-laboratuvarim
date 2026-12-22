@@ -1,4 +1,4 @@
-"""One explicitly approved, read-only Codex transport test in Codespaces."""
+"""Approved Codex transport test and offline-only AGY adapter contract."""
 from __future__ import annotations
 
 import argparse
@@ -13,6 +13,8 @@ import signal
 import subprocess
 import tempfile
 from pathlib import Path
+from datetime import datetime
+from typing import Callable
 
 REPO = "yunusemrekusdil06-byte/ai-laboratuvarim"
 PREFIX = "GOKBORU_TASK_BRIDGE_V1"
@@ -21,6 +23,16 @@ CODEX_ENV = (
     "CODEX_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME",
     "SSL_CERT_FILE", "SSL_CERT_DIR",
 )
+
+
+# Initial smoke tests are deliberately restricted to low-effort, single models.
+AGY_MODELS = {
+    "gemini-helium-low": "Gemini Models",
+    "claude-sonnet-5-5-low": "Claude and GPT models",
+}
+AGY_RESERVE_PERCENT = 5
+AGY_ENV = tuple(key for key in CODEX_ENV if key != "CODEX_HOME")
+AGY_LIMITS = {"Weekly Limit Remaining", "Five Hour Limit Remaining"}
 
 
 class BridgeError(Exception):
@@ -105,6 +117,91 @@ def codex_smoke() -> bool:
                 and answer.read_text(encoding="utf-8").strip() == marker
             )
         except (OSError, subprocess.TimeoutExpired, UnicodeError):
+            return False
+
+
+def agy_quota_allows(model: str, usage: str, *, now: datetime) -> bool:
+    """Fail closed on absent, expired, ambiguous or non-percentage limits."""
+    group = AGY_MODELS.get(model)
+    if (group is None or not isinstance(now, datetime)
+            or now.tzinfo is None or now.utcoffset() is None):
+        return False
+    if not isinstance(usage, str) or len(usage) > 65536:
+        return False
+    seen = {}
+    for line in usage.splitlines():
+        fields = line.split("\t")
+        if not fields or fields[0] != group:
+            continue
+        if len(fields) != 4:
+            return False
+        _, name, remaining, reset = fields
+        if name not in AGY_LIMITS or name in seen:
+            return False
+        if not re.fullmatch(r"(?:100|[0-9]{1,2})%", remaining):
+            return False
+        try:
+            reset_at = datetime.fromisoformat(reset)
+            if reset_at.tzinfo is None or reset_at <= now:
+                return False
+        except ValueError:
+            return False
+        seen[name] = int(remaining[:-1])
+    return set(seen) == AGY_LIMITS and min(seen.values()) > AGY_RESERVE_PERCENT
+
+
+def agy_smoke_offline(
+    model: str,
+    *,
+    usage: str,
+    catalog: str,
+    now: datetime,
+    runner: Callable[[list[str], Path, dict[str, str]], subprocess.CompletedProcess],
+) -> bool:
+    """Exercise the adapter with an injected fake runner only.
+
+    No production subprocess runner or issue action is provided in this phase.
+    Supplied quota and catalog snapshots are test inputs, not authorization for
+    live execution. A future live adapter must fetch fresh snapshots under lock
+    and independently verify isolation and credit settings.
+    """
+    if (not agy_quota_allows(model, usage, now=now)
+            or not isinstance(catalog, str) or len(catalog) > 65536):
+        return False
+    matches = [line for line in catalog.splitlines()
+               if line.split("\t", 1)[0] == model]
+    if len(matches) != 1 or len(matches[0].split("\t")) != 2:
+        return False
+    with tempfile.TemporaryDirectory(prefix="gokboru-agy-offline-") as path:
+        workspace = Path(path)
+        marker = secrets.token_hex(16)
+        probe = workspace / "probe.txt"
+        probe.write_text(marker, encoding="utf-8")
+        env = {key: os.environ[key] for key in AGY_ENV if key in os.environ}
+        command = [
+            "agy", "-p", "Read only the local file probe.txt. Return its exact contents as plain text.",
+            "--model", model, "--mode", "plan", "--sandbox",
+            "--output-format", "json", "--print-timeout", "120s",
+        ]
+        try:
+            result = runner(command, workspace, env)
+            # A zero exit code alone is not evidence of a successful task.
+            if result.returncode != 0 or result.stderr or not isinstance(result.stdout, str):
+                return False
+            if len(result.stdout) > 65536:
+                return False
+            payload = json.loads(result.stdout)
+            return (
+                isinstance(payload, dict)
+                and payload.get("status") == "SUCCESS"
+                and payload.get("response", "").strip() == marker
+                and list(workspace.iterdir()) == [probe]
+                and not probe.is_symlink()
+                and probe.is_file()
+                and probe.stat().st_size == 32
+                and probe.read_text(encoding="utf-8") == marker
+            )
+        except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, AttributeError):
             return False
 
 
