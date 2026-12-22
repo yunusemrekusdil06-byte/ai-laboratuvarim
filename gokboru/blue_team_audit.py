@@ -4,31 +4,37 @@ Dosya: gokboru/blue_team_audit.py
 
 Her faz sonunda çalıştırılır. Sözlü kontrol yerine kodu, göbek bağlarını,
 JS fonksiyon çakışmalarını, ölü dosyaları, veritabanı hijyenini, Git/.env güvenliğini
-ve canlı sunucuyu mekanik olarak denetler.
+ve yerel statik dosyaları çevrimdışı denetler.
 
 Kullanım:
-    .venv/bin/python gokboru/blue_team_audit.py
+    .venv/bin/python -B gokboru/blue_team_audit.py --strict --test-db PATH
+
+Bu sürüm çevrimdışıdır; canlı kontroller atlandığında strict başarısızdır.
 """
 
 from __future__ import annotations
 
+import argparse
 import ast
-import json
-import py_compile
 import re
 import sqlite3
 import subprocess
 import sys
-import urllib.request
+from contextlib import closing
 from collections import Counter
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import List
 
 ROOT = Path(__file__).resolve().parent        # gokboru/
 REPO_ROOT = ROOT.parent                       # /workspaces/ai-laboratuvarim
 APP_DIR = ROOT / "app"
 STATIC_DIR = ROOT / "static"
-DB_PATH = ROOT / "gokboru.db"
+# Support the documented direct-script invocation from repository root.
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from gokboru.app.db_guard import DatabaseGuardError
+from scripts.wal_guard import capture, test_guard, unchanged
 
 
 class AuditReport:
@@ -52,16 +58,23 @@ def check_python_syntax_and_imports(rep: AuditReport) -> None:
     failed_compile = []
     for pf in py_files:
         try:
-            py_compile.compile(str(pf), doraise=True)
-        except py_compile.PyCompileError as exc:
+            compile(pf.read_bytes(), str(pf), "exec")
+        except (SyntaxError, ValueError, OSError) as exc:
             failed_compile.append(f"{pf.name}: {exc}")
     if failed_compile:
         for e in failed_compile:
             rep.fail(f"Sözdizimi hatası -> {e}")
+        return
+    elif not py_files:
+        rep.fail("Python kapsamı boş.")
+        return
     else:
         rep.ok(f"Tüm app/*.py dosyaları ({len(py_files)} adet) sözdizimi testinden geçti.")
 
     # Göbek bağı kontrolü: main.py'nin app.agent_core'dan çektiği semboller gerçekten var mı?
+    if not all((APP_DIR / name).is_file() for name in ("main.py", "agent_core.py")):
+        rep.fail("main.py veya agent_core.py eksik.")
+        return
     main_src = (APP_DIR / "main.py").read_text(encoding="utf-8", errors="ignore")
     agent_tree = ast.parse((APP_DIR / "agent_core.py").read_text(encoding="utf-8", errors="ignore"))
     agent_defs = set()
@@ -88,7 +101,6 @@ def check_python_syntax_and_imports(rep: AuditReport) -> None:
         rep.ok("main.py <-> agent_core.py import sözleşmesi %100 uyumlu.")
 
     # Kullanılmayan ölü app/*.py tespiti
-    all_app_text = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in py_files)
     orphan_mods = []
     for pf in py_files:
         stem = pf.stem
@@ -151,6 +163,9 @@ def check_git_and_security(rep: AuditReport) -> None:
             text=True,
             timeout=10,
         )
+        if proc.returncode != 0:
+            rep.fail("Git güvenlik taraması başarısız.")
+            return
         tracked = [ln.strip() for ln in (proc.stdout or "").splitlines() if ln.strip()]
         if tracked:
             rep.fail(f"GÜVENLİK ALARMI: Hassas dosyalar Git takibinde -> {tracked}")
@@ -160,81 +175,72 @@ def check_git_and_security(rep: AuditReport) -> None:
         rep.warn(f"Git güvenlik taraması çalıştırılamadı: {exc}")
 
 
-def check_database_hygiene(rep: AuditReport) -> None:
-    if not DB_PATH.is_file():
-        rep.warn("gokboru.db henüz oluşmamış.")
+def check_database_hygiene(rep: AuditReport, db_path: str | None = None) -> None:
+    if db_path is None:
+        rep.warn("DB hijyeni çalıştırılmadı: açık izole test DB yolu gerekli.")
         return
-    conn = sqlite3.connect(str(DB_PATH))
-    bad_mems = conn.execute(
-        """
-        SELECT id, topic FROM memories
-        WHERE profile_id='yunus' AND status='active'
-          AND (lower(topic) LIKE '%econchess%' OR lower(content) LIKE '%agents.py%' OR lower(content) LIKE '%double penalty%')
-        """
-    ).fetchall()
-    bad_lessons = conn.execute(
-        """
-        SELECT id, rule_text FROM lessons_learned
-        WHERE profile_id='yunus' AND active=1
-          AND (lower(rule_text) LIKE '%sabit genişlikli%' OR lower(rule_text) LIKE '%text bloğu%')
-        """
-    ).fetchall()
-    conn.close()
+    try:
+        guard = test_guard(db_path)
+        path = Path(guard.path)
+        before = capture(path)
+        # Immutable SQLite deliberately ignores WAL. Never use it on a live
+        # or uncheckpointed database; fail closed if any sidecar exists.
+        if any(before["files"][suffix] is not None for suffix in ("-wal", "-shm", "-journal")):
+            raise DatabaseGuardError("Test database must be closed and checkpointed")
+        guard.verify(path)
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as conn:
+            conn.execute("PRAGMA query_only=ON")
+            bad_mems = conn.execute(
+                """
+                SELECT COUNT(*) FROM memories
+                WHERE profile_id='yunus' AND status='active'
+                  AND (lower(topic) LIKE '%econchess%' OR lower(content) LIKE '%agents.py%' OR lower(content) LIKE '%double penalty%')
+                """
+            ).fetchone()[0]
+            bad_lessons = conn.execute(
+                """
+                SELECT COUNT(*) FROM lessons_learned
+                WHERE profile_id='yunus' AND active=1
+                  AND (lower(rule_text) LIKE '%sabit genişlikli%' OR lower(rule_text) LIKE '%text bloğu%')
+                """
+            ).fetchone()[0]
+        if not unchanged(before, capture(path)):
+            raise DatabaseGuardError("Test database changed during audit")
+    except (DatabaseGuardError, OSError, sqlite3.Error, ValueError) as exc:
+        rep.fail(f"DB denetimi reddedildi veya tamamlanamadı: {type(exc).__name__}")
+        return
 
     if bad_mems:
-        rep.fail(f"DB'de aktif EconChess/halüsinasyon hafızası hâlâ duruyor: {bad_mems}")
+        rep.fail(f"İzole test DB: uygunsuz aktif hafıza sayısı = {bad_mems}.")
     else:
-        rep.ok("DB hafıza hijyeni temiz (aktif EconChess/agents.py zehiri = 0).")
-
+        rep.ok("İzole test DB: hafıza hijyeni temiz.")
     if bad_lessons:
-        rep.fail(f"DB'de bozuk ASCII grafik kuralı hâlâ aktif: {bad_lessons}")
+        rep.fail(f"İzole test DB: uygunsuz aktif kural sayısı = {bad_lessons}.")
     else:
-        rep.ok("DB kural hijyeni temiz (bozuk ASCII grafik kuralı = 0).")
+        rep.ok("İzole test DB: kural hijyeni temiz.")
 
 
 def check_ledger_and_live_server(rep: AuditReport) -> None:
     ev_file = ROOT / "engineering_ledger" / "events.jsonl"
     sum_file = ROOT / "engineering_ledger" / "LESSONS_SUMMARY.md"
     if ev_file.is_file() and sum_file.is_file():
-        n_lines = len([x for x in ev_file.read_text(encoding="utf-8").splitlines() if x.strip()])
-        rep.ok(f"Mühendislik Veri Defteri aktif ({n_lines} yapısal kayıt, LESSONS_SUMMARY.md güncel).")
+        rep.ok("Mühendislik Veri Defteri dosyaları mevcut (güncellik doğrulanmadı).")
     else:
         rep.fail("Mühendislik Veri Defteri (events.jsonl / LESSONS_SUMMARY.md) eksik!")
 
-    # Canlı HTTP kontrolü
-    try:
-        with urllib.request.urlopen("http://127.0.0.1:8001/api/health", timeout=6) as r:
-            h = json.loads(r.read().decode("utf-8"))
-        if h.get("status") == "ok":
-            rep.ok(f"Canlı sunucu 8001 AYAKTA (HTTP 200 | Sürüm: {h.get('version')}).")
-        else:
-            rep.fail(f"Sunucu /api/health beklenmeyen yanıt: {h}")
-    except Exception as exc:
-        rep.fail(f"Canlı sunucu 8001'e ulaşılamadı: {exc}")
-
-    # Decision 2 canlı kontrolü
-    if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
-    try:
-        from app.decision_gate import GeminiDecisionGate
-        gate = GeminiDecisionGate()
-        if gate.enabled:
-            res = gate.plan_tools("Phillips eğrisi çiz", has_documents=False)
-            if res.ok and res.yes("need_chart"):
-                rep.ok(f"Gemini Decision 2 CANLI ve DOĞRU ({res.latency_ms} ms | need_chart={res.scores.get('need_chart')}).")
-            else:
-                rep.warn(f"Gemini Decision 2 beklenen kararı vermedi: ok={res.ok}, err={res.error}, scores={res.scores}")
-        else:
-            rep.warn("Gemini Decision 2 anahtarı tanımlı değil (pasif).")
-    except Exception as exc:
-        rep.fail(f"DecisionGate import/test hatası: {exc}")
+    # No HTTP requests or provider imports in this offline audit. Live
+    # verification requires a later, separately isolated test-server harness.
+    rep.warn("Canlı HTTP ve DecisionGate kontrolleri çalıştırılmadı: izole canlı test gerekli.")
 
 
 def check_static_assets(rep: AuditReport) -> None:
-    """Kontrol 13: index.html'in yerel CSS/JS'i 200 + doğru Content-Type; harici CDN yok; inline SVG width/height."""
+    """Offline CDN, SVG and local asset existence checks; no HTTP requests."""
     import re as _re
-    import urllib.request as _ur
-    html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+    idx = STATIC_DIR / "index.html"
+    if not idx.is_file():
+        rep.fail("static/index.html bulunamadı!")
+        return
+    html = idx.read_text(encoding="utf-8")
     cdn = sorted(set(_re.findall(r'(?:src|href)="(https?://(?!www\.w3\.org)[^"]+)"', html)))
     if cdn:
         rep.fail(f"Harici CDN bağımlılığı (Side Panel'de kırılır): {cdn[:4]}")
@@ -250,32 +256,33 @@ def check_static_assets(rep: AuditReport) -> None:
     else:
         rep.ok("Tüm inline <svg> etiketlerinde açık width/height var.")
     refs = _re.findall(r'<(?:link|script)[^>]*(?:href|src)="(/?static/[^"]+)"', html)
-    want = {".css": "text/css", ".js": "javascript"}
     errs = []
     for ref in refs:
-        url = "http://127.0.0.1:8001/" + ref.lstrip("/")
-        ext = "." + ref.split("?")[0].rsplit(".", 1)[-1]
-        try:
-            with _ur.urlopen(url, timeout=6) as r:
-                ctype = r.headers.get("content-type", "")
-                if r.status != 200 or want.get(ext, "") not in ctype:
-                    errs.append(f"{ref} -> {r.status} {ctype}")
-        except Exception as exc:
-            errs.append(f"{ref} -> {type(exc).__name__}")
+        asset = ROOT / ref.lstrip("/").split("?", 1)[0]
+        if (".." in asset.parts or not asset.resolve().is_relative_to(STATIC_DIR.resolve())
+                or not asset.is_file()):
+            errs.append(ref)
     if errs:
-        rep.fail(f"Statik dosya hataları: {errs[:5]}")
+        rep.fail(f"Eksik veya geçersiz yerel statik dosya sayısı: {len(errs)}.")
+    elif not refs:
+        rep.warn("Yerel statik CSS/JS referansı bulunamadı.")
     else:
-        rep.ok(f"{len(refs)} statik CSS/JS dosyası 200 + doğru Content-Type döndü.")
+        rep.ok(f"{len(refs)} yerel statik dosya mevcut.")
+    rep.warn("Statik HTTP durum kodu ve Content-Type kontrolleri çalıştırılmadı.")
 
 
-def main() -> None:
-    strict = "--strict" in sys.argv
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Offline Gökbörü audit")
+    parser.add_argument("--strict", action="store_true")
+    parser.add_argument("--test-db", help="Explicit closed, checkpointed synthetic database")
+    args = parser.parse_args(argv)
+    strict = args.strict
     rep = AuditReport()
     check_python_syntax_and_imports(rep)
     check_dead_patch_files(rep)
     check_frontend_duplicates(rep)
     check_git_and_security(rep)
-    check_database_hygiene(rep)
+    check_database_hygiene(rep, args.test_db)
     check_ledger_and_live_server(rep)
     check_static_assets(rep)
     if strict and rep.warnings:
