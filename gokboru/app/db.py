@@ -26,8 +26,12 @@ import secrets
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
+
+if __package__:
+    from .db_guard import DatabasePathGuard
+else:  # retain direct db.py self-test invocation
+    from db_guard import DatabasePathGuard
 
 
 DEFAULT_PROFILES_SEED: List[Dict[str, Any]] = [
@@ -191,15 +195,12 @@ class DatabaseManager:
     """Gökbörü AI v3.0 çoklu kullanıcı izolasyonlu SQLite veri, hafıza ve telemetri yöneticisi."""
 
     def __init__(self, db_path: str = "gokboru.db") -> None:
-        self.db_path = db_path
-        self._is_memory = db_path == ":memory:"
+        self._db_guard = DatabasePathGuard.from_environment(db_path)
+        self.db_path = self._db_guard.path
+        self._is_memory = self.db_path == ":memory:"
         self._mem_conn: Optional[sqlite3.Connection] = None
 
-        if not self._is_memory:
-            parent_dir = Path(db_path).parent
-            if str(parent_dir) not in ("", "."):
-                parent_dir.mkdir(parents=True, exist_ok=True)
-        else:
+        if self._is_memory:
             self._mem_conn = self._create_connection()
 
         self._init_schema()
@@ -208,7 +209,8 @@ class DatabaseManager:
         self.cleanup_latex_ban_lessons()
 
     def _create_connection(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        safe_path = self._db_guard.verify(self.db_path)
+        conn = sqlite3.connect(safe_path, check_same_thread=False)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
         conn.execute("PRAGMA busy_timeout = 5000;")
@@ -219,7 +221,11 @@ class DatabaseManager:
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        conn = self._mem_conn if self._is_memory and self._mem_conn is not None else self._create_connection()
+        if self._is_memory and self._mem_conn is not None:
+            self._db_guard.verify(self.db_path)
+            conn = self._mem_conn
+        else:
+            conn = self._create_connection()
         try:
             yield conn
             conn.commit()
