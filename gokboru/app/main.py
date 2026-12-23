@@ -371,6 +371,146 @@ def _sse_response(events: Iterator[str]) -> StreamingResponse:
     )
 
 
+def _chat_stream_events(
+    *, gokboru: GokboruAgent, database: DatabaseManager, body: ChatMessageRequest,
+    chat_id: int, pid: str, clean_msg: str, mode: str, tier: Optional[str],
+    model_override: Optional[str],
+) -> Iterator[str]:
+    """Shared chat transport; dependencies are supplied by the guarded app."""
+    t0 = time.perf_counter()
+    stream_model = ""
+    token_chars = 0
+    stream_ok = False
+    stream_err = ""
+    terminal_frame: Optional[str] = None
+    _HEARTBEAT_SENTINEL = object()
+    q: "queue.Queue[Any]" = queue.Queue()
+
+    def _worker() -> None:
+        try:
+            for item in gokboru.stream_reply(
+                chat_id=chat_id,
+                user_message=clean_msg,
+                profile_id=pid,
+                notebook_id=body.notebook_id,
+                mode=mode,
+                tier=tier,
+                model_override=model_override,
+                location_label=body.location_label,
+                auto_extract_memory=body.auto_extract_memory,
+            ):
+                q.put(("ev", item))
+        except Exception as exc:
+            q.put(("err", str(exc)))
+        finally:
+            q.put(("end", _HEARTBEAT_SENTINEL))
+
+    try:
+        th = threading.Thread(target=_worker, daemon=True)
+        th.start()
+        while True:
+            try:
+                kind, data = q.get(timeout=8.0)
+            except queue.Empty:
+                # Codespaces / reverse-proxy 60 sn idle kopmasını kesin önleyen canlı SSE nabzı
+                yield ": ping\n\n"
+                continue
+
+            if kind == "end":
+                if terminal_frame is None:
+                    stream_err = "Yanıt akışı tamamlanma onayı olmadan sonlandı."
+                    yield _sse_pack("error", stream_err)
+                else:
+                    if token_chars == 0:
+                        try:
+                            record_friction_signal(
+                                db=database, profile_id=pid, signal_type="empty_reply",
+                                summary="Akış token üretmeden sonlandı", model_used=stream_model,
+                                mode=mode, details={"chat_id": chat_id},
+                            )
+                        except Exception:
+                            pass
+                    yield terminal_frame
+                    # Only a drained terminal frame followed by a clean worker end is success.
+                    stream_ok = True
+                break
+            if kind == "err":
+                stream_ok = False
+                stream_err = redact_stream_text(str(data)).strip() or "Yanıt akışı sırasında beklenmeyen bir teknik sorun oluştu."
+                yield _sse_pack("error", stream_err)
+                break
+
+            event_type, payload = data
+            if terminal_frame is not None:
+                stream_err = "Tamamlanma onayından sonra beklenmeyen akış verisi geldi."
+                yield _sse_pack("error", stream_err)
+                break
+            if event_type == "error":
+                stream_err = redact_stream_text(str(payload)).strip() or "Yanıt akışında teknik sorun oluştu."
+                yield _sse_pack("error", stream_err)
+                break
+            if event_type == "model":
+                stream_model = str(payload or "")
+            elif event_type == "token":
+                token_chars += len(str(payload or ""))
+            elif event_type == "status" and isinstance(payload, dict) and payload.get("tool") == "fallback":
+                yield _fallback_sse_frame(
+                    payload, db=database, profile_id=pid, chat_id=chat_id, mode=mode
+                )
+                continue
+            elif event_type == "done":
+                if (
+                    not isinstance(payload, dict)
+                    or type(payload.get("message_id")) is not int
+                    or not 0 < payload["message_id"] <= 2**53 - 1
+                    or not isinstance(payload.get("final_content"), str)
+                    or not payload["final_content"].strip()
+                ):
+                    stream_err = "Sunucunun tamamlanma onayı geçersiz."
+                    yield _sse_pack("error", stream_err)
+                    break
+                if payload.get("model"):
+                    stream_model = str(payload.get("model"))
+                last_user_id = payload.get("user_message_id")
+                if last_user_id is None:
+                    recent_msgs = database.get_messages(chat_id, limit=4)
+                    for m in reversed(recent_msgs):
+                        if m.get("role") == "user":
+                            last_user_id = m.get("id")
+                            break
+                payload = {**payload, "user_message_id": last_user_id}
+                # Hold the terminal event until the worker has actually finished.
+                terminal_frame = _sse_pack("done", payload)
+                continue
+            yield _sse_pack(event_type, payload)
+    except Exception as exc:
+        stream_ok = False
+        stream_err = redact_stream_text(str(exc)).strip() or "Yanıt akışı sırasında beklenmeyen bir teknik sorun oluştu."
+        yield _sse_pack("error", stream_err)
+    finally:
+        if not stream_ok and not stream_err:
+            stream_err = "Yanıt akışı tamamlanmadan tüketici bağlantısı kapandı."
+        latency_ms = int((time.perf_counter() - t0) * 1000)
+        try:
+            record_turn_metrics(
+                db=database,
+                profile_id=pid,
+                model_used=stream_model,
+                mode=mode,
+                latency_ms=latency_ms,
+                ok=stream_ok,
+                error_summary=stream_err,
+                details={
+                    "chat_id": chat_id,
+                    "token_chars": token_chars,
+                    "tier": tier or "",
+                    "model_override": model_override or "auto",
+                },
+            )
+        except Exception:
+            pass
+
+
 def _resolve_profile(profile_id: Optional[str]) -> str:
     try:
         return validate_profile_id(profile_id)
@@ -872,115 +1012,10 @@ def create_app(
         tier = req_tier if req_tier in VALID_TIERS else None
         model_override = (body.model_override or "").strip() or None
 
-        def event_generator() -> Iterator[str]:
-            t0 = time.perf_counter()
-            stream_model = ""
-            token_chars = 0
-            stream_ok = True
-            stream_err = ""
-            _HEARTBEAT_SENTINEL = object()
-            q: "queue.Queue[Any]" = queue.Queue()
-
-            def _worker() -> None:
-                try:
-                    for item in gokboru.stream_reply(
-                        chat_id=chat_id,
-                        user_message=clean_msg,
-                        profile_id=pid,
-                        notebook_id=body.notebook_id,
-                        mode=mode,
-                        tier=tier,
-                        model_override=model_override,
-                        location_label=body.location_label,
-                        auto_extract_memory=body.auto_extract_memory,
-                    ):
-                        q.put(("ev", item))
-                except Exception as exc:
-                    q.put(("err", str(exc)))
-                finally:
-                    q.put(("end", _HEARTBEAT_SENTINEL))
-
-            th = threading.Thread(target=_worker, daemon=True)
-            th.start()
-
-            try:
-                while True:
-                    try:
-                        kind, data = q.get(timeout=8.0)
-                    except queue.Empty:
-                        # Codespaces / reverse-proxy 60 sn idle kopmasını kesin önleyen canlı SSE nabzı
-                        yield ": ping\n\n"
-                        continue
-
-                    if kind == "end":
-                        break
-                    if kind == "err":
-                        stream_ok = False
-                        stream_err = redact_stream_text(str(data)).strip() or "Yanıt akışı sırasında beklenmeyen bir teknik sorun oluştu."
-                        yield _sse_pack("error", stream_err)
-                        break
-
-                    event_type, payload = data
-                    if event_type == "model":
-                        stream_model = str(payload or "")
-                    elif event_type == "token":
-                        token_chars += len(str(payload or ""))
-                    elif event_type == "status" and isinstance(payload, dict) and payload.get("tool") == "fallback":
-                        yield _fallback_sse_frame(
-                            payload, db=database, profile_id=pid, chat_id=chat_id, mode=mode
-                        )
-                        continue
-                    elif event_type == "done" and isinstance(payload, dict):
-                        if payload.get("model"):
-                            stream_model = str(payload.get("model"))
-                        last_user_id = payload.get("user_message_id")
-                        if last_user_id is None:
-                            recent_msgs = database.get_messages(chat_id, limit=4)
-                            for m in reversed(recent_msgs):
-                                if m.get("role") == "user":
-                                    last_user_id = m.get("id")
-                                    break
-                        payload = {**payload, "user_message_id": last_user_id}
-                        if token_chars == 0:
-                            try:
-                                record_friction_signal(
-                                    db=database,
-                                    profile_id=pid,
-                                    signal_type="empty_reply",
-                                    summary="Akış token üretmeden sonlandı",
-                                    model_used=stream_model,
-                                    mode=mode,
-                                    details={"chat_id": chat_id},
-                                )
-                            except Exception:
-                                pass
-                    yield _sse_pack(event_type, payload)
-            except Exception as exc:
-                stream_ok = False
-                stream_err = redact_stream_text(str(exc)).strip() or "Yanıt akışı sırasında beklenmeyen bir teknik sorun oluştu."
-                yield _sse_pack("error", stream_err)
-            finally:
-                latency_ms = int((time.perf_counter() - t0) * 1000)
-                try:
-                    record_turn_metrics(
-                        db=database,
-                        profile_id=pid,
-                        model_used=stream_model,
-                        mode=mode,
-                        latency_ms=latency_ms,
-                        ok=stream_ok,
-                        error_summary=stream_err,
-                        details={
-                            "chat_id": chat_id,
-                            "token_chars": token_chars,
-                            "tier": tier or "",
-                            "model_override": model_override or "auto",
-                        },
-                    )
-                except Exception:
-                    pass
-
-        return _sse_response(event_generator())
+        return _sse_response(_chat_stream_events(
+            gokboru=gokboru, database=database, body=body, chat_id=chat_id,
+            pid=pid, clean_msg=clean_msg, mode=mode, tier=tier, model_override=model_override,
+        ))
 
     # -------------------------------------------------------------------------
     # BELGE, TAM PDF VE FOTOĞRAF (VISION) YÜKLEME
