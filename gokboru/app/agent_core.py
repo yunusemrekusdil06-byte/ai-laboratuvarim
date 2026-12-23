@@ -556,14 +556,28 @@ def extract_explicit_norm_rule(user_message: str) -> Optional[str]:
     return cleaned[:450]
 
 
+def normalize_chat_mode(mode: str) -> str:
+    if not isinstance(mode, str) or mode.strip().lower() not in VALID_MODES:
+        raise ValueError("Geçersiz sohbet modu.")
+    return mode.strip().lower()
+
+
+def normalize_chat_tier(tier: Optional[str]) -> Optional[str]:
+    if tier is None:
+        return None
+    if not isinstance(tier, str) or tier.strip().lower() not in VALID_TIERS:
+        raise ValueError("Geçersiz katman seçimi.")
+    return tier.strip().lower()
+
+
 def parse_slash_command(
     user_message: str,
     current_mode: str = "fast",
     current_tier: Optional[str] = None,
 ) -> Tuple[str, str, Dict[str, bool], Optional[str]]:
     text = (user_message or "").strip()
-    mode = current_mode if current_mode in VALID_MODES else "fast"
-    tier = current_tier.strip().lower() if (current_tier and current_tier.strip().lower() in VALID_TIERS) else None
+    mode = normalize_chat_mode(current_mode)
+    tier = normalize_chat_tier(current_tier)
     forced: Dict[str, bool] = {}
 
     if text.startswith("/"):
@@ -1392,6 +1406,9 @@ class GokboruAgent:
         now: Optional[datetime] = None,
     ) -> Iterator[Tuple[str, Any]]:
         t_start = time.perf_counter()
+        clean_msg, clean_mode, forced, slash_tier = parse_slash_command(
+            user_message, current_mode=mode, current_tier=tier
+        )
         chat_row = self.db.get_chat(chat_id, profile_id=profile_id)
         if not chat_row:
             raise ValueError("Sohbet bulunamadı.")
@@ -1406,9 +1423,6 @@ class GokboruAgent:
         is_admin = bool(profile_meta.get("is_admin"))
         active_location = (location_label or profile_meta.get("default_city") or "İzmir").strip()
 
-        clean_msg, clean_mode, forced, slash_tier = parse_slash_command(
-            user_message, current_mode=mode, current_tier=tier
-        )
         active_tier = slash_tier or MODE_TO_DEFAULT_TIER.get(clean_mode, "alaz")
         active_override = (model_override or "").strip()
         if active_override.lower() == "auto":
