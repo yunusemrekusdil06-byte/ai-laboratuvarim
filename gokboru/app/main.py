@@ -335,6 +335,29 @@ def _sse_pack(event_type: str, payload: Any) -> str:
     return f"data: {data}\n\n"
 
 
+def _fallback_sse_frame(
+    payload: Dict[str, Any], *, db: DatabaseManager, profile_id: str, chat_id: int, mode: str
+) -> str:
+    """Record the actual fallback context and send the notice even if telemetry fails."""
+    details = {key: payload.get(key) for key in (
+        "tier", "stage", "status_code", "category", "from_model", "to_model"
+    )}
+    details["chat_id"] = chat_id
+    try:
+        record_friction_signal(
+            db=db,
+            profile_id=profile_id,
+            signal_type="provider_fallback",
+            summary=str(payload.get("label") or "Yedek model deneniyor"),
+            model_used=str(payload.get("from_model") or ""),
+            mode=mode,
+            details=details,
+        )
+    except Exception:
+        pass
+    return _sse_pack("status", payload)
+
+
 def _sse_response(events: Iterator[str]) -> StreamingResponse:
     """Keep the SSE stream untransformed by intermediaries."""
     return StreamingResponse(
@@ -902,19 +925,11 @@ def create_app(
                         stream_model = str(payload or "")
                     elif event_type == "token":
                         token_chars += len(str(payload or ""))
-                    elif event_type in ("status", "fallback_silent") and isinstance(payload, dict) and payload.get("tool") == "fallback":
-                        try:
-                            record_friction_signal(
-                                db=database,
-                                profile_id=pid,
-                                signal_type="provider_fallback",
-                                summary=str(payload.get("label") or "Yedek sağlayıcıya geçildi"),
-                                model_used=stream_model,
-                                mode=mode,
-                                details={"chat_id": chat_id, "tier": tier or ""},
-                            )
-                        except Exception:
-                            pass
+                    elif event_type == "status" and isinstance(payload, dict) and payload.get("tool") == "fallback":
+                        yield _fallback_sse_frame(
+                            payload, db=database, profile_id=pid, chat_id=chat_id, mode=mode
+                        )
+                        continue
                     elif event_type == "done" and isinstance(payload, dict):
                         if payload.get("model"):
                             stream_model = str(payload.get("model"))
