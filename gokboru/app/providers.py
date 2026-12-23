@@ -364,6 +364,20 @@ class ProviderError(RuntimeError):
         return cls(_safe_error_message(status), status, retryable_key)
 
 
+@dataclass(frozen=True)
+class FallbackTransition:
+    """Internal same-tier transition; contains no raw provider error text."""
+
+    tier: str
+    from_model: str
+    to_model: str
+    status_code: int
+
+    @property
+    def category(self) -> str:
+        return _error_category(self.status_code)
+
+
 class ProviderRoutingError(RuntimeError):
     def __init__(self, errors: Sequence[str], failures: Sequence[Dict[str, Any]]) -> None:
         super().__init__("Yapay zekâ motoru isteği başarısız oldu: " + " | ".join(errors[:4]))
@@ -1161,7 +1175,13 @@ class ModelRouter:
             prov = self.providers[pid]
             fallback_used = idx > 0
             if fallback_used:
-                yield ("fallback", f"Yedek motora geçildi: {pretty_model_label(model_name)} (birincil hata: {errors[-1][:120]})")
+                failed = failures[-1]
+                yield ("fallback", FallbackTransition(
+                    tier=resolved_tier,
+                    from_model=f"{failed['provider']}/{failed['model']}",
+                    to_model=f"{pid}/{model_name}",
+                    status_code=failed["status_code"],
+                ))
             yield ("model", f"{pid}/{model_name}")
 
             emitted_token = False
