@@ -1869,7 +1869,9 @@ class GokboruAgent:
                 {"role": "user", "content": f"SORU:\n{clean_msg}\n\nBİRİNCİL ANALİZ:\n{draft_text[:6000]}"},
             ]
             try:
-                _, critique = self.router.complete_second_opinion(critic_msgs, primary_provider=primary_prov)
+                _, critique = self.router.complete_second_opinion(
+                    critic_msgs, primary_provider=primary_prov, tier=stream_tier
+                )
             except Exception:
                 # The answer is still the selected-tier draft, not an unverified critic reply.
                 critique = ""
