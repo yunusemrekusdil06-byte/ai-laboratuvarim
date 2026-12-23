@@ -669,6 +669,8 @@ class GeminiProvider(BaseProvider):
                                     continue
                                 if part.get("thought"):
                                     thought_chars += len(txt)
+                                    if not emitted_any_token and max_thought_chars > 0 and thought_chars > max_thought_chars:
+                                        raise ProviderError.safe(499)
                                     if not emitted_any_token and max_thought_sec > 0 and (time.monotonic() - t_start) > max_thought_sec:
                                         raise ProviderError(f"Gemini ({model}) düşünme sınırını aştı.", status_code=499)
                                     if enable_thinking:
@@ -697,10 +699,9 @@ class GeminiProvider(BaseProvider):
                         break
                     raise last_err from None
                 except Exception as exc:
-                    last_err = _safe_provider_error(exc)
-                    if emitted_any_token:
-                        raise last_err from None
-                    break
+                    # A transport/stream failure does not establish a rejected
+                    # credential. Reusing another key could bill the same request twice.
+                    raise _safe_provider_error(exc) from None
 
         raise last_err if last_err is not None else ProviderError.safe(0)
 
@@ -905,6 +906,11 @@ class OpenAICompatibleProvider(BaseProvider):
                             if in_think_tag:
                                 if "</think>" in content:
                                     th, rest = content.split("</think>", 1)
+                                    thought_buf_len += len(th)
+                                    if not emitted_any_token and max_thought_chars > 0 and thought_buf_len > max_thought_chars:
+                                        raise ProviderError.safe(499)
+                                    if not emitted_any_token and max_thought_sec > 0 and (time.monotonic() - t_start) > max_thought_sec:
+                                        raise ProviderError.safe(499)
                                     if th and enable_thinking:
                                         yield ("thought", th)
                                     in_think_tag = False
@@ -913,6 +919,8 @@ class OpenAICompatibleProvider(BaseProvider):
                                         yield ("token", rest)
                                 else:
                                     thought_buf_len += len(content)
+                                    if not emitted_any_token and max_thought_chars > 0 and thought_buf_len > max_thought_chars:
+                                        raise ProviderError.safe(499)
                                     if not emitted_any_token and max_thought_sec > 0 and (time.monotonic() - t_start) > max_thought_sec:
                                         raise ProviderError(f"{model} <think> süre sınırını aştı.", status_code=499)
                                     if enable_thinking:
@@ -937,10 +945,8 @@ class OpenAICompatibleProvider(BaseProvider):
                         break
                     raise last_err from None
                 except Exception as exc:
-                    last_err = _safe_provider_error(exc)
-                    if emitted_any_token:
-                        raise last_err from None
-                    break
+                    # Only an explicit pre-output HTTP 401 may rotate credentials.
+                    raise _safe_provider_error(exc) from None
 
         raise last_err if last_err is not None else ProviderError.safe(0)
 
