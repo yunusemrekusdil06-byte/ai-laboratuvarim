@@ -33,8 +33,8 @@ def error(p, request, status):
 
 
 def success(pid):
-    data = ({"candidates": [{"content": {"parts": [{"text": "Sentetik"}]}}]}
-            if pid == "gemini" else {"choices": [{"delta": {"content": "Sentetik"}}]})
+    data = ({"candidates": [{"content": {"parts": [{"text": "Sentetik"}]}, "finishReason": "STOP"}]}
+            if pid == "gemini" else {"choices": [{"delta": {"content": "Sentetik"}, "finish_reason": "stop"}]})
     return io.BytesIO(("data: " + json.dumps(data) + "\n").encode())
 
 
@@ -211,3 +211,82 @@ def test_router_sanitizes_arbitrary_provider_exception(runtime, monkeypatch):
     events = list(rt.stream_smart(MESSAGES, tier="yalin"))
     assert SECRET not in repr(events)
     assert dict(events)["route_meta"]["failure_details"][0]["category"] == "permission"
+
+
+def response_frames(*chunks):
+    return io.BytesIO(b"".join(
+        b"data: " + (chunk if isinstance(chunk, bytes) else json.dumps(chunk).encode()) + b"\n\n"
+        for chunk in chunks
+    ))
+
+
+def token_chunk(pid, text="Yarım"):
+    return ({"candidates": [{"content": {"parts": [{"text": text}]}}]}
+            if pid == "gemini" else {"choices": [{"delta": {"content": text}}]})
+
+
+def finish_chunk(pid, reason):
+    return ({"candidates": [{"finishReason": reason}]}
+            if pid == "gemini" else {"choices": [{"finish_reason": reason, "delta": {}}]})
+
+
+@pytest.mark.parametrize("pid,model,stop", [
+    ("gemini", "gemini-3.5-flash-lite", "STOP"),
+    ("groq", "qwen/qwen3.8-27b", "stop")])
+def test_provider_explicit_completion_and_usage(runtime, monkeypatch, pid, model, stop):
+    p, rt = runtime
+    usage = ({"usageMetadata": {"candidatesTokenCount": 7}} if pid == "gemini"
+             else {"usage": {"completion_tokens": 7}, "choices": []})
+    monkeypatch.setattr(p.urllib.request, "urlopen", lambda *a, **k:
+                        response_frames(token_chunk(pid), finish_chunk(pid, stop), usage))
+    assert list(rt.providers[pid].stream_chat(MESSAGES, model=model)) == [
+        ("token", "Yarım"), ("usage", {"thought_tokens": 0, "output_tokens": 7})]
+
+
+@pytest.mark.parametrize("pid,model", [
+    ("gemini", "gemini-3.5-flash-lite"), ("groq", "qwen/qwen3.8-27b")])
+@pytest.mark.parametrize("failure", ["eof", "malformed", "embedded_error", "limit", "post_stop"])
+def test_provider_never_accepts_partial_stream(runtime, monkeypatch, pid, model, failure):
+    p, rt = runtime
+    tail = {
+        "eof": [],
+        "malformed": [b'{"broken":'],
+        "embedded_error": [{"error": {"message": SECRET}}],
+        "limit": [finish_chunk(pid, "MAX_TOKENS" if pid == "gemini" else "length")],
+        "post_stop": [finish_chunk(pid, "STOP" if pid == "gemini" else "stop"), token_chunk(pid)],
+    }[failure]
+    monkeypatch.setattr(p.urllib.request, "urlopen", lambda *a, **k:
+                        response_frames(token_chunk(pid), *tail))
+    stream = rt.providers[pid].stream_chat(MESSAGES, model=model)
+    assert next(stream) == ("token", "Yarım")
+    with pytest.raises(p.ProviderError) as caught:
+        list(stream)
+    assert caught.value.status_code == 0
+    assert SECRET not in str(caught.value)
+
+
+def test_done_marker_compatible_but_not_gemini_stop(runtime, monkeypatch):
+    p, rt = runtime
+    monkeypatch.setattr(p.urllib.request, "urlopen", lambda *a, **k:
+                        response_frames(token_chunk("groq"), b"[DONE]"))
+    assert list(rt.groq.stream_chat(MESSAGES, model="qwen/qwen3.8-27b")) == [("token", "Yarım")]
+    monkeypatch.setattr(p.urllib.request, "urlopen", lambda *a, **k:
+                        response_frames(token_chunk("gemini"), b"[DONE]"))
+    with pytest.raises(p.ProviderError):
+        list(rt.gemini.stream_chat(MESSAGES, model="gemini-3.5-flash-lite"))
+
+
+def test_real_adapter_truncated_reply_never_falls_back(runtime, monkeypatch):
+    p, rt = runtime
+    calls = []
+    def reply(request, **kwargs):
+        calls.append(request)
+        return response_frames(token_chunk("groq"))
+    monkeypatch.setattr(p.urllib.request, "urlopen", reply)
+    events = []
+    with pytest.raises(p.ProviderRoutingError):
+        for event in rt.stream_smart(MESSAGES, tier="yalin"):
+            events.append(event)
+    assert len(calls) == 1
+    assert ("token", "Yarım") in events
+    assert not any(kind in ("route_meta", "fallback") for kind, _ in events)
