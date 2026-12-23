@@ -2802,6 +2802,7 @@
         const reader = res.body.getReader();
         const decoder = new TextDecoder('utf-8');
         let buf = '';
+        let completionConfirmed = false;
 
         while (true) {
           const { done, value } = await reader.read();
@@ -2812,6 +2813,7 @@
           for (const ev of parts) {
             const ln = ev.split('\n').find(x => x.startsWith('data:'));
             if (!ln) continue;
+            if (completionConfirmed) throw new Error('Tamamlanma onayından sonra beklenmeyen akış verisi geldi.');
             let p;
             try { p = JSON.parse(ln.slice(5).trim()); } catch (_) { continue; }
 
@@ -2860,12 +2862,14 @@
               schedulePaint();
             } else if (p.type === 'cognition_saved' && p.payload) {
               loadMemories(); loadLessons();
-            } else if (p.type === 'done' && p.payload) {
-              ctx.finalMsgId = p.payload.message_id || null;
-              if (p.payload.user_message_id) userMsgObj.id = p.payload.user_message_id;
-              if (typeof p.payload.final_content === 'string' && p.payload.final_content.trim()) {
-                ctx.fullReply = p.payload.final_content;
+            } else if (p.type === 'done') {
+              if (!p.payload || !Number.isSafeInteger(p.payload.message_id) || p.payload.message_id <= 0
+                  || typeof p.payload.final_content !== 'string' || !p.payload.final_content.trim()) {
+                throw new Error('Sunucunun tamamlanma onayı geçersiz.');
               }
+              ctx.finalMsgId = p.payload.message_id;
+              if (p.payload.user_message_id) userMsgObj.id = p.payload.user_message_id;
+              ctx.fullReply = p.payload.final_content;
               ctx.liveSources = p.payload.sources || [];
               ctx.finalMeta = {
                 ...p.payload,
@@ -2878,12 +2882,17 @@
                 steps: (Array.isArray(p.payload.steps) && p.payload.steps.length) ? p.payload.steps : ctx.steps,
                 norm_saved: p.payload.norm_saved || ctx.liveNormRule,
               };
+              completionConfirmed = true;
             } else if (p.type === 'error') {
               throw new Error(String(p.payload || 'Akış hatası'));
             }
           }
         }
 
+        buf += decoder.decode();
+        if (!completionConfirmed || buf.trim()) {
+          throw new Error('Yanıt akışı tamamlanmadı; sunucunun geçerli tamamlanma onayı alınamadı.');
+        }
         finishLiveStream();
         if (state.activeChatId === chatId) {
           state.messages.push({
@@ -2898,7 +2907,11 @@
         } else {
           showToast('Arka plandaki sohbette yanıt tamamlandı.', 'success');
         }
-        await loadChats();
+        try {
+          await loadChats();
+        } catch (_) {
+          showToast('Yanıt tamamlandı, sohbet listesi yenilenemedi.', 'error');
+        }
       } catch (err) {
         finishLiveStream();
         if (err && err.name === 'AbortError') {
@@ -2908,22 +2921,25 @@
               ? `${ctx.fullReply.trim()}\n\n*(Yanıt durduruldu.)*`
               : '*(Yanıt durduruldu.)*';
             state.messages.push({
-              id: ctx.finalMsgId,
+              id: null,
               role: 'assistant',
               content: partial,
-              meta: { ...ctx.finalMeta, fallback_events: ctx.liveFallbackEvents, thought: ctx.fullThought, steps: ctx.steps, norm_saved: ctx.liveNormRule },
+              meta: { fallback_events: ctx.liveFallbackEvents, thought: ctx.fullThought, steps: ctx.steps, norm_saved: ctx.liveNormRule, tier: activeTier },
             });
             renderWelcomeOrMessages();
           }
         } else if (state.activeChatId === chatId) {
           showToast(err.message || 'Bağlantı kesildi', 'error');
+          const partial = ctx.fullReply.trim();
           state.messages.push({
             id: null,
             role: 'assistant',
-            content: `**Bağlantı/Motor Uyarısı:** ${err.message || 'Akış kesildi'} — alttaki **↻ Tekrar Dene** ile yeniden deneyebilirsin.`,
+            content: `${partial ? partial + '\n\n*(Yanıt akışı tamamlanmadı.)*\n\n' : ''}**Bağlantı/Motor Uyarısı:** ${err.message || 'Akış kesildi'} — alttaki **↻ Tekrar Dene** ile yeniden deneyebilirsin.`,
             meta: { thought: ctx.fullThought, steps: ctx.steps, tier: activeTier, fallback_events: ctx.liveFallbackEvents },
           });
           renderWelcomeOrMessages();
+        } else {
+          showToast('Arka plandaki sohbette yanıt akışı tamamlanmadı.', 'error');
         }
       } finally {
         finishLiveStream();
