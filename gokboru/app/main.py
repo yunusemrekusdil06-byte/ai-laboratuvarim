@@ -12,10 +12,10 @@ Faz 4 — Part 3 Güncellemeleri:
 4. Yönetici kod kilidi, PIN doğrulama, beta telemetri ve kalıcı norm API'leri korunur.
 
 Test Etme:
-    python gokboru/app/main.py
+    python -m pytest tests/contracts/test_app_startup.py
 
 Sunucuyu Başlatma:
-    uvicorn app.main:app --app-dir gokboru --host 0.0.0.0 --port 8000
+    GOKBORU_DB_MODE=production uvicorn app.main:app --app-dir gokboru --host 0.0.0.0 --port 8000
 """
 
 from __future__ import annotations
@@ -24,12 +24,14 @@ import re
 import io
 
 import json
+import os
 import queue
 import threading
 import sqlite3
 import sys
 import time
 import uuid
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
 
@@ -51,6 +53,7 @@ if str(BASE_DIR) not in sys.path:
 
 from app.agent_core import (
     GokboruAgent,
+    _MockModelRouter,
     VALID_MODES,
     VALID_TIERS,
     format_turkish_datetime,
@@ -65,6 +68,7 @@ from app.db import (
     VALID_MEMORY_STATUSES,
     validate_profile_id,
 )
+from app.db_guard import DatabaseGuardError
 from app.manifest_builder import PLATFORM_VERSION, build_manifest_dict
 from app.providers import (
     ModelRouter,
@@ -343,16 +347,41 @@ def create_app(
     agent: Optional[GokboruAgent] = None,
     uploads_dir: Optional[Path] = None,
 ) -> FastAPI:
-    database = db or DatabaseManager(DEFAULT_DB_PATH)
-    router = agent.router if agent is not None else ModelRouter(load_all_env_keys())
-    gokboru = agent or GokboruAgent(db=database, router=router)
+    # Importing this module is inert with respect to DB and provider keys.
+    # Test mode exposes only local health/model/profile routes; all other
+    # routes need separate, scoped mock contracts before being exercised.
+    mode = os.environ.get("GOKBORU_DB_MODE", "").strip()
+    if mode == "test":
+        if type(db) is not DatabaseManager or db._db_guard.mode not in ("test", "memory"):
+            raise DatabaseGuardError("Explicit isolated test database required")
+        db._db_guard.verify(db.db_path)
+        if agent is not None and (
+            agent.db is not db or type(agent.router) is not _MockModelRouter
+            or agent.router.keys
+        ):
+            raise DatabaseGuardError("Test app requires an empty-key mock router and matching DB")
+        database = db
+        router = agent.router if agent is not None else _MockModelRouter()
+        gokboru = agent if agent is not None else GokboruAgent(db=database, router=router)
+    elif mode == "production":
+        if db is not None or agent is not None or uploads_dir is not None:
+            raise DatabaseGuardError("Production app uses canonical dependencies only")
+        database = DatabaseManager(DEFAULT_DB_PATH)
+        router = ModelRouter(load_all_env_keys())
+        gokboru = GokboruAgent(db=database, router=router)
+    else:
+        raise DatabaseGuardError("Explicit test or production mode required")
 
     target_uploads = uploads_dir or UPLOADS_DIR
-    target_uploads.mkdir(parents=True, exist_ok=True)
-    STATIC_DIR.mkdir(parents=True, exist_ok=True)
-    PLOTS_DIR.mkdir(parents=True, exist_ok=True)
+    if mode == "production":
+        target_uploads.mkdir(parents=True, exist_ok=True)
+        STATIC_DIR.mkdir(parents=True, exist_ok=True)
+        PLOTS_DIR.mkdir(parents=True, exist_ok=True)
 
-    api = FastAPI(title="GÖKBÖRÜ AI", version=PLATFORM_VERSION)
+    api = FastAPI(title="GÖKBÖRÜ AI", version=PLATFORM_VERSION,
+                  docs_url=None if mode == "test" else "/docs",
+                  redoc_url=None if mode == "test" else "/redoc",
+                  openapi_url=None if mode == "test" else "/openapi.json")
     api.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -360,16 +389,18 @@ def create_app(
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    api.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-
     api.state.db = database
     api.state.agent = gokboru
     api.state.router = router
-    try:
-        from app.faz5_routes import register_faz5_routes
-    except ImportError:
-        from faz5_routes import register_faz5_routes  # type: ignore
-    register_faz5_routes(api)
+    api.state.execution_mode = mode
+
+    if mode == "production":
+        api.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+        try:
+            from app.faz5_routes import register_faz5_routes
+        except ImportError:
+            from faz5_routes import register_faz5_routes  # type: ignore
+        register_faz5_routes(api)
 
     # -------------------------------------------------------------------------
     # ARAYÜZ, SAĞLIK, MODELLER, MANİFESTO VE PWA
@@ -434,6 +465,7 @@ def create_app(
         avail = router.list_available_models() if hasattr(router, "list_available_models") else []
         return {
             "status": "ok",
+            "execution_mode": mode,
             "version": PLATFORM_VERSION,
             "phase": "v4-dalga1",
             "manifest_ready": True,
@@ -471,6 +503,17 @@ def create_app(
     @api.get("/api/profiles")
     def get_profiles() -> Dict[str, Any]:
         return {"profiles": database.list_profiles()}
+
+    if mode == "test":
+        # Exact path and method allowlist. No static files, PDF/media/voice,
+        # arbitrary code tools, mutations, manifest inspection or live routes.
+        allowed = {"/api/health", "/api/models", "/api/profiles"}
+        api.router.routes[:] = [
+            route for route in api.router.routes
+            if getattr(route, "path", None) in allowed
+            and getattr(route, "methods", None) == {"GET"}
+        ]
+        return api
 
     # -------------------------------------------------------------------------
     # ÇOKLU KULLANICI YÖNETİMİ VE PIN KİLİDİ
@@ -1515,7 +1558,20 @@ def create_app(
     return api
 
 
-app = create_app()
+@lru_cache(maxsize=1)
+def _production_app() -> FastAPI:
+    return create_app()
+
+
+def __getattr__(name: str) -> Any:
+    """Keep uvicorn app.main:app compatible without opening a DB on import."""
+    if name != "app":
+        raise AttributeError(name)
+    if os.environ.get("GOKBORU_DB_MODE", "").strip() != "production":
+        raise DatabaseGuardError("Default ASGI app requires explicit production mode")
+    application = _production_app()
+    application.state.db._db_guard.verify(application.state.db.db_path)
+    return application
 
 
 # =============================================================================
@@ -1595,4 +1651,7 @@ def _run_self_tests() -> None:
 
 
 if __name__ == "__main__":
-    _run_self_tests()
+    raise SystemExit(
+        "Legacy full-route self-test is not isolated. "
+        "Run pytest tests/contracts/test_app_startup.py instead."
+    )
