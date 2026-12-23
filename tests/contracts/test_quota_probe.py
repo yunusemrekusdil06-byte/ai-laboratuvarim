@@ -117,3 +117,39 @@ def test_missing_clients_produce_unknown(monkeypatch):
     assert snapshot["openai"]["status"] == "unavailable"
     assert all(x["status"] == "unavailable" for x in snapshot["agy"].values())
     assert "private path" not in q.json.dumps(snapshot)
+
+
+@pytest.mark.parametrize("failure,code", [
+    (FileNotFoundError("secret"), "cli_not_found"),
+    (q.subprocess.TimeoutExpired("secret", 90), "timeout"),
+    (q.subprocess.CalledProcessError(1, "secret"), "cli_nonzero_exit"),
+    (PermissionError("secret"), "cli_execution_error"),
+])
+def test_agy_safe_diagnostics(monkeypatch, failure, code):
+    async def fake(cwd):
+        return {"rateLimits":bucket()}
+    def fail(*a, **kw):
+        assert kw["timeout"] == 90
+        raise failure
+    monkeypatch.setattr(q,"codex_result",fake)
+    monkeypatch.setattr(q.time,"time",lambda:NOW)
+    monkeypatch.setattr(q.subprocess,"run",fail)
+    result = q.collect()
+    assert result["agy_diagnostic"] == code
+    assert result["model_execution_authorized"] is False
+    assert "secret" not in q.json.dumps(result)
+
+
+def test_agy_unknown_output_not_forwarded(monkeypatch):
+    async def fake(cwd):
+        return {"rateLimits":bucket()}
+    monkeypatch.setattr(q,"codex_result",fake)
+    monkeypatch.setattr(q.time,"time",lambda:NOW)
+    monkeypatch.setattr(q.subprocess,"run",lambda *a,**k: q.subprocess.CompletedProcess(a,0,"SECRET_RAW"))
+    result = q.collect()
+    assert result["agy_diagnostic"] == "unrecognized_or_invalid_quota_output"
+    assert "SECRET_RAW" not in q.json.dumps(result)
+
+
+def test_agy_indented_table():
+    assert q.agy_windows("\n".join("  "+row for row in AGY.splitlines()),NOW) == q.agy_windows(AGY,NOW)
