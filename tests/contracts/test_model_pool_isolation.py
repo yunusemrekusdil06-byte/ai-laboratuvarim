@@ -212,3 +212,72 @@ def test_failed_route_clears_old_metadata(router):
     with pytest.raises(RuntimeError, match="kun"):
         list(rt.stream_smart(MESSAGES, tier="kun"))
     assert rt.last_route_meta == {}
+
+
+@pytest.mark.parametrize("tier", POOLS)
+def test_critic_calls_only_independent_provider_in_selected_tier(router, monkeypatch, tier):
+    _, rt = router
+    primary, _ = rt.plan_candidate_chain(MESSAGES, tier=tier)[0]
+    calls = []
+    for pid, provider in rt.providers.items():
+        def reply(*, model, _pid=pid, **kwargs):
+            calls.append((_pid, model, kwargs["max_tokens"]))
+            return "Sentetik eleştiri"
+        monkeypatch.setattr(provider, "complete_chat", reply)
+    model, text = rt.complete_second_opinion(MESSAGES, primary_provider=primary, tier=tier)
+    assert text == "Sentetik eleştiri"
+    assert calls and len(calls) == 1
+    assert calls[0][:2] in POOLS[tier]
+    assert calls[0][0] != primary
+    assert model == "/".join(calls[0][:2])
+    assert calls[0][2] <= 2048
+
+
+def test_critic_does_not_use_primary_or_lower_tier_when_independent_unavailable(router, monkeypatch):
+    _, rt = router
+    rt.providers.pop("openrouter")
+    calls = []
+    for pid, provider in rt.providers.items():
+        def reply(*, model, _pid=pid, **kwargs):
+            calls.append((_pid, model))
+            return "Unwanted"
+        monkeypatch.setattr(provider, "complete_chat", reply)
+    assert rt.complete_second_opinion(MESSAGES, primary_provider="nvidia", tier="kun") == ("", "")
+    assert calls == []
+
+
+def test_background_uses_configured_context_guard_and_yalin_budget(router, monkeypatch):
+    _, rt = router
+    calls = []
+    for pid, provider in rt.providers.items():
+        def reply(*, model, _pid=pid, **kwargs):
+            calls.append((_pid, model, kwargs["max_tokens"]))
+            return "Sentetik"
+        monkeypatch.setattr(provider, "complete_chat", reply)
+    assert rt.complete_background([{"role": "user", "content": "x" * 20000}], max_tokens=99999) == "Sentetik"
+    assert calls == [("gemini", "gemini-3.5-flash-lite", 4096)]
+
+
+def test_code_expert_respects_configured_output_cap(router, monkeypatch):
+    _, rt = router
+    calls = []
+    for pid, provider in rt.providers.items():
+        def reply(*, model, _pid=pid, **kwargs):
+            calls.append((_pid, model, kwargs["max_tokens"]))
+            return "Sentetik"
+        monkeypatch.setattr(provider, "complete_chat", reply)
+    assert rt.complete_code_expert(MESSAGES, max_tokens=99999) == "Sentetik"
+    assert calls == [("groq", "openai/gpt-oss-120b", 16384)]
+
+
+def test_auxiliary_routes_preserve_answer_diagnostics(router, monkeypatch):
+    _, rt = router
+    rt.last_skipped_candidates = [{"provider": "synthetic", "reason": "prior"}]
+    rt.last_route_meta = {"tier": "kun", "model": "synthetic"}
+    for provider in rt.providers.values():
+        monkeypatch.setattr(provider, "complete_chat", Mock(return_value="Sentetik"))
+    rt.complete_background(MESSAGES)
+    rt.complete_code_expert(MESSAGES)
+    rt.complete_second_opinion(MESSAGES, tier="alaz", primary_provider="groq")
+    assert rt.last_skipped_candidates == [{"provider": "synthetic", "reason": "prior"}]
+    assert rt.last_route_meta == {"tier": "kun", "model": "synthetic"}
