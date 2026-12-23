@@ -335,6 +335,19 @@ def _sse_pack(event_type: str, payload: Any) -> str:
     return f"data: {data}\n\n"
 
 
+def _sse_response(events: Iterator[str]) -> StreamingResponse:
+    """Keep the SSE stream untransformed by intermediaries."""
+    return StreamingResponse(
+        events,
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
 def _resolve_profile(profile_id: Optional[str]) -> str:
     try:
         return validate_profile_id(profile_id)
@@ -952,15 +965,7 @@ def create_app(
                 except Exception:
                     pass
 
-        return StreamingResponse(
-            event_generator(),
-            media_type="text/event-stream",
-            headers={
-                "Cache-Control": "no-cache",
-                "Connection": "keep-alive",
-                "X-Accel-Buffering": "no",
-            },
-        )
+        return _sse_response(event_generator())
 
     # -------------------------------------------------------------------------
     # BELGE, TAM PDF VE FOTOĞRAF (VISION) YÜKLEME
