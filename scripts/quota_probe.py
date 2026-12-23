@@ -55,39 +55,74 @@ def codex_windows(result, now):
     return limits
 
 
-def agy_windows(text, now):
-    """Parse only the observed official CLI text table, not guessed JSON fields."""
+def agy_details(text, now):
+    """Only trusted row identities and quota fields leave this parser."""
     if not isinstance(text, str) or len(text) > 65536:
         raise ValueError("invalid response")
     results = {group: {} for group in GROUPS}
-    for line in text.splitlines():
-        line = line.strip()
+    reasons = {group: {} for group in GROUPS}
+    unknown_rows = 0
+    unknown_shapes = []
+    value_shapes = {group: {} for group in GROUPS}
+    def shape(line):
+        return {"group": next((g for g in GROUPS if g in line), None),
+                "window": next((n for label, n in WINDOWS.items() if label in line), None),
+                "has_percent": bool(re.search(r"\d+%", line)),
+                "has_iso_date": bool(re.search(r"\d{4}-\d{2}-\d{2}", line)),
+                "has_disabled": "disabled" in line.lower()}
+    for raw in text.splitlines():
+        # Terminal color escapes have no semantic meaning.
+        line = re.sub(r"\x1b\[[0-9;]*m", "", raw).strip()
         if line in ("", "Quota:"):
             continue
         match = re.fullmatch(
             r"(Gemini Models|Claude and GPT models)\s+"
-            r"(Weekly Limit Remaining|Five Hour Limit Remaining)\s+"
-            r"(\d{1,3})%\s+(\d{4}-\d\d-\d\d \d\d:\d\d) UTC\s*", line)
+            r"(Weekly Limit Remaining|Five Hour Limit Remaining)\s+(.+)", line)
         if not match:
-            # A disabled or count-based limit is not an authorization.
-            disabled = re.fullmatch(
-                r"(Gemini Models|Claude and GPT models)\s+"
-                r"(Weekly Limit Remaining|Five Hour Limit Remaining)\s+disabled\s*", line)
-            if not disabled:
-                raise ValueError("unknown AGY quota row")
-            group, label = disabled.groups()
-            entry = None
-        else:
-            group, label, remaining, reset = match.groups()
-            epoch = int(datetime.strptime(reset, "%Y-%m-%d %H:%M").replace(
-                tzinfo=timezone.utc).timestamp())
-            entry = window(int(remaining), epoch, now)
+            unknown_rows += 1
+            if len(unknown_shapes) < 12:
+                unknown_shapes.append(shape(line))
+            continue
+        group, label, value = match.groups()
         name = WINDOWS[label]
-        if name in results[group]:
-            raise ValueError("duplicate quota window")
-        results[group][name] = entry
-    return {g: v if set(v) == set(WINDOWS.values()) and all(v.values()) else None
-            for g, v in results.items()}
+        if name in reasons[group]:
+            reasons[group][name] = "duplicate"
+            results[group].pop(name, None)
+            continue
+        if value.strip().lower() == "disabled":
+            reasons[group][name] = "disabled"
+            continue
+        fields = re.fullmatch(
+            r"(\d{1,3}(?:\.\d+)?)%\s+"
+            r"(\d{4}-\d\d-\d\d[ T]\d\d:\d\d(?::\d\d)?)"
+            r"(?: UTC|Z|\+00:00)", value.strip())
+        if fields is None:
+            reasons[group][name] = "unknown_value_format"
+            value_shapes[group][name] = shape(value)
+            continue
+        remaining, reset = fields.groups()
+        try:
+            epoch = int(datetime.fromisoformat(reset).replace(
+                tzinfo=timezone.utc).timestamp())
+            results[group][name] = window(float(remaining), epoch, now)
+        except (ValueError, OverflowError):
+            reasons[group][name] = "invalid_or_expired"
+        else:
+            reasons[group][name] = "measured"
+    for group in GROUPS:
+        for name in WINDOWS.values():
+            reasons[group].setdefault(name, "missing")
+    # Unrecognized nonempty rows could be additional applicable limits.
+    # Never treat an unrecognized table as a complete measurement.
+    complete = {g: v if not unknown_rows and set(v) == set(WINDOWS.values())
+                and all(reason == "measured" for reason in reasons[g].values())
+                else None for g, v in results.items()}
+    return complete, {"rows": reasons, "unrecognized_row_count": unknown_rows,
+                      "unrecognized_shapes": unknown_shapes, "value_shapes": value_shapes}
+
+
+def agy_windows(text, now):
+    return agy_details(text, now)[0]
 
 
 def status(limits):
@@ -143,7 +178,7 @@ async def codex_result(cwd):
 
 
 def collect():
-    snapshot = {"version": 2, "openai": status(None),
+    snapshot = {"version": 3, "openai": status(None),
                 "agy_diagnostic": "not_measured",
                 "agy": {g: status(None) for g in GROUPS},
                 "extra_credit_disabled_verified": False,
@@ -159,10 +194,13 @@ def collect():
                                     cwd=cwd, env=environment(), stdin=subprocess.DEVNULL,
                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                     timeout=AGY_TIMEOUT, check=True, text=True)
-            limits = agy_windows(result.stdout, int(time.time()))
+            limits, details = agy_details(result.stdout, int(time.time()))
+            snapshot["agy_details"] = details
             snapshot["agy"] = {g: status(limits[g]) for g in GROUPS}
             snapshot["agy_diagnostic"] = (
-                "complete" if all(limits.values()) else "missing_or_disabled_window")
+                "complete" if all(limits.values()) else
+                "unrecognized_or_invalid_quota_output" if details["unrecognized_row_count"]
+                else "missing_or_disabled_window")
         except FileNotFoundError:
             snapshot["agy_diagnostic"] = "cli_not_found"
         except subprocess.TimeoutExpired:
