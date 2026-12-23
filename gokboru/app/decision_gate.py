@@ -24,9 +24,9 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 try:
-    from app.providers import load_all_env_keys
+    from app.providers import ApiKeyPool, ProviderError, _handle_http_error, load_all_env_keys
 except ImportError:
-    from providers import load_all_env_keys
+    from providers import ApiKeyPool, ProviderError, _handle_http_error, load_all_env_keys
 
 
 DECISIONS_URL = "https://generativelanguage.googleapis.com/v1beta/decisions"
@@ -57,18 +57,24 @@ class GeminiDecisionGate:
         raw_api_keys: Optional[str] = None,
         model: str = DEFAULT_DECISION_MODEL,
         timeout: float = 8.0,
+        *,
+        key_pool: Optional[ApiKeyPool] = None,
     ) -> None:
-        raw = raw_api_keys if raw_api_keys is not None else load_all_env_keys().get("GEMINI_API_KEY", "")
-        self.keys: List[str] = [
-            k.strip() for k in str(raw or "").split(",")
-            if k.strip() and k.strip().lower() not in ("test", "dummy", "none")
-        ]
+        if key_pool is not None and raw_api_keys is not None:
+            raise ValueError("Specify only one DecisionGate credential source.")
+        if key_pool is None:
+            raw = raw_api_keys if raw_api_keys is not None else load_all_env_keys().get("GEMINI_API_KEY", "")
+            key_pool = ApiKeyPool(",".join(
+                k.strip() for k in str(raw or "").split(",")
+                if k.strip() and k.strip().lower() not in ("test", "dummy", "none")
+            ))
+        self.key_pool = key_pool
         self.model = model
         self.timeout = float(timeout)
 
     @property
     def enabled(self) -> bool:
-        return len(self.keys) > 0
+        return self.key_pool.enabled
 
     def evaluate(
         self,
@@ -96,8 +102,11 @@ class GeminiDecisionGate:
             ensure_ascii=False,
         ).encode("utf-8")
 
+        keys = [k for k in self.key_pool.iter_keys() if k.lower() not in ("test", "dummy", "none")]
+        if not keys:
+            return GateResult(ok=False, error=str(ProviderError.safe(self.key_pool.unavailable_status())))
         last_err = ""
-        for key in self.keys[:2]:
+        for key in keys[:2]:
             t0 = time.perf_counter()
             req = urllib.request.Request(
                 DECISIONS_URL,
@@ -113,15 +122,19 @@ class GeminiDecisionGate:
                 with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                     raw_data = json.loads(resp.read().decode("utf-8"))
                 dt_ms = int((time.perf_counter() - t0) * 1000)
-                answers = raw_data.get("answers") or {}
+                if not isinstance(raw_data, dict) or not isinstance(raw_data.get("answers"), dict):
+                    return GateResult(ok=False, error="decision_invalid_response")
+                answers = raw_data["answers"]
                 scores: Dict[str, float] = {}
-                for qid, ans in answers.items():
-                    if isinstance(ans, dict) and "noul" in ans:
-                        try:
-                            scores[qid] = round(float(ans["noul"]), 4)
-                        except (TypeError, ValueError):
-                            scores[qid] = 0.0
+                for qid in q_payload:
+                    ans = answers.get(qid)
+                    value = ans.get("noul") if isinstance(ans, dict) else None
+                    if type(value) not in (int, float) or not 0 <= value <= 1:
+                        return GateResult(ok=False, error="decision_invalid_response")
+                    scores[qid] = float(value)
                 usage = raw_data.get("usage") or {}
+                if not isinstance(usage, dict):
+                    return GateResult(ok=False, error="decision_invalid_response")
                 return GateResult(
                     ok=bool(scores),
                     scores=scores,
@@ -129,14 +142,15 @@ class GeminiDecisionGate:
                     input_tokens=int(usage.get("total_input_tokens") or usage.get("total_tokens") or 0),
                 )
             except urllib.error.HTTPError as exc:
-                err_txt = exc.read().decode("utf-8", errors="ignore")[:220]
-                last_err = f"HTTP {exc.code}: {err_txt}"
-                if exc.code in (429, 503):
+                safe = _handle_http_error(self.key_pool, key, exc)
+                last_err = str(safe)
+                if safe.retryable_key:
                     continue
                 break
-            except Exception as exc:
-                last_err = str(exc)
-                continue
+            except Exception:
+                # Transport and response errors do not establish a bad credential.
+                last_err = str(ProviderError.safe(0))
+                break
 
         return GateResult(ok=False, error=last_err or "decision_api_failed")
 
