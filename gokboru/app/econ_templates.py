@@ -423,11 +423,6 @@ def build_template_matplotlib_code(template_id: str, params: Dict[str, Any], pro
     if template_id == "edgeworth":
         Wx, Wy, al, be, wxa, wya = params["Wx"], params["Wy"], params["alpha"], params["beta"], params["wx_a"], params["wy_a"]
         xe, ye, px = proof["x_eq"], proof["y_eq"], proof["px_py"]
-        e_xytext = f"({max(1.0, qs - 4.2):.2f}, {ps + 13.0:.2f})" if is_lr else f"({qs + 1.5:.2f}, {ps + 8.5:.2f})"
-        dwl_xytext = f"({qc + 0.6:.2f}, {pc + 18.0:.2f})" if is_lr else f"({qc + 0.6:.2f}, {pc + 18.5:.2f})"
-        atc_min_xytext = f"({qmin - 0.5:.2f}, {max(5.5, atcmin - 20.0):.2f})"
-        mr_mc_xytext = f"({max(1.2, qs - 3.6):.2f}, {max(4.5, mcs - 16.5):.2f})"
-        lbl_bbox = "dict(boxstyle='round,pad=0.18', facecolor='#FFFFFF', edgecolor='none', alpha=0.86)"
         return (
             "import numpy as np\nimport matplotlib.pyplot as plt\n"
             "fig, ax = plt.subplots(figsize=(7.6, 6.8), dpi=180, facecolor='#FFFFFF')\nax.set_facecolor('#FFFFFF')\n"
