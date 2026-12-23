@@ -290,3 +290,66 @@ def test_real_adapter_truncated_reply_never_falls_back(runtime, monkeypatch):
     assert len(calls) == 1
     assert ("token", "Yarım") in events
     assert not any(kind in ("route_meta", "fallback") for kind, _ in events)
+
+
+@pytest.mark.parametrize("pid,model", [
+    ("gemini", "gemini-3.5-flash-lite"), ("groq", "qwen/qwen3.8-27b")])
+@pytest.mark.parametrize("failure,status", [("transport", 0), ("malformed", 0), ("empty", 204)])
+def test_non_auth_failure_does_not_repeat_generation_with_another_key(runtime, monkeypatch, pid, model, failure, status):
+    p, rt = runtime
+    calls = []
+
+    def reply(request, **kw):
+        calls.append(request)
+        if failure == "transport":
+            raise OSError(SECRET)
+        if failure == "malformed":
+            return response_frames(b'{"broken":')
+        return response_frames(finish_chunk(pid, "STOP" if pid == "gemini" else "stop"))
+
+    monkeypatch.setattr(p.urllib.request, "urlopen", reply)
+    with pytest.raises(p.ProviderError) as caught:
+        list(rt.providers[pid].stream_chat(MESSAGES, model=model))
+    assert caught.value.status_code == status
+    assert len(calls) == 1
+    assert rt.providers[pid].key_pool.healthy_count() == 2
+    assert SECRET not in str(caught.value)
+
+
+@pytest.mark.parametrize("format,pid,model", [
+    ("gemini", "gemini", "gemini-3.5-flash-lite"),
+    ("reasoning", "groq", "qwen/qwen3.8-27b"),
+    ("inline_split", "groq", "qwen/qwen3.8-27b"),
+    ("inline_closed", "groq", "qwen/qwen3.8-27b"),
+])
+@pytest.mark.parametrize("over_limit", [False, True])
+def test_thought_char_limit_all_supported_formats(runtime, monkeypatch, format, pid, model, over_limit):
+    p, rt = runtime
+    calls = []
+    first, second = "abc", "defg" if over_limit else "def"
+    if format == "gemini":
+        chunks = [{"candidates": [{"content": {"parts": [{"thought": True, "text": text}]}}]}
+                  for text in (first, second)]
+    elif format == "reasoning":
+        chunks = [{"choices": [{"delta": {"reasoning_content": text}}]} for text in (first, second)]
+    elif format == "inline_split":
+        chunks = [token_chunk(pid, "<think>" + first), token_chunk(pid, second), token_chunk(pid, "</think>")]
+    else:
+        chunks = [token_chunk(pid, "<think>" + first), token_chunk(pid, second + "</think>")]
+    chunks += [token_chunk(pid, "Sonuç"), finish_chunk(pid, "STOP" if pid == "gemini" else "stop")]
+
+    def reply(request, **kw):
+        calls.append(request)
+        return response_frames(*chunks)
+
+    monkeypatch.setattr(p.urllib.request, "urlopen", reply)
+    stream = rt.providers[pid].stream_chat(MESSAGES, model=model,
+                  enable_thinking=True, max_thought_chars=6, max_thought_sec=0)
+    if over_limit:
+        with pytest.raises(p.ProviderError) as caught:
+            list(stream)
+        assert caught.value.status_code == 499
+    else:
+        assert ("token", "Sonuç") in list(stream)
+    assert len(calls) == 1
+    assert rt.providers[pid].key_pool.healthy_count() == 2
