@@ -2371,6 +2371,44 @@
       return String(text || '').replace(LIVE_TOOLJSON_RE, '').replace(LIVE_SECRET_RE, '[gizli-anahtar]');
     }
 
+    function gbSafeFallbackModel(value) {
+      return typeof value === 'string' && /^[a-zA-Z0-9@._:/-]{1,512}$/.test(value)
+        && value.includes('/') && gbSanitizeLive(value) === value ? value : '';
+    }
+
+    function gbNormalizeFallback(value) {
+      if (!value || value.tool !== 'fallback' || typeof value.tier !== 'string' || !Object.hasOwn(TIER_META, value.tier)) return null;
+      const stages = ['reply', 'council_draft', 'council_synthesis'];
+      if (!stages.includes(value.stage)) return null;
+      const code = value.status_code;
+      if (!Number.isInteger(code) || !(code === 0 || code === 204 || (code >= 400 && code <= 599))) return null;
+      const fromModel = gbSafeFallbackModel(value.from_model);
+      const toModel = gbSafeFallbackModel(value.to_model);
+      if (!fromModel || !toModel) return null;
+      return { tool: 'fallback', tier: value.tier, stage: value.stage, status_code: code,
+        from_model: fromModel, to_model: toModel };
+    }
+
+    function renderFallbackNotices(events, finalModel = '') {
+      const notices = (Array.isArray(events) ? events : []).map(gbNormalizeFallback).filter(Boolean);
+      if (!notices.length) return '';
+      const causes = { 0: 'Bağlantı veya aktarım hatası', 204: 'Boş model yanıtı',
+        400: 'Geçersiz istek', 401: 'Kimlik doğrulama başarısız', 402: 'Ödeme veya hesap limiti',
+        403: 'Erişim veya yetki reddedildi', 422: 'Geçersiz istek parametresi',
+        429: 'Hız veya kota sınırı', 499: 'Muhakeme sınırı', 503: 'Geçici hizmet sorunu' };
+      const stages = { reply: 'Yanıt', council_draft: 'Konsey taslağı', council_synthesis: 'Konsey sentezi' };
+      const model = gbSafeFallbackModel(finalModel);
+      return `<div class="mb-2.5 px-3 py-2 rounded-2xl bg-surface border border-amber-400/30 text-xs text-zinc-200 break-words">
+        ${notices.map(n => {
+          const cause = causes[n.status_code] || 'HTTP hatası';
+          const code = n.status_code >= 400 ? `HTTP ${n.status_code}: ` : '';
+          return `<div class="mb-1"><span class="font-semibold text-amber-300">${escapeHtml(TIER_META[n.tier].label)} · ${stages[n.stage]}: ${code}${cause}</span>
+            <div>Yedek motor denemesi: ${escapeHtml(n.from_model)} → ${escapeHtml(n.to_model)}</div></div>`;
+        }).join('')}
+        ${model ? `<div class="mt-1 text-zinc-300">Yanıtı üreten gerçek model: ${escapeHtml(model)}</div>` : ''}
+      </div>`;
+    }
+
     function gbCleanStageLabel(raw) {
       const s = gbSanitizeLive(raw || '').replace(/\s+/g, ' ').trim();
       if (!s || LIVE_ENGINE_LEAK_RE.test(s)) return 'Düşünüyor...';
@@ -2448,6 +2486,7 @@
           <div class="w-7 h-7 rounded-xl bg-surface border border-sky-400/40 flex items-center justify-center shrink-0 mt-1 text-sky-300 text-xs font-bold animate-pulse gb-no-select">G</div>
           <div class="flex-1 min-w-0 text-sm sm:text-[15px]">
             <div id="liveNormArea_${chatId}"></div>
+            <div id="liveFallbackArea_${chatId}" aria-live="polite"></div>
             <div id="liveGeminiTicker_${chatId}" class="gb-live-single-row mb-2 gb-no-select select-none">
               <span class="gb-sq8" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
               <span id="liveGeminiStageText_${chatId}" class="gb-stage-text truncate text-xs text-zinc-300/90 min-w-0">Düşünüyor...</span>
@@ -2461,6 +2500,11 @@
 
       const normEl = document.getElementById(`liveNormArea_${chatId}`);
       if (normEl && ctx.liveNormRule) normEl.innerHTML = renderNormSavedBanner(ctx.liveNormRule);
+      const fallbackEl = document.getElementById(`liveFallbackArea_${chatId}`);
+      if (fallbackEl) {
+        const notices = renderFallbackNotices(ctx.liveFallbackEvents);
+        if (fallbackEl.innerHTML !== notices) fallbackEl.innerHTML = notices;
+      }
 
       const stageEl = document.getElementById(`liveGeminiStageText_${chatId}`);
       if (stageEl) {
@@ -2548,6 +2592,7 @@
             <div class="w-7 h-7 rounded-xl bg-surface border border-sky-400/35 flex items-center justify-center shrink-0 mt-1 text-sky-300 text-xs font-bold gb-no-select select-none">G</div>
             <div class="flex-1 min-w-0 text-sm sm:text-[15px]">
               ${renderNormSavedBanner(meta.norm_saved)}
+              ${renderFallbackNotices(meta.fallback_events, meta.raw_model)}
               <div class="gb-no-select select-none">${renderToolBadgesHtml(meta.tools, [])}</div>
               ${renderThoughtAccordion(meta.thought)}
               ${inlineUsed ? '' : renderPythonPlotsHtml(plotsArr, '', false)}
@@ -2677,6 +2722,7 @@
         liveInlinePlots: true,
         livePyCode: '',
         liveNormRule: null,
+        liveFallbackEvents: [],
         liveSources: [],
         finalMeta: { tools: [], sources: [], tier: activeTier },
         finalMsgId: null,
@@ -2780,13 +2826,16 @@
               showToast('✓ Kalıcı kural kaydedildi.', 'success');
               loadLessons();
               schedulePaint();
-            } else if (p.type === 'status' && p.payload?.label) {
-              const lbl = String(p.payload.label);
-              if (!lbl.toLowerCase().includes('yedek motor')) {
-                ctx.currentStatus = gbCleanStageLabel(lbl);
-                ctx.lastStepAt = performance.now();
+            } else if (p.type === 'status' && p.payload?.tool === 'fallback') {
+              const notice = gbNormalizeFallback(p.payload);
+              if (notice) {
+                ctx.liveFallbackEvents.push(notice);
                 schedulePaint();
               }
+            } else if (p.type === 'status' && p.payload?.label) {
+              ctx.currentStatus = gbCleanStageLabel(p.payload.label);
+              ctx.lastStepAt = performance.now();
+              schedulePaint();
             } else if (p.type === 'step' && p.payload?.label) {
               const sp = p.payload;
               const safeLbl = gbCleanStageLabel(sp.label);
@@ -2820,6 +2869,8 @@
               ctx.liveSources = p.payload.sources || [];
               ctx.finalMeta = {
                 ...p.payload,
+                fallback_events: Array.isArray(p.payload.fallback_events)
+                  ? p.payload.fallback_events : ctx.liveFallbackEvents,
                 tier: activeTier,
                 plots: p.payload.plots || ctx.livePlots,
                 python_code: p.payload.python_code || ctx.livePyCode,
@@ -2839,7 +2890,7 @@
             id: ctx.finalMsgId,
             role: 'assistant',
             content: ctx.fullReply || 'Yanıt üretilemedi.',
-            meta: ctx.finalMeta,
+            meta: { ...ctx.finalMeta, fallback_events: ctx.finalMeta.fallback_events || ctx.liveFallbackEvents },
           });
           renderWelcomeOrMessages();
           scrollToBottom(false, false);
@@ -2860,7 +2911,7 @@
               id: ctx.finalMsgId,
               role: 'assistant',
               content: partial,
-              meta: { ...ctx.finalMeta, thought: ctx.fullThought, steps: ctx.steps, norm_saved: ctx.liveNormRule },
+              meta: { ...ctx.finalMeta, fallback_events: ctx.liveFallbackEvents, thought: ctx.fullThought, steps: ctx.steps, norm_saved: ctx.liveNormRule },
             });
             renderWelcomeOrMessages();
           }
@@ -2870,7 +2921,7 @@
             id: null,
             role: 'assistant',
             content: `**Bağlantı/Motor Uyarısı:** ${err.message || 'Akış kesildi'} — alttaki **↻ Tekrar Dene** ile yeniden deneyebilirsin.`,
-            meta: { thought: ctx.fullThought, steps: ctx.steps, tier: activeTier },
+            meta: { thought: ctx.fullThought, steps: ctx.steps, tier: activeTier, fallback_events: ctx.liveFallbackEvents },
           });
           renderWelcomeOrMessages();
         }
