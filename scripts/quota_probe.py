@@ -16,6 +16,7 @@ GROUPS = ("Gemini Models", "Claude and GPT models")
 WINDOWS = {"Five Hour Limit Remaining": "five_hour", "Weekly Limit Remaining": "weekly"}
 DURATIONS = {300: "five_hour", 10080: "weekly"}
 TIMEOUT = 45
+AGY_TIMEOUT = 90
 
 
 def environment():
@@ -60,7 +61,8 @@ def agy_windows(text, now):
         raise ValueError("invalid response")
     results = {group: {} for group in GROUPS}
     for line in text.splitlines():
-        if line.strip() in ("", "Quota:"):
+        line = line.strip()
+        if line in ("", "Quota:"):
             continue
         match = re.fullmatch(
             r"(Gemini Models|Claude and GPT models)\s+"
@@ -141,7 +143,8 @@ async def codex_result(cwd):
 
 
 def collect():
-    snapshot = {"version": 1, "openai": status(None),
+    snapshot = {"version": 2, "openai": status(None),
+                "agy_diagnostic": "not_measured",
                 "agy": {g: status(None) for g in GROUPS},
                 "extra_credit_disabled_verified": False,
                 "model_execution_authorized": False}
@@ -155,11 +158,21 @@ def collect():
             result = subprocess.run(["agy", "usage", "--output-format", "text"],
                                     cwd=cwd, env=environment(), stdin=subprocess.DEVNULL,
                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                    timeout=TIMEOUT, check=True, text=True)
+                                    timeout=AGY_TIMEOUT, check=True, text=True)
             limits = agy_windows(result.stdout, int(time.time()))
             snapshot["agy"] = {g: status(limits[g]) for g in GROUPS}
-        except (OSError, ValueError, TypeError, subprocess.SubprocessError):
-            pass
+            snapshot["agy_diagnostic"] = (
+                "complete" if all(limits.values()) else "missing_or_disabled_window")
+        except FileNotFoundError:
+            snapshot["agy_diagnostic"] = "cli_not_found"
+        except subprocess.TimeoutExpired:
+            snapshot["agy_diagnostic"] = "timeout"
+        except subprocess.CalledProcessError:
+            snapshot["agy_diagnostic"] = "cli_nonzero_exit"
+        except (ValueError, TypeError):
+            snapshot["agy_diagnostic"] = "unrecognized_or_invalid_quota_output"
+        except (OSError, subprocess.SubprocessError):
+            snapshot["agy_diagnostic"] = "cli_execution_error"
     snapshot["observed_at"] = int(time.time())
     return snapshot
 
