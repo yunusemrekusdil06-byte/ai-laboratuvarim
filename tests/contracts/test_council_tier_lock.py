@@ -154,3 +154,46 @@ def test_slash_council_selects_kun(council, monkeypatch):
     final = dict(events)["done"]
     assert calls == [EXPECTED["kun"][0], EXPECTED["kun"][0]]
     assert final["tier"] == final["route_meta"]["tier"] == "kun"
+
+
+@pytest.mark.parametrize("tier", EXPECTED)
+def test_council_real_critic_uses_same_tier_and_different_provider(council, monkeypatch, tier):
+    _, _, rt, agent, _ = council
+    calls = []
+    primary, backup = EXPECTED[tier]
+
+    for pid, provider in rt.providers.items():
+        def stream(*, _pid=pid, **kw):
+            calls.append(("stream", _pid + "/" + kw["model"]))
+            yield "token", "Sentetik taslak veya yanıt."
+        def complete(*, _pid=pid, **kw):
+            calls.append(("critic", _pid + "/" + kw["model"]))
+            return "Sentetik eleştiri"
+        monkeypatch.setattr(provider, "stream_chat", stream)
+        monkeypatch.setattr(provider, "complete_chat", complete)
+
+    events = list(agent.stream_reply(chat_id=1, user_message="Örnek açıklama",
+                                     tier=tier, mode="council", auto_extract_memory=False))
+    assert calls == [("stream", primary), ("critic", backup), ("stream", primary)]
+    assert dict(events)["done"]["tier"] == tier
+
+
+def test_council_real_unavailable_critic_returns_draft_without_synthesis(council, monkeypatch):
+    _, _, rt, agent, _ = council
+    rt.providers.pop("openrouter")
+    calls = []
+    for pid, provider in rt.providers.items():
+        def stream(*, _pid=pid, **kw):
+            calls.append(("stream", _pid + "/" + kw["model"]))
+            yield "token", "Sentetik taslak."
+        def complete(*, _pid=pid, **kw):
+            calls.append(("critic", _pid + "/" + kw["model"]))
+            return "Unwanted"
+        monkeypatch.setattr(provider, "stream_chat", stream)
+        monkeypatch.setattr(provider, "complete_chat", complete)
+    events = list(agent.stream_reply(chat_id=1, user_message="Örnek açıklama",
+                                     tier="kun", mode="council", auto_extract_memory=False))
+    assert calls == [("stream", EXPECTED["kun"][0])]
+    assert dict(events)["done"]["final_content"] == "Sentetik taslak."
+    assert any(kind == "status" and "Hakem doğrulaması yapılamadı" in value.get("label", "")
+               for kind, value in events)
