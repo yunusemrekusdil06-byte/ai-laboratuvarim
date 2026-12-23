@@ -625,6 +625,7 @@ class GeminiProvider(BaseProvider):
                     method="POST",
                 )
                 emitted_any_token = False
+                completed = False
                 thought_tokens = 0
                 output_tokens = 0
                 thought_chars = 0
@@ -633,16 +634,17 @@ class GeminiProvider(BaseProvider):
                 try:
                     with urllib.request.urlopen(req, timeout=max(12, int(http_timeout_sec))) as resp:
                         for raw_line in resp:
-                            line = raw_line.decode("utf-8", errors="ignore").strip()
+                            line = raw_line.decode("utf-8").strip()
                             if not line.startswith("data:"):
                                 continue
                             data_str = line[5:].strip()
-                            if not data_str or data_str == "[DONE]":
+                            if not data_str:
                                 continue
-                            try:
-                                chunk = json.loads(data_str)
-                            except json.JSONDecodeError:
-                                continue
+                            if data_str == "[DONE]":
+                                break
+                            chunk = json.loads(data_str)
+                            if not isinstance(chunk, dict) or "error" in chunk:
+                                raise ProviderError.safe(0)
                             usage = chunk.get("usageMetadata") or {}
                             if usage.get("thoughtsTokenCount"):
                                 thought_tokens = int(usage["thoughtsTokenCount"])
@@ -651,7 +653,14 @@ class GeminiProvider(BaseProvider):
                             candidates = chunk.get("candidates") or []
                             if not candidates:
                                 continue
-                            parts = (candidates[0].get("content") or {}).get("parts") or []
+                            if completed:
+                                raise ProviderError.safe(0)
+                            candidate = candidates[0]
+                            finish = candidate.get("finishReason")
+                            if finish not in (None, "", "FINISH_REASON_UNSPECIFIED", "STOP"):
+                                raise ProviderError.safe(0)
+                            completed = finish == "STOP"
+                            parts = (candidate.get("content") or {}).get("parts") or []
                             for part in parts:
                                 txt = str(part.get("text") or "")
                                 if not txt:
@@ -665,6 +674,9 @@ class GeminiProvider(BaseProvider):
                                 else:
                                     emitted_any_token = True
                                     yield ("token", txt)
+                    # A graceful socket EOF is not proof of a completed answer.
+                    if not completed:
+                        raise ProviderError.safe(0)
                     if emitted_any_token:
                         if thought_tokens or output_tokens:
                             yield ("usage", {"thought_tokens": thought_tokens, "output_tokens": output_tokens})
@@ -814,6 +826,7 @@ class OpenAICompatibleProvider(BaseProvider):
 
                 req = urllib.request.Request(endpoint, data=body_bytes, headers=headers, method="POST")
                 emitted_any_token = False
+                completed = False
                 in_think_tag = False
                 thought_tokens = 0
                 output_tokens = 0
@@ -824,16 +837,19 @@ class OpenAICompatibleProvider(BaseProvider):
                 try:
                     with urllib.request.urlopen(req, timeout=max(10, int(http_timeout_sec))) as resp:
                         for raw_line in resp:
-                            line = raw_line.decode("utf-8", errors="ignore").strip()
+                            line = raw_line.decode("utf-8").strip()
                             if not line.startswith("data:"):
                                 continue
                             data_str = line[5:].strip()
-                            if not data_str or data_str == "[DONE]":
-                                break
-                            try:
-                                chunk = json.loads(data_str)
-                            except json.JSONDecodeError:
+                            if not data_str:
                                 continue
+                            if data_str == "[DONE]":
+                                # Compatible servers may use the explicit SSE end marker.
+                                completed = True
+                                break
+                            chunk = json.loads(data_str)
+                            if not isinstance(chunk, dict) or "error" in chunk:
+                                raise ProviderError.safe(0)
 
                             usage = chunk.get("usage") or {}
                             if usage:
@@ -846,7 +862,14 @@ class OpenAICompatibleProvider(BaseProvider):
                             choices = chunk.get("choices") or []
                             if not choices:
                                 continue
-                            delta = choices[0].get("delta") or {}
+                            if completed:
+                                raise ProviderError.safe(0)
+                            choice = choices[0]
+                            finish = choice.get("finish_reason")
+                            if finish not in (None, "", "stop"):
+                                raise ProviderError.safe(0)
+                            completed = finish == "stop"
+                            delta = choice.get("delta") or {}
 
                             reasoning = delta.get("reasoning_content") or delta.get("reasoning") or ""
                             if reasoning:
@@ -895,6 +918,9 @@ class OpenAICompatibleProvider(BaseProvider):
                                 emitted_any_token = True
                                 yield ("token", content)
 
+                    # A graceful socket EOF is not proof of a completed answer.
+                    if not completed or in_think_tag:
+                        raise ProviderError.safe(0)
                     if emitted_any_token:
                         if thought_tokens or output_tokens:
                             yield ("usage", {"thought_tokens": thought_tokens, "output_tokens": output_tokens})
