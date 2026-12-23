@@ -25,6 +25,7 @@ try:
         AttachmentPart,
         MODE_TO_DEFAULT_TIER,
         ModelRouter,
+        ProviderError,
         TIER_DEFINITIONS,
         load_all_env_keys,
         pretty_model_label,
@@ -64,6 +65,7 @@ except ImportError:
         AttachmentPart,
         MODE_TO_DEFAULT_TIER,
         ModelRouter,
+        ProviderError,
         TIER_DEFINITIONS,
         load_all_env_keys,
         pretty_model_label,
@@ -387,6 +389,58 @@ def redact_stream_text(text: str) -> str:
     if not text:
         return text
     return _TRACE_RE.sub("", _STREAM_SECRET_RE.sub("[gizli-anahtar]", text))
+
+
+def _with_fallback_status(
+    events: Iterator[Tuple[str, Any]], tier: str, stage: str
+) -> Iterator[Tuple[str, Any]]:
+    """Adapt the existing router notice without forwarding raw error strings.
+
+    The router emits fallback immediately before the candidate model event.
+    Its structured terminal failure_details remain the authoritative record.
+    Unknown or truncated legacy notices are reported without inventing a code.
+    """
+    previous_model = ""
+    pending: Optional[str] = None
+    for event, value in events:
+        if event == "fallback":
+            pending = value if isinstance(value, str) else ""
+            continue
+        if event == "model":
+            candidate = str(value or "")
+            if pending is not None:
+                status: Optional[int] = None
+                category = "unknown"
+                detail = "neden doğrulanamadı"
+                _, marker, reason = pending.rpartition(" (birincil hata: ")
+                prefix = previous_model + ": "
+                if marker and previous_model and reason.startswith(prefix):
+                    reason = reason[len(prefix):].removesuffix(")").strip()
+                    http = re.match(r"HTTP ([1-5][0-9]{2})(?::|$)", reason)
+                    if http:
+                        status = int(http.group(1))
+                    elif reason.casefold() == "boş model yanıtı":
+                        status = 204
+                    elif reason.casefold() == "bağlantı veya aktarım hatası":
+                        status = 0
+                if status is not None:
+                    classified = ProviderError.safe(status)
+                    category = classified.category
+                    detail = str(classified)
+                tier_label = {"yalin": "Yalın", "alaz": "Alaz", "kun": "Kün"}.get(tier, "Seçilen katman")
+                yield ("fallback_status", {
+                    "tool": "fallback",
+                    "label": f"{tier_label}: {detail}; aynı katmanda yedek model deneniyor.",
+                    "tier": tier,
+                    "stage": stage,
+                    "status_code": status,
+                    "category": category,
+                    "from_model": previous_model,
+                    "to_model": candidate,
+                })
+                pending = None
+            previous_model = candidate
+        yield (event, value)
 
 
 def _safe_step_text(text: Any, limit: int = 160) -> str:
@@ -1703,6 +1757,7 @@ class GokboruAgent:
         )
 
         model_used = ""
+        fallback_events: List[Dict[str, Any]] = []
         council_route_meta: Optional[Dict[str, Any]] = None
         full_reply_parts: List[str] = []
         full_thought_parts: List[str] = []
@@ -1727,7 +1782,7 @@ class GokboruAgent:
             draft_parts: List[str] = []
             primary_prov = ""
             draft_route_meta: Dict[str, Any] = {}
-            for ev, val in self.router.stream_smart(
+            for ev, val in _with_fallback_status(self.router.stream_smart(
                 messages=llm_messages,
                 mode="council",
                 tier=stream_tier,
@@ -1736,7 +1791,7 @@ class GokboruAgent:
                 prefer_large_context=prefer_large,
                 temperature=0.45,
                 task_type=effective_task,
-            ):
+            ), stream_tier, "council_draft"):
                 if ev == "model":
                     model_used = str(val)
                     primary_prov = model_used.split("/")[0]
@@ -1758,8 +1813,9 @@ class GokboruAgent:
                 elif ev == "usage" and isinstance(val, dict):
                     usage_stats["thought_tokens"] += int(val.get("thought_tokens") or 0)
                     usage_stats["output_tokens"] += int(val.get("output_tokens") or 0)
-                elif ev == "fallback":
-                    yield ("fallback_silent", {"tool": "fallback", "label": "Yedek sağlayıcıya geçildi"})
+                elif ev == "fallback_status":
+                    fallback_events.append(dict(val))
+                    yield ("status", val)
 
             # Snapshot the draft route before the independent critic can change router state.
             council_route_meta = draft_route_meta
@@ -1788,7 +1844,7 @@ class GokboruAgent:
                     {"role": "user", "content": f"Soru: {clean_msg}\n\nTaslak:\n{draft_text}\n\nHakem eleştirisi:\n{critique}\n\nEleştirileri sindirerek doğrudan, kanıta dayalı ve doğal nihai Türkçe yanıtı yaz."},
                 ]
                 synthesis_route_meta: Dict[str, Any] = {}
-                for ev, val in self.router.stream_smart(
+                for ev, val in _with_fallback_status(self.router.stream_smart(
                     messages=synth_msgs,
                     mode="council",
                     tier=stream_tier,
@@ -1796,7 +1852,7 @@ class GokboruAgent:
                     prefer_large_context=prefer_large,
                     temperature=0.35,
                     task_type=effective_task,
-                ):
+                ), stream_tier, "council_synthesis"):
                     if ev == "model":
                         model_used = str(val)
                     elif ev == "route_meta" and isinstance(val, dict):
@@ -1804,8 +1860,9 @@ class GokboruAgent:
                     elif ev == "usage" and isinstance(val, dict):
                         usage_stats["thought_tokens"] += int(val.get("thought_tokens") or 0)
                         usage_stats["output_tokens"] += int(val.get("output_tokens") or 0)
-                    elif ev == "fallback":
-                        yield ("status", {"tool": "fallback", "label": "Aynı katmanda yedek sağlayıcıya geçildi"})
+                    elif ev == "fallback_status":
+                        fallback_events.append(dict(val))
+                        yield ("status", val)
                     elif ev == "token":
                         safe_tok = strip_cjk_leakage(live_filter.feed(str(val)))
                         if safe_tok:
@@ -1836,7 +1893,7 @@ class GokboruAgent:
                 used_tools.append("devil")
 
             temp_by_tier = {"yalin": 0.35, "alaz": 0.4, "kun": 0.5}
-            for ev, val in self.router.stream_smart(
+            for ev, val in _with_fallback_status(self.router.stream_smart(
                 messages=llm_messages,
                 mode="fast" if chart_rendered else clean_mode,
                 tier=stream_tier,
@@ -1845,7 +1902,7 @@ class GokboruAgent:
                 prefer_large_context=prefer_large,
                 temperature=temp_by_tier.get(stream_tier, 0.4),
                 task_type=effective_task,
-            ):
+            ), stream_tier, "reply"):
                 if ev == "model":
                     model_used = str(val)
                     status_lbl = "Grafik yorumlanıyor..." if chart_rendered else "Düşünüyor..."
@@ -1870,8 +1927,9 @@ class GokboruAgent:
                 elif ev == "usage" and isinstance(val, dict):
                     usage_stats["thought_tokens"] += int(val.get("thought_tokens") or 0)
                     usage_stats["output_tokens"] += int(val.get("output_tokens") or 0)
-                elif ev == "fallback":
-                    yield ("fallback_silent", {"tool": "fallback", "label": "Yedek sağlayıcıya geçildi"})
+                elif ev == "fallback_status":
+                    fallback_events.append(dict(val))
+                    yield ("status", val)
 
             rem = live_filter.flush()
             if rem:
@@ -1984,6 +2042,7 @@ class GokboruAgent:
             "chart_audit": chart_audit,
             "pdf_report": pdf_report_meta,
             "route_meta": council_route_meta if council_route_meta is not None else dict(getattr(self.router, "last_route_meta", None) or {}),
+            "fallback_events": fallback_events,
             "thought": full_thought[:14000],
             "steps": steps_log[:40],
             "norm_saved": newly_saved_norm,
