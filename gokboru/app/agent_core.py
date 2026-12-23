@@ -1057,9 +1057,14 @@ class GokboruAgent:
     ) -> None:
         self.db = db
         self.router = router or ModelRouter(load_all_env_keys())
-        self.decision_gate = decision_gate or GeminiDecisionGate(
-            raw_api_keys=self.router.keys.get("GEMINI_API_KEY", "")
-        )
+        if decision_gate is not None:
+            self.decision_gate = decision_gate
+        else:
+            shared_pool = getattr(getattr(self.router, "gemini", None), "key_pool", None)
+            self.decision_gate = (
+                GeminiDecisionGate(key_pool=shared_pool) if shared_pool is not None
+                else GeminiDecisionGate(raw_api_keys=self.router.keys.get("GEMINI_API_KEY", ""))
+            )
         self.chart_studio = ChartStudio(router=self.router)
 
     def _generate_smart_title(self, user_message: str) -> str:
