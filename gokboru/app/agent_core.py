@@ -299,7 +299,7 @@ def sanitize_assistant_output(text: str) -> str:
         end_idx = _strip_balanced_json_at(cleaned, m.start())
         cleaned = cleaned[: m.start()] + cleaned[end_idx:]
     cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
-    return cleaned or "Grafik aşağıda oluşturuldu; üzerinde incelemek istediğin noktaları sorabilirsin."
+    return cleaned
 
 
 class LiveToolCallFilter:
@@ -1938,8 +1938,11 @@ class GokboruAgent:
             full_thought_parts.append(rem_th)
             yield ("thought", rem_th)
 
-        raw_full_reply = "".join(full_reply_parts).strip() or "Yanıt üretilemedi."
+        raw_full_reply = "".join(full_reply_parts).strip()
         full_reply = polish_turkish_output(sanitize_assistant_output(raw_full_reply))
+        if not full_reply.strip():
+            yield ("error", "Kullanılabilir model yanıtı alınamadı.")
+            return
         full_reply, bilge_refined = refine_with_bilge_translate(full_reply, self.router.keys)
         if bilge_refined:
             yield _mk_step("polish", "Türkçe anlatım düzenlendi")
@@ -1956,6 +1959,10 @@ class GokboruAgent:
             full_reply,
         )
         full_reply = re.sub(r"\n{3,}", "\n\n", full_reply).strip()
+        # An empty answer cannot become a successful saved turn or a fabricated chart notice.
+        if not full_reply or full_reply == "Yanıt üretilemedi.":
+            yield ("error", "Kullanılabilir model yanıtı alınamadı.")
+            return
         if py_plots:
             full_reply = ensure_inline_chart_markers(full_reply, len(py_plots))
 
