@@ -1022,6 +1022,10 @@ class _MockModelRouter:
         self.nvidia = type("_MockProv", (), {"enabled": False, "supports_vision": False, "supports_pdf": False})()
         self.providers: Dict[str, Any] = {}
 
+    def validate_model_override(self, tier: str, model_override: Optional[str]) -> None:
+        if model_override and model_override.strip().lower() != "auto":
+            raise ValueError("Seçilen model çevrimdışı ortamda kullanılabilir değil.")
+
     def stream_smart(self, messages: Sequence[Dict[str, str]], **kwargs: Any) -> Iterator[Tuple[str, Any]]:
         yield ("model", "mock/test-model")
         yield ("token", "Test yanıtı.")
@@ -1409,6 +1413,14 @@ class GokboruAgent:
         clean_msg, clean_mode, forced, slash_tier = parse_slash_command(
             user_message, current_mode=mode, current_tier=tier
         )
+        active_tier = slash_tier or MODE_TO_DEFAULT_TIER.get(clean_mode, "alaz")
+        active_override = (model_override or "").strip()
+        if active_override.lower() == "auto":
+            active_override = ""
+
+        if active_override:
+            self.router.validate_model_override(active_tier, active_override)
+
         chat_row = self.db.get_chat(chat_id, profile_id=profile_id)
         if not chat_row:
             raise ValueError("Sohbet bulunamadı.")
@@ -1422,11 +1434,6 @@ class GokboruAgent:
         profile_meta = self.db.get_profile_meta(profile_id)
         is_admin = bool(profile_meta.get("is_admin"))
         active_location = (location_label or profile_meta.get("default_city") or "İzmir").strip()
-
-        active_tier = slash_tier or MODE_TO_DEFAULT_TIER.get(clean_mode, "alaz")
-        active_override = (model_override or "").strip()
-        if active_override.lower() == "auto":
-            active_override = ""
 
         prev_msgs = self.db.get_messages(chat_id)
         user_msg_id = self.db.add_message(
