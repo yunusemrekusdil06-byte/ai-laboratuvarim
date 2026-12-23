@@ -1,5 +1,5 @@
 {
-  "version": "5.3.0-faz1-live-verified",
+  "version": "5.4.0-tier-pools",
   "pretty_names": {
     "gemini-3-flash-preview": "Gemini 3 Flash",
     "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
@@ -27,35 +27,31 @@
       "http_timeout_sec": 16,
       "max_thought_sec": 0,
       "max_thought_chars": 0,
-      "provider_order": ["groq", "cloudflare", "openrouter", "gemini"],
+      "provider_order": ["groq", "gemini"],
       "task_chains": {
         "general": [
           ["groq", "qwen/qwen3.8-27b"],
-          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
-          ["openrouter", "openrouter/free"],
           ["gemini", "gemini-3.5-flash-lite"]
         ],
         "code": [
-          ["groq", "openai/gpt-oss-120b"],
           ["groq", "qwen/qwen3.8-27b"],
-          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
-          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+          ["gemini", "gemini-3.5-flash-lite"]
         ],
         "econ": [
           ["groq", "qwen/qwen3.8-27b"],
-          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
-          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
           ["gemini", "gemini-3.5-flash-lite"]
         ],
         "vision": [
-          ["gemini", "gemini-3-flash-preview"],
-          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+          ["gemini", "gemini-3.5-flash-lite"]
         ],
         "pdf": [
-          ["gemini", "gemini-3-flash-preview"],
           ["gemini", "gemini-3.5-flash-lite"]
         ]
-      }
+      },
+      "model_pool": [
+        ["groq", "qwen/qwen3.8-27b"],
+        ["gemini", "gemini-3.5-flash-lite"]
+      ]
     },
     "alaz": {
       "id": "alaz",
@@ -70,35 +66,39 @@
       "http_timeout_sec": 28,
       "max_thought_sec": 18,
       "max_thought_chars": 6500,
-      "provider_order": ["groq", "cloudflare", "openrouter", "gemini"],
+      "provider_order": [
+        "gemini",
+        "groq",
+        "cloudflare"
+      ],
       "task_chains": {
         "general": [
-          ["groq", "qwen/qwen3.8-27b"],
+          ["groq", "openai/gpt-oss-120b"],
           ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
-          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
           ["gemini", "gemini-3-flash-preview"]
         ],
         "code": [
           ["groq", "openai/gpt-oss-120b"],
-          ["groq", "qwen/qwen3.8-27b"],
-          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
-          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+          ["gemini", "gemini-3-flash-preview"],
+          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"]
         ],
         "econ": [
           ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
-          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
           ["groq", "openai/gpt-oss-120b"],
           ["gemini", "gemini-3-flash-preview"]
         ],
         "vision": [
-          ["gemini", "gemini-3-flash-preview"],
-          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+          ["gemini", "gemini-3-flash-preview"]
         ],
         "pdf": [
-          ["gemini", "gemini-3-flash-preview"],
-          ["gemini", "gemini-3.5-flash-lite"]
+          ["gemini", "gemini-3-flash-preview"]
         ]
-      }
+      },
+      "model_pool": [
+        ["gemini", "gemini-3-flash-preview"],
+        ["groq", "openai/gpt-oss-120b"],
+        ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"]
+      ]
     },
     "kun": {
       "id": "kun",
@@ -113,35 +113,29 @@
       "http_timeout_sec": 45,
       "max_thought_sec": 35,
       "max_thought_chars": 14000,
-      "provider_order": ["openrouter", "cloudflare", "groq", "gemini"],
+      "provider_order": ["nvidia", "openrouter"],
       "task_chains": {
         "general": [
-          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
-          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
-          ["groq", "openai/gpt-oss-120b"],
-          ["gemini", "gemini-3-flash-preview"]
-        ],
-        "code": [
-          ["groq", "openai/gpt-oss-120b"],
-          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
-          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
-          ["gemini", "gemini-3-flash-preview"]
-        ],
-        "econ": [
-          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
-          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
-          ["groq", "openai/gpt-oss-120b"],
-          ["gemini", "gemini-3-flash-preview"]
-        ],
-        "vision": [
-          ["gemini", "gemini-3-flash-preview"],
+          ["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"],
           ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
         ],
-        "pdf": [
-          ["gemini", "gemini-3-flash-preview"],
-          ["gemini", "gemini-3.5-flash-lite"]
-        ]
-      }
+        "code": [
+          ["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"],
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+        ],
+        "econ": [
+          ["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"],
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+        ],
+        "vision": [
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+        ],
+        "pdf": []
+      },
+      "model_pool": [
+        ["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"],
+        ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+      ]
     }
   }
 }
