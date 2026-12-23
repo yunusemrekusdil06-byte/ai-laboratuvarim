@@ -1,33 +1,26 @@
 """
-GÖKBÖRÜ AI v2.0 — Gerçek Python/Grafik Motoru, Akademik/Mali Veri Araçları ve Sandbox Öz-Geliştirme
+GÖKBÖRÜ AI — Akademik/Mali Veri Araçları ve kod yürütme güvenlik kapısı
 Dosya: app/tools_sandbox.py
 
 Araçlar:
-1. run_python_sandbox      : İzole Python hesaplayıcı + matplotlib koyu-altın grafik üretici
+1. run_python_sandbox      : Doğrulanmış izolasyon yoksa kapalı serbest kod kapısı
 2. search_academic_papers  : OpenAlex + arXiv gerçek hakemli makale ve atıf radarı (anahtarsız)
 3. fetch_market_data       : yfinance ile ham piyasa/kur/endeks verisi (anahtarsız)
 4. fetch_resmi_gazete      : Bugünün Resmi Gazete fihristi ve mali/iktisadi madde tarayıcı
 5. read_webpage_jina       : r.jina.ai üzerinden herhangi bir URL'nin tam temiz metnini okuma
 6. reverse_geocode_coords  : OpenStreetMap Nominatim ile GPS koordinatından il/ilçe tespiti
-7. read_own_code & test_and_apply_code_patch : Güvenli Sandbox Öz-Geliştirme motoru
+7. read_own_code & test_and_apply_code_patch : Kaynak okuma ve Git inceleme kapısı
 
 Test Etme:
-    python gokboru/app/tools_sandbox.py
+    .venv/bin/python -m pytest tests/contracts/test_execution_boundary.py
 """
 
 from __future__ import annotations
 
-import ast
 import json
-import os
 import re
-import shutil
-import subprocess
-import sys
-import tempfile
 import urllib.parse
 import urllib.request
-import uuid
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -102,127 +95,17 @@ def _http_get_text(url: str, headers: Optional[Dict[str, str]] = None, timeout: 
 # 1. GRAFİKLİ İZOLE PYTHON ÇALIŞTIRMA MOTORU (CODE INTERPRETER)
 # =============================================================================
 
-_FORBIDDEN_IMPORTS = {"subprocess", "shutil", "socket", "ctypes", "pty", "fcntl"}
-
-
-def _check_python_safety(code: str) -> Optional[str]:
-    """Basit statik AST denetimi ile tehlikeli sistem çağrılarını engeller."""
-    try:
-        tree = ast.parse(code)
-    except SyntaxError as exc:
-        return f"Python sözdizimi hatası (Satır {exc.lineno}): {exc.msg}"
-
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                root_mod = alias.name.split(".")[0]
-                if root_mod in _FORBIDDEN_IMPORTS:
-                    return f"Güvenlik kısıtı: '{root_mod}' modülüne izin verilmiyor."
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            root_mod = node.module.split(".")[0]
-            if root_mod in _FORBIDDEN_IMPORTS:
-                return f"Güvenlik kısıtı: '{root_mod}' modülüne izin verilmiyor."
-    return None
-
-
 def run_python_sandbox(
     code: str,
     timeout: int = 20,
     plots_output_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """
-    Python kodunu ayrı bir geçici dizinde çalıştırır.
-    Kod içinde plt.show() veya plt.savefig() çağrılmasa bile açık matplotlib figürlerini
-    otomatik yakalar ve koyu-altın temalı PNG olarak kaydeder.
-    """
-    clean_code = (code or "").strip()
-    if not clean_code:
-        return {"ok": False, "stdout": "", "stderr": "Çalıştırılacak kod boş.", "plots": []}
-
-    safety_err = _check_python_safety(clean_code)
-    if safety_err:
-        return {"ok": False, "stdout": "", "stderr": safety_err, "plots": []}
-
-    target_plots_dir = plots_output_dir or PLOTS_DIR
-    target_plots_dir.mkdir(parents=True, exist_ok=True)
-
-    with tempfile.TemporaryDirectory(prefix="gokboru_py_") as tmpdir:
-        tmp_path = Path(tmpdir)
-        user_script = tmp_path / "user_task.py"
-        runner_script = tmp_path / "_runner.py"
-        user_script.write_text(clean_code, encoding="utf-8")
-
-        runner_code = f"""
-import os, sys, runpy
-os.environ["MPLBACKEND"] = "Agg"
-try:
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    plt.rcParams.update({{
-        "figure.facecolor": "#0b0e15",
-        "axes.facecolor": "#111622",
-        "axes.edgecolor": "#475569",
-        "axes.spines.top": False,
-        "axes.spines.right": False,
-        "axes.labelcolor": "#e4e6eb",
-        "text.color": "#e4e6eb",
-        "xtick.color": "#a1a1aa",
-        "ytick.color": "#a1a1aa",
-        "grid.color": "#272b36",
-        "grid.alpha": 0.6,
-    }})
-    plt.show = lambda *a, **k: None
-except Exception:
-    plt = None
-
-runpy.run_path({repr(str(user_script))}, run_name="__main__")
-
-if plt is not None:
-    fignums = plt.get_fignums()
-    for idx, num in enumerate(fignums, start=1):
-        fig = plt.figure(num)
-        out_file = os.path.join({repr(str(tmp_path))}, f"plot_{{idx}}.png")
-        try:
-            fig.tight_layout()
-        except Exception:
-            pass
-        fig.savefig(out_file, dpi=200, bbox_inches="tight", pad_inches=0.25, facecolor=fig.get_facecolor())
-    plt.close("all")
-"""
-        runner_script.write_text(runner_code, encoding="utf-8")
-
-        try:
-            proc = subprocess.run(
-                [sys.executable, str(runner_script)],
-                cwd=tmpdir,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-            )
-        except subprocess.TimeoutExpired:
-            return {
-                "ok": False,
-                "stdout": "",
-                "stderr": f"Zaman aşımı: Kod {timeout} saniyeden uzun sürdü.",
-                "plots": [],
-            }
-
-        saved_plots: List[str] = []
-        for png_file in sorted(tmp_path.glob("*.png")):
-            unique_name = f"gb_{uuid.uuid4().hex[:10]}.png"
-            dest = target_plots_dir / unique_name
-            shutil.copy2(png_file, dest)
-            saved_plots.append(f"/static/generated_plots/{unique_name}")
-
-        stdout_txt = (proc.stdout or "").strip()[:6000]
-        stderr_txt = (proc.stderr or "").strip()[:3000]
-        return {
-            "ok": proc.returncode == 0,
-            "stdout": stdout_txt,
-            "stderr": stderr_txt,
-            "plots": saved_plots,
-        }
+    """Reject arbitrary code until a verified OS-level isolation worker exists."""
+    return {
+        "ok": False, "stdout": "", "plots": [],
+        "stderr": "Serbest Python yürütme güvenli izolasyon kurulana kadar kullanılamıyor.",
+        "error_code": "ISOLATION_REQUIRED",
+    }
 
 
 # =============================================================================
@@ -465,64 +348,11 @@ def test_and_apply_code_patch(
     new_content: str,
     apply_if_valid: bool = False,
 ) -> Dict[str, Any]:
-    """
-    Önerilen kod değişikliğini önce geçici Sandbox ortamında kopyalar,
-    sözdizimi ve birim testlerini çalıştırır. Testler %100 geçerse
-    (ve apply_if_valid=True ise) eski sürümü backups/ altına yedekleyip canlıya uygular.
-    """
-    safe_name = Path(filename).name
-    if safe_name not in ALLOWED_SELF_FILES:
-        return {"ok": False, "stage": "validation", "message": f"İzin verilmeyen dosya: {safe_name}"}
-
-    try:
-        ast.parse(new_content)
-    except SyntaxError as exc:
-        return {
-            "ok": False,
-            "stage": "syntax",
-            "message": f"Sözdizimi hatası (Satır {exc.lineno}): {exc.msg}",
-        }
-
-    with tempfile.TemporaryDirectory(prefix="gokboru_patch_") as tmpdir:
-        sandbox_app = Path(tmpdir) / "app"
-        shutil.copytree(APP_DIR, sandbox_app, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-        patched_file = sandbox_app / safe_name
-        patched_file.write_text(new_content, encoding="utf-8")
-
-        try:
-            proc = subprocess.run(
-                [sys.executable, str(patched_file)],
-                cwd=tmpdir,
-                capture_output=True,
-                text=True,
-                timeout=35,
-            )
-        except subprocess.TimeoutExpired:
-            return {"ok": False, "stage": "test_timeout", "message": "Sandbox testi zaman aşımına uğradı."}
-
-        if proc.returncode != 0:
-            return {
-                "ok": False,
-                "stage": "unit_tests",
-                "message": "Birim testleri başarısız oldu; canlı sistem korundu.",
-                "stderr": (proc.stderr or "")[:2000],
-            }
-
-        backup_path = ""
-        if apply_if_valid:
-            BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
-            ts = datetime.now(TR_TZ).strftime("%Y%m%d_%H%M%S")
-            b_file = BACKUPS_DIR / f"{safe_name}.{ts}.bak"
-            shutil.copy2(APP_DIR / safe_name, b_file)
-            (APP_DIR / safe_name).write_text(new_content, encoding="utf-8")
-            backup_path = str(b_file)
-
-        return {
-            "ok": True,
-            "applied": apply_if_valid,
-            "backup_path": backup_path,
-            "test_output": (proc.stdout or "").strip()[:1000],
-        }
+    """Runtime requests are not an authorized, isolated Git review task."""
+    return {
+        "ok": False, "applied": False, "stage": "review_required",
+        "message": "Kaynak değişiklikleri yalnızca ayrı Git inceleme dalında doğrulanabilir.",
+    }
 
 
 # =============================================================================
@@ -530,41 +360,7 @@ def test_and_apply_code_patch(
 # =============================================================================
 
 def _run_self_tests() -> None:
-    # 1. Python hesap + grafik motoru testi
-    py_res = run_python_sandbox(
-        """
-import numpy as np
-import matplotlib.pyplot as plt
-x = np.linspace(0, 10, 50)
-y = 2 * x + 3
-print(f"Ortalama={np.mean(y):.2f}")
-plt.figure(figsize=(5, 3))
-plt.plot(x, y, color="#e5c158")
-plt.title("Test Grafigi")
-"""
-    )
-    assert py_res["ok"] and "Ortalama=13.00" in py_res["stdout"], f"Python motoru hatası: {py_res}"
-    assert len(py_res["plots"]) == 1, "Grafik PNG üretilemedi!"
-    # Test grafiğini temizle
-    created_png = BASE_DIR / py_res["plots"][0].lstrip("/")
-    if created_png.is_file():
-        created_png.unlink()
-
-    # 2. Güvenlik AST filtresi testi
-    bad_res = run_python_sandbox("import subprocess; subprocess.run(['ls'])")
-    assert not bad_res["ok"] and "Güvenlik kısıtı" in bad_res["stderr"]
-
-    # 3. Kendi kodunu okuma + Sandbox doğrulama testi
-    own_src = read_own_code("db.py")
-    assert "DatabaseManager" in own_src
-    broken_patch = test_and_apply_code_patch("db.py", "def broken(:\n pass", apply_if_valid=True)
-    assert not broken_patch["ok"] and broken_patch["stage"] == "syntax"
-
-    # 4. OpenAlex akademik arama canlı testi (internet varsa)
-    acad_txt, acad_srcs = search_academic_papers("neurofinance prospect theory", max_results=2)
-    print(f"OpenAlex Canlı Sonuç Sayısı: {len(acad_srcs)}")
-
-    print("TÜM BÖLÜM v2.0-ADIM 2 (tools_sandbox.py) TESTLERİ BAŞARIYLA GEÇTİ (4/4)!")
+    raise SystemExit("Çevrim dışı tests/contracts/test_execution_boundary.py testlerini kullanın.")
 
 
 def fetch_evds_live(query: str, timeout_s: float = 8.0) -> Tuple[str, List[Dict[str, str]], Dict[str, Any]]:
