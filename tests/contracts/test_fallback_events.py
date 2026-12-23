@@ -90,14 +90,62 @@ def test_no_fallback_does_not_invent_a_notice(runtime, monkeypatch):
     assert dict(events)["done"]["fallback_events"] == []
 
 
-def test_unknown_legacy_notice_is_not_raw_or_falsely_classified(runtime):
-    core, _, _, _, _, _ = runtime
-    events = list(core._with_fallback_status(iter([
-        ("model", PRIMARY), ("fallback", PRIVATE + " HTTP 429"),
-        ("model", BACKUP), ("token", "Sentetik"),
-    ]), "kun", "reply"))
-    notice = next(value for kind, value in events if kind == "fallback_status")
-    assert notice["status_code"] is None and notice["category"] == "unknown"
+@pytest.mark.parametrize("case", ["legacy", "wrong_tier", "wrong_origin", "wrong_destination",
+                                  "missing_model", "missing_transition", "interrupted"])
+def test_invalid_fallback_event_fails_closed_without_raw_data(runtime, case):
+    core, p, _, _, _, _ = runtime
+    value = PRIVATE + " HTTP 429" if case == "legacy" else p.FallbackTransition(
+        tier="alaz" if case == "wrong_tier" else "kun",
+        from_model="wrong" if case == "wrong_origin" else PRIMARY,
+        to_model="wrong" if case == "wrong_destination" else BACKUP,
+        status_code=429,
+    )
+    events = [("model", PRIMARY)]
+    if case != "missing_transition":
+        events += [("fallback", value)]
+    if case == "interrupted":
+        events += [("token", PRIVATE)]
+    elif case != "missing_model":
+        events += [("model", BACKUP), ("token", "Sentetik")]
+    emitted = []
+    with pytest.raises(RuntimeError, match="Yedek model geçişi") as caught:
+        for event in core._with_fallback_status(iter(events), "kun", "reply"):
+            emitted.append(event)
+    assert PRIVATE not in str(caught.value)
+    assert not any(kind in ("fallback_status", "token") for kind, _ in emitted)
+
+
+@pytest.mark.parametrize("status", [0, 204, 401, 403, 429, 499, 503])
+def test_router_emits_typed_transition_matching_failure_details(runtime, monkeypatch, status):
+    _, p, _, rt, _, _ = runtime
+    if status == 204:
+        monkeypatch.setattr(rt.nvidia, "stream_chat", Mock(return_value=iter([])))
+    else:
+        monkeypatch.setattr(rt.nvidia, "stream_chat", Mock(side_effect=p.ProviderError(PRIVATE, status)))
+    monkeypatch.setattr(rt.openrouter, "stream_chat", Mock(return_value=iter([("token", "Sentetik")])))
+    events = list(rt.stream_smart([{"role": "user", "content": "örnek"}], tier="kun"))
+    i, transition = next((i, v) for i, (k, v) in enumerate(events) if k == "fallback")
+    assert type(transition) is p.FallbackTransition
+    assert transition.tier == "kun"
+    assert transition.from_model == PRIMARY and transition.to_model == BACKUP
+    assert transition.status_code == status
+    assert transition.category == dict(events)["route_meta"]["failure_details"][0]["category"]
+    assert events[i + 1] == ("model", BACKUP)
+    assert PRIVATE not in repr(events)
+
+
+def test_long_model_identity_preserves_status_without_message_parsing(runtime, monkeypatch):
+    core, p, _, rt, _, _ = runtime
+    long_model = "synthetic/" + "x" * 180
+    monkeypatch.setattr(rt, "plan_candidate_chain", Mock(return_value=[
+        ("nvidia", long_model), ("openrouter", BACKUP.split("/", 1)[1])]))
+    monkeypatch.setattr(rt.nvidia, "stream_chat", Mock(side_effect=p.ProviderError(PRIVATE, 429)))
+    monkeypatch.setattr(rt.openrouter, "stream_chat", Mock(return_value=iter([("token", "Sentetik")])))
+    events = list(core._with_fallback_status(
+        rt.stream_smart([{"role": "user", "content": "örnek"}], tier="kun"), "kun", "reply"))
+    notice = dict(events)["fallback_status"]
+    assert notice["from_model"] == "nvidia/" + long_model
+    assert notice["status_code"] == 429 and notice["category"] == "rate_limit"
     assert PRIVATE not in repr(notice)
 
 
