@@ -1703,6 +1703,7 @@ class GokboruAgent:
         )
 
         model_used = ""
+        council_route_meta: Optional[Dict[str, Any]] = None
         full_reply_parts: List[str] = []
         full_thought_parts: List[str] = []
         ttft_sec: Optional[float] = None
@@ -1724,11 +1725,12 @@ class GokboruAgent:
             yield ("status", {"tool": "council", "label": "Düşünüyor..."})
             yield _mk_step("council", "Birincil analiz hazırlanıyor")
             draft_parts: List[str] = []
-            primary_prov = "nvidia"
+            primary_prov = ""
+            draft_route_meta: Dict[str, Any] = {}
             for ev, val in self.router.stream_smart(
                 messages=llm_messages,
                 mode="council",
-                tier="kun",
+                tier=stream_tier,
                 model_override=active_override or None,
                 attachments=stream_attachments,
                 prefer_large_context=prefer_large,
@@ -1748,16 +1750,19 @@ class GokboruAgent:
                         full_thought_parts.append(safe_th)
                         yield ("thought", safe_th)
                 elif ev == "token":
-                    if ttft_sec is None:
-                        ttft_sec = round(time.perf_counter() - t_llm, 2)
+                    if not draft_parts:
                         yield ("status", {"tool": "council", "label": "Analiz taslağı hazırlanıyor..."})
                     draft_parts.append(str(val))
+                elif ev == "route_meta" and isinstance(val, dict):
+                    draft_route_meta = dict(val)
                 elif ev == "usage" and isinstance(val, dict):
                     usage_stats["thought_tokens"] += int(val.get("thought_tokens") or 0)
                     usage_stats["output_tokens"] += int(val.get("output_tokens") or 0)
                 elif ev == "fallback":
                     yield ("fallback_silent", {"tool": "fallback", "label": "Yedek sağlayıcıya geçildi"})
 
+            # Snapshot the draft route before the independent critic can change router state.
+            council_route_meta = draft_route_meta
             draft_text = sanitize_assistant_output("".join(draft_parts).strip())
             yield ("status", {"tool": "council", "label": "Çapraz doğrulama yapılıyor..."})
             yield _mk_step("council", "Çapraz doğrulama yapılıyor")
@@ -1765,7 +1770,11 @@ class GokboruAgent:
                 {"role": "system", "content": "Konsey Bağımsız Hakemi olarak mantıksal boşlukları, zayıf varsayımları ve olası halüsinasyonları net Türkçe maddelerle eleştir."},
                 {"role": "user", "content": f"SORU:\n{clean_msg}\n\nBİRİNCİL ANALİZ:\n{draft_text[:6000]}"},
             ]
-            critic_model, critique = self.router.complete_second_opinion(critic_msgs, primary_provider=primary_prov)
+            try:
+                _, critique = self.router.complete_second_opinion(critic_msgs, primary_provider=primary_prov)
+            except Exception:
+                # The answer is still the selected-tier draft, not an unverified critic reply.
+                critique = ""
             if critique:
                 critic_block = redact_stream_text(
                     f"\n\n[Çapraz Değerlendirme Notu]\n{sanitize_assistant_output(critique)}\n"
@@ -1778,17 +1787,46 @@ class GokboruAgent:
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": f"Soru: {clean_msg}\n\nTaslak:\n{draft_text}\n\nHakem eleştirisi:\n{critique}\n\nEleştirileri sindirerek doğrudan, kanıta dayalı ve doğal nihai Türkçe yanıtı yaz."},
                 ]
-                for ev, val in self.router.stream_smart(messages=synth_msgs, mode="fast", tier="alaz", temperature=0.35, task_type=effective_task):
-                    if ev == "token":
-                        safe_tok = live_filter.feed(str(val))
+                synthesis_route_meta: Dict[str, Any] = {}
+                for ev, val in self.router.stream_smart(
+                    messages=synth_msgs,
+                    mode="council",
+                    tier=stream_tier,
+                    model_override=active_override or None,
+                    prefer_large_context=prefer_large,
+                    temperature=0.35,
+                    task_type=effective_task,
+                ):
+                    if ev == "model":
+                        model_used = str(val)
+                    elif ev == "route_meta" and isinstance(val, dict):
+                        synthesis_route_meta = dict(val)
+                    elif ev == "usage" and isinstance(val, dict):
+                        usage_stats["thought_tokens"] += int(val.get("thought_tokens") or 0)
+                        usage_stats["output_tokens"] += int(val.get("output_tokens") or 0)
+                    elif ev == "fallback":
+                        yield ("status", {"tool": "fallback", "label": "Aynı katmanda yedek sağlayıcıya geçildi"})
+                    elif ev == "token":
+                        safe_tok = strip_cjk_leakage(live_filter.feed(str(val)))
                         if safe_tok:
+                            if ttft_sec is None:
+                                ttft_sec = round(time.perf_counter() - t_llm, 2)
                             full_reply_parts.append(safe_tok)
                             yield ("token", safe_tok)
+                # Report the answer-producing route, never the earlier draft or critic.
+                council_route_meta = synthesis_route_meta
                 rem = live_filter.flush()
                 if rem:
+                    if ttft_sec is None:
+                        ttft_sec = round(time.perf_counter() - t_llm, 2)
                     full_reply_parts.append(rem)
                     yield ("token", rem)
             else:
+                label = "Hakem doğrulaması yapılamadı; seçilen katmanın taslağı sunuluyor"
+                yield ("status", {"tool": "council", "label": label})
+                yield _mk_step("council", label)
+                if draft_text and ttft_sec is None:
+                    ttft_sec = round(time.perf_counter() - t_llm, 2)
                 full_reply_parts.append(draft_text)
                 yield ("token", draft_text)
         else:
@@ -1945,7 +1983,7 @@ class GokboruAgent:
             "python_code": py_code,
             "chart_audit": chart_audit,
             "pdf_report": pdf_report_meta,
-            "route_meta": dict(getattr(self.router, "last_route_meta", None) or {}),
+            "route_meta": council_route_meta if council_route_meta is not None else dict(getattr(self.router, "last_route_meta", None) or {}),
             "thought": full_thought[:14000],
             "steps": steps_log[:40],
             "norm_saved": newly_saved_norm,
