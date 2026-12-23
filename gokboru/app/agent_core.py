@@ -1709,8 +1709,8 @@ class GokboruAgent:
         usage_stats: Dict[str, int] = {"thought_tokens": 0, "output_tokens": 0}
         t_llm = time.perf_counter()
 
-        # Grafik zaten ağır düşünmeyle çizildiyse, kullanıcıyı 2-3 dakika bekletmeden hızlı akışla anlat!
-        stream_tier = "alaz" if (chart_rendered and active_tier == "kun" and clean_mode != "council") else active_tier
+        # Grafik üretimi tamamlanmış olsa da yanıt için kullanıcının seçtiği katmanı koru.
+        stream_tier = active_tier
         effective_task = "general" if chart_rendered else plan.task_type
         # Grafik zaten referans görseli okuyup çizildiyse ağır görseli tekrar yorumlama modeline yollayıp yavaşlatma
         stream_attachments = None if (chart_rendered and not doc_context) else attachments
