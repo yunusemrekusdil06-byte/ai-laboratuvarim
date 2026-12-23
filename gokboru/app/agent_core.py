@@ -7,12 +7,14 @@ Dosya: gokboru/app/agent_core.py
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from functools import wraps
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
@@ -214,6 +216,7 @@ _LEAKED_FENCED_TOOL_RE = re.compile(
 # Sunucu tarafı çift-mesaj koruması (aynı chat_id + aynı metin 6 sn içinde 2 kez gelirse engeller)
 _DEDUP_LOCK = threading.Lock()
 _RECENT_SUBMISSIONS: Dict[Tuple[int, str], float] = {}
+_ACTIVE_CHAT_TURNS: set[Tuple[int, int]] = set()
 _DEDUP_WINDOW_SEC = 6.0
 
 
@@ -222,7 +225,7 @@ def _register_or_reject_duplicate(chat_id: int, user_message: str) -> bool:
     norm = re.sub(r"\s+", " ", (user_message or "").strip())
     if not norm:
         return True
-    key = (int(chat_id), norm[:400])
+    key = (int(chat_id), hashlib.sha256(norm.encode("utf-8", errors="surrogatepass")).hexdigest())
     now_m = time.monotonic()
     with _DEDUP_LOCK:
         # Eski kayıtları temizle
@@ -234,6 +237,26 @@ def _register_or_reject_duplicate(chat_id: int, user_message: str) -> bool:
             return False
         _RECENT_SUBMISSIONS[key] = now_m
         return True
+
+
+def _exclusive_chat_stream(method):
+    """One active turn per chat in a shared DB instance; release on every exit."""
+    @wraps(method)
+    def guarded(self, chat_id, user_message, *args, **kwargs):
+        key = (id(self.db), int(chat_id))
+        with _DEDUP_LOCK:
+            acquired = key not in _ACTIVE_CHAT_TURNS
+            if acquired:
+                _ACTIVE_CHAT_TURNS.add(key)
+        if not acquired:
+            yield ("error", "Bu sohbette önceki yanıt hâlâ işleniyor.")
+            return
+        try:
+            yield from method(self, chat_id, user_message, *args, **kwargs)
+        finally:
+            with _DEDUP_LOCK:
+                _ACTIVE_CHAT_TURNS.discard(key)
+    return guarded
 
 
 def ensure_inline_chart_markers(reply_text: str, plot_count: int) -> str:
@@ -1354,6 +1377,7 @@ class GokboruAgent:
 
         return summary_out
 
+    @_exclusive_chat_stream
     def stream_reply(
         self,
         chat_id: int,
