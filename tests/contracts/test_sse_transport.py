@@ -182,3 +182,58 @@ def test_real_transport_keeps_fallback_notice_and_outcome_separate(chat_transpor
     assert metrics.call_args.kwargs["ok"] is completed
     friction.assert_called_once()
     assert friction.call_args.kwargs["signal_type"] == "provider_fallback"
+
+
+def test_disconnected_consumer_closes_upstream_and_bounds_backlog(chat_transport):
+    import threading
+
+    _, agent, _, metrics, _, stream = chat_transport
+    saturated = threading.Event()
+    too_far = threading.Event()
+    closed = threading.Event()
+
+    def upstream():
+        try:
+            for i in range(1000):
+                if i == 17:
+                    saturated.set()
+                if i == 32:
+                    too_far.set()
+                yield TOKEN
+        finally:
+            closed.set()
+
+    agent.stream_reply.return_value = upstream()
+    events = stream()
+    try:
+        assert json.loads(next(events)[6:])["type"] == "token"
+        assert saturated.wait(2), "producer never reached queue capacity"
+        assert not too_far.wait(0.15), "producer ran ahead of the consumer"
+    finally:
+        events.close()
+    assert closed.wait(2), "upstream generator was not closed"
+    assert metrics.call_args.kwargs["ok"] is False
+
+
+def test_error_event_stops_upstream_before_further_work(chat_transport):
+    import threading
+
+    _, agent, _, metrics, _, stream = chat_transport
+    continued = threading.Event()
+    closed = threading.Event()
+
+    def upstream():
+        try:
+            yield TOKEN
+            yield ERROR
+            continued.set()
+            yield TOKEN
+        finally:
+            closed.set()
+
+    agent.stream_reply.return_value = upstream()
+    frames = [json.loads(event[6:]) for event in stream()]
+    assert [frame["type"] for frame in frames] == ["token", "error"]
+    assert closed.wait(2)
+    assert not continued.is_set()
+    assert metrics.call_args.kwargs["ok"] is False
