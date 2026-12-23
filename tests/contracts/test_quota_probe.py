@@ -66,8 +66,7 @@ def test_agy_group_isolation_and_disabled():
                                    AGY.replace("3%", "101%"), AGY.replace("3%", "3 credits"),
                                    AGY.replace("2027-01-01", "2020-01-01"), AGY+"unknown row"])
 def test_agy_fail_closed(text):
-    with pytest.raises(ValueError):
-        q.agy_windows(text,NOW)
+    assert q.agy_windows(text,NOW)["Gemini Models"] is None
 
 
 def test_missing_agy_window():
@@ -153,3 +152,29 @@ def test_agy_unknown_output_not_forwarded(monkeypatch):
 
 def test_agy_indented_table():
     assert q.agy_windows("\n".join("  "+row for row in AGY.splitlines()),NOW) == q.agy_windows(AGY,NOW)
+
+
+def test_one_expired_group_does_not_hide_other_group():
+    text = AGY.replace("2027-01-02", "2020-01-02")
+    limits, details = q.agy_details(text, NOW)
+    assert q.status(limits["Gemini Models"])["minimum_remaining_percent"] == 3
+    assert limits["Claude and GPT models"] is None
+    assert details["rows"]["Claude and GPT models"]["weekly"] == "invalid_or_expired"
+
+
+def test_safe_shape_diagnostics():
+    limits, details = q.agy_details(AGY.replace("3%", "secret-value"), NOW)
+    assert limits["Gemini Models"] is None
+    assert details["rows"]["Gemini Models"]["weekly"] == "unknown_value_format"
+    assert "secret-value" not in q.json.dumps(details)
+
+
+def test_duplicate_invalidates_even_with_valid_second_row():
+    limits, details = q.agy_details(AGY + AGY.splitlines()[1] + "\n", NOW)
+    assert limits["Gemini Models"] is None
+    assert details["rows"]["Gemini Models"]["weekly"] == "duplicate"
+
+
+def test_color_and_iso_seconds():
+    text = AGY.replace("3%", "\x1b[32m3.5%\x1b[0m").replace("23:53 UTC", "23:53:00Z")
+    assert q.status(q.agy_windows(text, NOW)["Gemini Models"])["minimum_remaining_percent"] == 3.5
