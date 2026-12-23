@@ -23,6 +23,7 @@ try:
     from app.manifest_builder import render_manifest_prompt
     from app.providers import (
         AttachmentPart,
+        FallbackTransition,
         MODE_TO_DEFAULT_TIER,
         ModelRouter,
         ProviderError,
@@ -63,6 +64,7 @@ except ImportError:
     from manifest_builder import render_manifest_prompt
     from providers import (
         AttachmentPart,
+        FallbackTransition,
         MODE_TO_DEFAULT_TIER,
         ModelRouter,
         ProviderError,
@@ -394,53 +396,48 @@ def redact_stream_text(text: str) -> str:
 def _with_fallback_status(
     events: Iterator[Tuple[str, Any]], tier: str, stage: str
 ) -> Iterator[Tuple[str, Any]]:
-    """Adapt the existing router notice without forwarding raw error strings.
-
-    The router emits fallback immediately before the candidate model event.
-    Its structured terminal failure_details remain the authoritative record.
-    Unknown or truncated legacy notices are reported without inventing a code.
-    """
+    """Validate typed router transitions against the adjacent model events."""
     previous_model = ""
-    pending: Optional[str] = None
+    pending: Optional[FallbackTransition] = None
     for event, value in events:
+        if pending is not None and event != "model":
+            raise RuntimeError("Yedek model geçişi: hedef model bildirimi eksik.")
         if event == "fallback":
-            pending = value if isinstance(value, str) else ""
+            if (
+                not isinstance(value, FallbackTransition)
+                or value.tier != tier
+                or not previous_model
+                or value.from_model != previous_model
+                or not value.to_model
+                or type(value.status_code) is not int
+            ):
+                raise RuntimeError("Yedek model geçişi: geçersiz teknik bildirim.")
+            pending = value
             continue
         if event == "model":
             candidate = str(value or "")
+            if previous_model and pending is None:
+                raise RuntimeError("Yedek model geçişi: teknik bildirim eksik.")
             if pending is not None:
-                status: Optional[int] = None
-                category = "unknown"
-                detail = "neden doğrulanamadı"
-                _, marker, reason = pending.rpartition(" (birincil hata: ")
-                prefix = previous_model + ": "
-                if marker and previous_model and reason.startswith(prefix):
-                    reason = reason[len(prefix):].removesuffix(")").strip()
-                    http = re.match(r"HTTP ([1-5][0-9]{2})(?::|$)", reason)
-                    if http:
-                        status = int(http.group(1))
-                    elif reason.casefold() == "boş model yanıtı":
-                        status = 204
-                    elif reason.casefold() == "bağlantı veya aktarım hatası":
-                        status = 0
-                if status is not None:
-                    classified = ProviderError.safe(status)
-                    category = classified.category
-                    detail = str(classified)
+                if pending.to_model != candidate:
+                    raise RuntimeError("Yedek model geçişi: hedef model uyuşmuyor.")
+                detail = str(ProviderError.safe(pending.status_code))
                 tier_label = {"yalin": "Yalın", "alaz": "Alaz", "kun": "Kün"}.get(tier, "Seçilen katman")
                 yield ("fallback_status", {
                     "tool": "fallback",
                     "label": f"{tier_label}: {detail}; aynı katmanda yedek model deneniyor.",
                     "tier": tier,
                     "stage": stage,
-                    "status_code": status,
-                    "category": category,
-                    "from_model": previous_model,
-                    "to_model": candidate,
+                    "status_code": pending.status_code,
+                    "category": pending.category,
+                    "from_model": pending.from_model,
+                    "to_model": pending.to_model,
                 })
                 pending = None
             previous_model = candidate
         yield (event, value)
+    if pending is not None:
+        raise RuntimeError("Yedek model geçişi: hedef model bildirimi eksik.")
 
 
 def _safe_step_text(text: Any, limit: int = 160) -> str:
