@@ -1116,16 +1116,18 @@ class ModelRouter:
         prefer_large_context: bool = False,
         model_override: Optional[str] = None,
         task_type: str = "general",
+        *,
+        record_skips: bool = True,
     ) -> List[Tuple[str, str]]:
         resolved_tier = self.resolve_tier(mode=mode, tier=tier)
         t_cfg = self.get_tier_cfg(resolved_tier)
         total_chars = sum(len(str(m.get("content", ""))) for m in messages)
         est_tokens = max(1, total_chars // 3)
         groq_tpm_skip = est_tokens > 5000
-        self.last_skipped_candidates = []
-        if groq_tpm_skip:
-            self.last_skipped_candidates.append(
-                {"provider": "groq", "reason": "SKIP_TPM_GUARD", "est_tokens": est_tokens}
+        if record_skips:
+            self.last_skipped_candidates = (
+                [{"provider": "groq", "reason": "SKIP_TPM_GUARD", "est_tokens": est_tokens}]
+                if groq_tpm_skip else []
             )
         has_pdf = any((a.mime_type == "application/pdf") for a in (attachments or []))
         has_img = any((a.mime_type or "").startswith("image/") for a in (attachments or []))
@@ -1292,20 +1294,22 @@ class ModelRouter:
         messages: Sequence[Dict[str, str]],
         primary_provider: str = "nvidia",
         temperature: float = 0.3,
+        *,
+        tier: str,
     ) -> Tuple[str, str]:
-        preferred = [p for p in ("gemini", "groq", "nvidia") if p != primary_provider]
-        preferred.append(primary_provider)
-        for pid in preferred:
-            prov = self.providers.get(pid)
-            if not prov or not prov.enabled:
+        # A critic must use a different provider within the selected tier.
+        chain = self.plan_candidate_chain(messages, tier=tier, record_skips=False)
+        max_tokens = min(2048, int(self.get_tier_cfg(tier)["max_output_tokens"]))
+        for pid, model_name in chain:
+            if pid == primary_provider:
                 continue
-            for model_name in prov.get_models_for_tier("alaz")[:2]:
-                try:
-                    txt = prov.complete_chat(messages=messages, model=model_name, temperature=temperature, max_tokens=2048)
-                    if txt:
-                        return (f"{pid}/{model_name}", txt)
-                except Exception:
-                    continue
+            try:
+                txt = self.providers[pid].complete_chat(messages=messages, model=model_name,
+                                                        temperature=temperature, max_tokens=max_tokens)
+                if txt:
+                    return (f"{pid}/{model_name}", txt)
+            except Exception:
+                continue
         return ("", "")
 
     def complete_code_expert(
@@ -1314,7 +1318,8 @@ class ModelRouter:
         temperature: float = 0.1,
         max_tokens: int = 4096,
     ) -> str:
-        expert_pairs = self.plan_candidate_chain(messages, tier="alaz", task_type="code")
+        expert_pairs = self.plan_candidate_chain(messages, tier="alaz", task_type="code", record_skips=False)
+        max_tokens = max(1, min(int(max_tokens), int(self.get_tier_cfg("alaz")["max_output_tokens"])))
         for pid, m_name in expert_pairs:
             prov = self.providers.get(pid)
             if not prov or not prov.enabled:
@@ -1333,22 +1338,18 @@ class ModelRouter:
         temperature: float = 0.12,
         max_tokens: int = 2048,
     ) -> str:
-        for pid in ("groq", "nvidia", "gemini"):
-            prov = self.providers.get(pid)
-            if not prov or not prov.enabled:
+        # Background housekeeping deliberately uses Yalın, not an answer-tier fallback.
+        chain = self.plan_candidate_chain(messages, tier="yalin", record_skips=False)
+        max_tokens = max(1, min(int(max_tokens), int(self.get_tier_cfg("yalin")["max_output_tokens"])))
+        for pid, model_name in chain:
+            try:
+                txt = self.providers[pid].complete_chat(
+                    messages=messages, model=model_name, temperature=temperature, max_tokens=max_tokens,
+                )
+                if txt:
+                    return txt
+            except Exception:
                 continue
-            for model_name in prov.get_models_for_tier("yalin")[:2]:
-                try:
-                    txt = prov.complete_chat(
-                        messages=messages,
-                        model=model_name,
-                        temperature=temperature,
-                        max_tokens=max_tokens,
-                    )
-                    if txt:
-                        return txt
-                except Exception:
-                    continue
         return ""
 
 
