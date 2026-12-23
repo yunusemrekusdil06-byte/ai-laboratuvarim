@@ -23,7 +23,7 @@ import uuid
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
 
 
 @dataclass
@@ -469,6 +469,7 @@ class BaseProvider:
         http_timeout_sec: int = 35,
         max_thought_sec: int = 24,
         max_thought_chars: int = 8000,
+        request_opener: Optional[Callable[..., Any]] = None,
     ) -> Iterator[Tuple[str, Any]]:
         raise NotImplementedError
 
@@ -555,7 +556,7 @@ class GeminiProvider(BaseProvider):
 
         gen_cfg: Dict[str, Any] = {
             "temperature": float(temperature),
-            "maxOutputTokens": max(4096, min(65536, int(max_tokens))),
+            "maxOutputTokens": max(1, min(65536, int(max_tokens))),
         }
 
         m_low = model.lower()
@@ -593,6 +594,7 @@ class GeminiProvider(BaseProvider):
         http_timeout_sec: int = 35,
         max_thought_sec: int = 24,
         max_thought_chars: int = 8000,
+        request_opener: Optional[Callable[..., Any]] = None,
     ) -> Iterator[Tuple[str, Any]]:
         keys = self.key_pool.iter_keys()
         if not keys:
@@ -632,7 +634,7 @@ class GeminiProvider(BaseProvider):
                 t_start = time.monotonic()
 
                 try:
-                    with urllib.request.urlopen(req, timeout=max(12, int(http_timeout_sec))) as resp:
+                    with (request_opener or urllib.request.urlopen)(req, timeout=max(12, int(http_timeout_sec))) as resp:
                         for raw_line in resp:
                             line = raw_line.decode("utf-8").strip()
                             if not line.startswith("data:"):
@@ -776,6 +778,7 @@ class OpenAICompatibleProvider(BaseProvider):
         http_timeout_sec: int = 35,
         max_thought_sec: int = 24,
         max_thought_chars: int = 8000,
+        request_opener: Optional[Callable[..., Any]] = None,
     ) -> Iterator[Tuple[str, Any]]:
         if not self.enabled:
             raise ProviderError.safe(401)
@@ -786,7 +789,7 @@ class OpenAICompatibleProvider(BaseProvider):
         if not keys:
             raise ProviderError.safe(self.key_pool.unavailable_status())
         clean_msgs = self._prepare_messages(messages, attachments)
-        effective_max_tokens = max(2048, min(self.max_tokens_cap, int(max_tokens)))
+        effective_max_tokens = max(1, min(self.max_tokens_cap, int(max_tokens)))
 
         base_payload: Dict[str, Any] = {
             "model": model,
@@ -835,7 +838,7 @@ class OpenAICompatibleProvider(BaseProvider):
                 t_start = time.monotonic()
 
                 try:
-                    with urllib.request.urlopen(req, timeout=max(10, int(http_timeout_sec))) as resp:
+                    with (request_opener or urllib.request.urlopen)(req, timeout=max(10, int(http_timeout_sec))) as resp:
                         for raw_line in resp:
                             line = raw_line.decode("utf-8").strip()
                             if not line.startswith("data:"):
