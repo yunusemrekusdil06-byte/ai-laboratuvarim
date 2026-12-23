@@ -7,6 +7,8 @@ Configured model identifiers are candidates, not live availability evidence.
 from __future__ import annotations
 
 import base64
+from email.utils import parsedate_to_datetime
+import math
 import hashlib
 import io
 import json
@@ -251,6 +253,8 @@ class ApiKeyPool:
         self._keys: List[str] = list(dict.fromkeys(k.strip() for k in (raw_keys or "").split(",") if k.strip()))
         self._cursor: int = 0
         self._cooldown_until: Dict[str, float] = {}
+        self._invalid_keys: set[str] = set()
+        self._provider_cooldown_until = 0.0
         self._default_cooldown = max(5, int(default_cooldown_sec))
 
     @property
@@ -261,57 +265,143 @@ class ApiKeyPool:
     def count(self) -> int:
         return len(self._keys)
 
-    def get_key(self) -> str:
+    def _healthy(self, key: str, now: float) -> bool:
+        return (
+            key not in self._invalid_keys
+            and now >= self._provider_cooldown_until
+            and self._cooldown_until.get(key, 0.0) <= now
+        )
+
+    @property
+    def rate_limited(self) -> bool:
         with self._lock:
-            if not self._keys:
-                return ""
-            now = time.monotonic()
-            n = len(self._keys)
-            for offset in range(n):
-                idx = (self._cursor + offset) % n
-                cand = self._keys[idx]
-                if self._cooldown_until.get(cand, 0.0) <= now:
-                    self._cursor = (idx + 1) % n
-                    return cand
-            return min(self._keys, key=lambda k: self._cooldown_until.get(k, 0.0))
+            return time.monotonic() < self._provider_cooldown_until
+
+    def get_key(self) -> str:
+        keys = self.iter_keys()
+        return keys[0] if keys else ""
 
     def iter_keys(self) -> List[str]:
         with self._lock:
-            if not self._keys:
-                return []
             now = time.monotonic()
             n = len(self._keys)
-            healthy: List[str] = []
-            cooling: List[str] = []
-            for offset in range(n):
-                idx = (self._cursor + offset) % n
-                k = self._keys[idx]
-                if self._cooldown_until.get(k, 0.0) <= now:
-                    healthy.append(k)
-                else:
-                    cooling.append(k)
+            healthy = [
+                self._keys[(self._cursor + offset) % n]
+                for offset in range(n)
+                if self._healthy(self._keys[(self._cursor + offset) % n], now)
+            ]
             if healthy:
-                self._cursor = (self._cursor + 1) % n
-            return healthy + cooling
+                self._cursor = (self._keys.index(healthy[0]) + 1) % n
+            return healthy
+
+    def mark_auth_failed(self, key: str) -> None:
+        # A 401 rejects this credential, not the provider's rate allowance.
+        if key:
+            with self._lock:
+                self._invalid_keys.add(key)
 
     def mark_rate_limited(self, key: str, cooldown_sec: Optional[int] = None) -> None:
         if not key:
             return
         with self._lock:
             sec = self._default_cooldown if cooldown_sec is None else max(1, int(cooldown_sec))
-            self._cooldown_until[key] = time.monotonic() + sec
+            self._cooldown_until[key] = max(self._cooldown_until.get(key, 0.0), time.monotonic() + sec)
+
+    def mark_provider_rate_limited(self, cooldown_sec: Optional[int] = None) -> None:
+        # A 429 may be account-wide. Do not evade it by rotating credentials.
+        with self._lock:
+            sec = self._default_cooldown if cooldown_sec is None else max(1, int(cooldown_sec))
+            self._provider_cooldown_until = max(self._provider_cooldown_until, time.monotonic() + sec)
+
+    def unavailable_status(self) -> int:
+        with self._lock:
+            now = time.monotonic()
+            if now < self._provider_cooldown_until or any(
+                key not in self._invalid_keys and self._cooldown_until.get(key, 0.0) > now
+                for key in self._keys
+            ):
+                return 429
+            return 401
 
     def healthy_count(self) -> int:
         with self._lock:
             now = time.monotonic()
-            return sum(1 for k in self._keys if self._cooldown_until.get(k, 0.0) <= now)
+            return sum(1 for k in self._keys if self._healthy(k, now))
+
+
+_ERROR_INFO: Dict[int, Tuple[str, str]] = {
+    0: ("transport", "Bağlantı veya aktarım hatası"),
+    204: ("empty_response", "Boş model yanıtı"),
+    400: ("invalid_request", "Geçersiz istek"),
+    401: ("authentication", "Kimlik doğrulama başarısız"),
+    402: ("billing", "Ödeme veya hesap limiti"),
+    403: ("permission", "Erişim veya yetki reddedildi"),
+    422: ("invalid_request", "Geçersiz istek parametresi"),
+    429: ("rate_limit", "Hız veya kota sınırı"),
+    499: ("reasoning_limit", "Muhakeme sınırı"),
+    503: ("unavailable", "Geçici hizmet sorunu"),
+}
+
+
+def _error_category(status: int) -> str:
+    return _ERROR_INFO.get(status, ("http_error", "HTTP hatası"))[0]
+
+
+def _safe_error_message(status: int) -> str:
+    label = _ERROR_INFO.get(status, ("http_error", "HTTP hatası"))[1]
+    return f"HTTP {status}: {label}" if status >= 400 else label
 
 
 class ProviderError(RuntimeError):
     def __init__(self, message: str, status_code: int = 0, retryable_key: bool = False) -> None:
         super().__init__(message)
         self.status_code = status_code
+        self.category = _error_category(status_code)
         self.retryable_key = retryable_key
+
+    @classmethod
+    def safe(cls, status: int, *, retryable_key: bool = False) -> "ProviderError":
+        return cls(_safe_error_message(status), status, retryable_key)
+
+
+class ProviderRoutingError(RuntimeError):
+    def __init__(self, errors: Sequence[str], failures: Sequence[Dict[str, Any]]) -> None:
+        super().__init__("Yapay zekâ motoru isteği başarısız oldu: " + " | ".join(errors[:4]))
+        self.failures = [dict(item) for item in failures]
+
+
+def _retry_after_seconds(exc: urllib.error.HTTPError) -> Optional[int]:
+    value = (exc.headers.get("Retry-After") or "").strip() if exc.headers else ""
+    if not value:
+        return None
+    try:
+        if value.isdecimal():
+            return max(1, int(value))
+        date = parsedate_to_datetime(value)
+        if date.tzinfo is not None:
+            return max(1, math.ceil(date.timestamp() - time.time()))
+    except (ValueError, TypeError, OverflowError):
+        pass
+    return None
+
+
+def _handle_http_error(pool: ApiKeyPool, key: str, exc: urllib.error.HTTPError) -> ProviderError:
+    status = exc.code
+    if status == 401:
+        pool.mark_auth_failed(key)
+    elif status == 429:
+        pool.mark_provider_rate_limited(_retry_after_seconds(exc))
+    # Permission, billing and service availability failures are not key quota failures.
+    return ProviderError.safe(status, retryable_key=(status == 401 and bool(key)))
+
+
+def _safe_provider_error(exc: Exception) -> ProviderError:
+    # Never propagate remote bodies, arbitrary exception messages, or credential URLs.
+    if isinstance(exc, ProviderError):
+        return ProviderError.safe(exc.status_code, retryable_key=exc.retryable_key)
+    if isinstance(exc, urllib.error.HTTPError):
+        return ProviderError.safe(exc.code)
+    return ProviderError.safe(0)
 
 
 class BaseProvider:
@@ -492,7 +582,7 @@ class GeminiProvider(BaseProvider):
     ) -> Iterator[Tuple[str, Any]]:
         keys = self.key_pool.iter_keys()
         if not keys:
-            raise ProviderError("Gemini API anahtarı tanımlı değil.", status_code=401)
+            raise ProviderError.safe(self.key_pool.unavailable_status())
 
         last_err: Optional[Exception] = None
         for api_key in keys:
@@ -511,12 +601,13 @@ class GeminiProvider(BaseProvider):
                 body_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
                 url = (
                     f"{self.BASE_URL}/{urllib.parse.quote(model)}:streamGenerateContent"
-                    f"?alt=sse&key={urllib.parse.quote(api_key)}"
+                    "?alt=sse"
                 )
                 req = urllib.request.Request(
                     url,
                     data=body_bytes,
-                    headers={"Content-Type": "application/json", "User-Agent": "GokboruAI/5.2"},
+                    headers={"Content-Type": "application/json", "User-Agent": "GokboruAI/5.2",
+                             "x-goog-api-key": api_key},
                     method="POST",
                 )
                 emitted_any_token = False
@@ -566,27 +657,24 @@ class GeminiProvider(BaseProvider):
                         return
                     raise ProviderError(f"Gemini ({model}) boş yanıt döndürdü.", status_code=204)
                 except urllib.error.HTTPError as exc:
-                    err_body = ""
-                    try:
-                        err_body = exc.read().decode("utf-8", errors="ignore")[:300]
-                    except Exception:
-                        pass
-                    if exc.code == 400 and "thinking" in err_body.lower() and t_mode != "none":
-                        continue
-                    is_quota = exc.code in (429, 503) or "RESOURCE_EXHAUSTED" in err_body
-                    if is_quota:
-                        self.key_pool.mark_rate_limited(api_key)
-                        last_err = ProviderError(f"Gemini HTTP {exc.code}: {err_body}", exc.code, retryable_key=True)
-                        if not emitted_any_token:
-                            break
-                    raise ProviderError(f"Gemini HTTP {exc.code}: {err_body}", exc.code) from exc
+                    # Only inspect the body for the existing thinking compatibility retry.
+                    if exc.code == 400 and t_mode != "none" and not emitted_any_token:
+                        try:
+                            if "thinking" in exc.read(4096).decode("utf-8", errors="ignore").lower():
+                                continue
+                        except Exception:
+                            pass
+                    last_err = _handle_http_error(self.key_pool, api_key, exc)
+                    if last_err.retryable_key and not emitted_any_token:
+                        break
+                    raise last_err from None
                 except Exception as exc:
-                    last_err = exc
+                    last_err = _safe_provider_error(exc)
                     if emitted_any_token:
-                        return
+                        raise last_err from None
                     break
 
-        raise ProviderError(f"Gemini başarısız: {last_err}")
+        raise last_err if last_err is not None else ProviderError.safe(0)
 
 
 class OpenAICompatibleProvider(BaseProvider):
@@ -664,9 +752,13 @@ class OpenAICompatibleProvider(BaseProvider):
         max_thought_chars: int = 8000,
     ) -> Iterator[Tuple[str, Any]]:
         if not self.enabled:
-            raise ProviderError(f"{self.display_name} yapılandırılmamış.", status_code=401)
+            raise ProviderError.safe(401)
 
+        if self.key_pool.rate_limited:
+            raise ProviderError.safe(429)
         keys = self.key_pool.iter_keys() if self.key_pool.enabled else [""]
+        if not keys:
+            raise ProviderError.safe(self.key_pool.unavailable_status())
         clean_msgs = self._prepare_messages(messages, attachments)
         effective_max_tokens = max(2048, min(self.max_tokens_cap, int(max_tokens)))
 
@@ -795,29 +887,19 @@ class OpenAICompatibleProvider(BaseProvider):
                         return
                     raise ProviderError(f"{self.display_name} ({model}) boş yanıt döndürdü.", status_code=204)
                 except urllib.error.HTTPError as exc:
-                    err_body = ""
-                    try:
-                        err_body = exc.read().decode("utf-8", errors="ignore")[:300]
-                    except Exception:
-                        pass
                     if exc.code in (400, 422) and extra_opts and not strip_extras and not emitted_any_token:
                         continue
-                    is_quota = exc.code in (401, 402, 403, 429, 503)
-                    if is_quota and api_key:
-                        self.key_pool.mark_rate_limited(api_key)
-                        last_err = ProviderError(
-                            f"{self.display_name} HTTP {exc.code}: {err_body}", exc.code, retryable_key=True
-                        )
-                        if not emitted_any_token:
-                            break
-                    raise ProviderError(f"{self.display_name} HTTP {exc.code}: {err_body}", exc.code) from exc
+                    last_err = _handle_http_error(self.key_pool, api_key, exc)
+                    if last_err.retryable_key and not emitted_any_token:
+                        break
+                    raise last_err from None
                 except Exception as exc:
-                    last_err = exc
+                    last_err = _safe_provider_error(exc)
                     if emitted_any_token:
-                        return
+                        raise last_err from None
                     break
 
-        raise ProviderError(f"{self.display_name} başarısız: {last_err}")
+        raise last_err if last_err is not None else ProviderError.safe(0)
 
 
 class ModelRouter:
@@ -1074,6 +1156,7 @@ class ModelRouter:
         primary_pair = f"{chain[0][0]}/{chain[0][1]}"
         skipped_snapshot = list(self.last_skipped_candidates)
         errors: List[str] = []
+        failures: List[Dict[str, Any]] = []
         for idx, (pid, model_name) in enumerate(chain):
             prov = self.providers[pid]
             fallback_used = idx > 0
@@ -1112,17 +1195,24 @@ class ModelRouter:
                         "fallback_used": fallback_used,
                         "skipped": skipped_snapshot,
                         "failed_candidates": list(errors),
+                        "failure_details": [dict(item) for item in failures],
                     }
                     yield ("route_meta", dict(self.last_route_meta))
                     return
                 errors.append(f"{pid}/{model_name}: boş model yanıtı")
+                failures.append({"provider": pid, "model": model_name, "status_code": 204,
+                                 "category": _error_category(204)})
             except Exception as exc:
-                errors.append(f"{pid}/{model_name}: {exc}")
+                safe = _safe_provider_error(exc)
+                errors.append(f"{pid}/{model_name}: {safe}")
+                failures.append({"provider": pid, "model": model_name, "status_code": safe.status_code,
+                                 "category": safe.category})
                 if emitted_token:
-                    return
+                    # A partial response must not switch model or be reported as a complete success.
+                    raise ProviderRoutingError(errors, failures) from None
                 continue
 
-        raise RuntimeError("Tüm yapay zekâ motorları başarısız oldu: " + " | ".join(errors[:4]))
+        raise ProviderRoutingError(errors, failures)
 
     def complete_second_opinion(
         self,
