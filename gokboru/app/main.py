@@ -39,7 +39,7 @@ from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, 
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 APP_DIR = Path(__file__).resolve().parent
 BASE_DIR = APP_DIR.parent
@@ -54,8 +54,8 @@ if str(BASE_DIR) not in sys.path:
 from app.agent_core import (
     GokboruAgent,
     _MockModelRouter,
-    VALID_MODES,
-    VALID_TIERS,
+    normalize_chat_mode,
+    normalize_chat_tier,
     format_turkish_datetime,
     generate_podcast_dialogue,
     redact_stream_text,
@@ -194,6 +194,16 @@ class ChatMessageRequest(BaseModel):
     model_override: Optional[str] = Field(default=None, max_length=120)
     location_label: Optional[str] = Field(default=None, max_length=120)
     auto_extract_memory: bool = True
+
+    @field_validator("mode")
+    @classmethod
+    def validate_mode(cls, value: str) -> str:
+        return normalize_chat_mode(value)
+
+    @field_validator("tier")
+    @classmethod
+    def validate_tier(cls, value: Optional[str]) -> Optional[str]:
+        return normalize_chat_tier(value)
 
 
 class ProfileUpdate(BaseModel):
@@ -1033,10 +1043,8 @@ def create_app(
         if not chat_row:
             raise HTTPException(status_code=404, detail="Bu profile ait sohbet bulunamadı.")
 
-        req_mode = str(body.mode).strip().lower()
-        mode = req_mode if req_mode in VALID_MODES else "fast"
-        req_tier = (body.tier or "").strip().lower()
-        tier = req_tier if req_tier in VALID_TIERS else None
+        # Request schema rejects explicit invalid selectors; never downgrade silently.
+        mode, tier = body.mode, body.tier
         model_override = (body.model_override or "").strip() or None
 
         return _sse_response(_chat_stream_events(
