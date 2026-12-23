@@ -384,11 +384,23 @@ def _chat_stream_events(
     stream_err = ""
     terminal_frame: Optional[str] = None
     _HEARTBEAT_SENTINEL = object()
-    q: "queue.Queue[Any]" = queue.Queue()
+    # Backpressure also bounds work that can run ahead of a slow/disconnected client.
+    q: "queue.Queue[Any]" = queue.Queue(maxsize=16)
+    cancelled = threading.Event()
+
+    def _put(kind: str, item: Any) -> bool:
+        while not cancelled.is_set():
+            try:
+                q.put((kind, item), timeout=0.1)
+                return True
+            except queue.Full:
+                continue
+        return False
 
     def _worker() -> None:
+        reply = None
         try:
-            for item in gokboru.stream_reply(
+            reply = iter(gokboru.stream_reply(
                 chat_id=chat_id,
                 user_message=clean_msg,
                 profile_id=pid,
@@ -398,12 +410,25 @@ def _chat_stream_events(
                 model_override=model_override,
                 location_label=body.location_label,
                 auto_extract_memory=body.auto_extract_memory,
-            ):
-                q.put(("ev", item))
+            ))
+            while not cancelled.is_set():
+                try:
+                    item = next(reply)
+                except StopIteration:
+                    break
+                if not _put("ev", item) or item[0] == "error":
+                    break
         except Exception as exc:
-            q.put(("err", str(exc)))
+            _put("err", str(exc))
         finally:
-            q.put(("end", _HEARTBEAT_SENTINEL))
+            try:
+                close = getattr(reply, "close", None)
+                if close is not None:
+                    close()
+            except Exception as exc:
+                _put("err", str(exc))
+            finally:
+                _put("end", _HEARTBEAT_SENTINEL)
 
     try:
         th = threading.Thread(target=_worker, daemon=True)
@@ -488,6 +513,8 @@ def _chat_stream_events(
         stream_err = redact_stream_text(str(exc)).strip() or "Yanıt akışı sırasında beklenmeyen bir teknik sorun oluştu."
         yield _sse_pack("error", stream_err)
     finally:
+        # Cooperative cancellation: in-flight blocking HTTP may finish at its own timeout.
+        cancelled.set()
         if not stream_ok and not stream_err:
             stream_err = "Yanıt akışı tamamlanmadan tüketici bağlantısı kapandı."
         latency_ms = int((time.perf_counter() - t0) * 1000)
