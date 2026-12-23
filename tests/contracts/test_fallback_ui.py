@@ -44,13 +44,14 @@ const context = vm.createContext({
   localStorage:storage, sessionStorage:storage,
   setTimeout(){return 1;}, clearTimeout(){}, setInterval(){return 1;}, clearInterval(){},
   requestAnimationFrame(){return 1;}, cancelAnimationFrame(){},
-  performance, TextDecoder, AbortController, console,
+  performance, TextDecoder, AbortController, console, toasts:[], spoken:[],
 });
 vm.runInContext(scripts[0][1], context);
 vm.runInContext(`
   state.activeChatId=7; state.tier='kun'; state.activeProfileId='synthetic';
   updateSendButtonUI=()=>{}; renderChats=()=>{}; loadChats=async()=>{};
-  scrollToBottom=()=>{}; showToast=()=>{}; sendTelemetrySignal=()=>{};
+  scrollToBottom=()=>{}; showToast=(text,kind)=>toasts.push({text,kind}); sendTelemetrySignal=()=>{};
+  state.autoSpeak=true; speakMessage=(text)=>spoken.push(text);
 `, context);
 const first = {tool:'fallback', tier:'kun', stage:'reply', status_code:429, category:'rate_limit',
                label:'Kün: HTTP 429; aynı katmanda yedek model deneniyor.',
@@ -73,6 +74,24 @@ else if (scenario==='label') chunks=[pack('status',{...first,label:forged.label}
 else if (scenario==='missing_final') chunks=[pack('status',first),pack('done',{...done,fallback_events:undefined})];
 else if (scenario==='malformed') chunks=[pack('status',forged),pack('status',{...first,status_code:'429'}),pack('done',{...done,raw_model:'',model:'',fallback_events:[forged]})];
 else if (scenario==='normal') chunks=[pack('status',{label:'Düşünüyor...'}),pack('done',{...done,fallback_events:[],raw_model:'nvidia/primary',model:'Kün • Primary'})];
+else if (scenario==='eof_empty') chunks=[];
+else if (scenario==='eof_partial'||scenario==='eof_background'||scenario==='read_error')
+  chunks=[pack('status',first),pack('token','Sentetik yarım metin')];
+else if (scenario==='truncated_done')
+  chunks=[pack('token','Sentetik yarım metin'),pack('done',done).slice(0,-2)];
+else if (scenario==='invalid_done_id') chunks=[pack('done',{...done,message_id:0})];
+else if (scenario==='invalid_done_content') chunks=[pack('done',{...done,final_content:' '})];
+else if (scenario==='null_done') chunks=[pack('done',null)];
+else if (scenario==='duplicate_done') chunks=[pack('done',done),pack('done',done)];
+else if (scenario==='token_after_done') chunks=[pack('done',done),pack('token','Sentetik fazlalık')];
+else if (scenario==='error_after_done') chunks=[pack('done',done),pack('error','Sentetik hata')];
+else if (scenario==='trailing_fragment') chunks=[pack('done',done),new Uint8Array([0xc3])];
+else if (scenario==='split_done') {
+  const frame=pack('done',{...done,final_content:'Türkçe tamamlandı'});
+  const cut=frame.indexOf(0xc3)+1;
+  assert.ok(cut>0); chunks=[frame.slice(0,cut),frame.slice(cut)];
+}
+else if (scenario==='success_background'||scenario==='chat_refresh_error') chunks=[pack('done',done)];
 else throw Error('unknown scenario');
 let i=0;
 const liveSnapshots=[];
@@ -82,11 +101,51 @@ context.fetch=async()=>({ok:true,body:{getReader:()=>({read:async()=>{
     liveSnapshots.push(banner());
   }
   if(i<chunks.length) return {done:false,value:chunks[i++]};
+  if(scenario==='eof_background'||scenario==='success_background')
+    vm.runInContext('state.activeChatId=8; state.messages=[]',context);
+  if(scenario==='read_error') throw Error('Sentetik ağ kesintisi');
   if(scenario==='abort') {const e=Error('cancelled');e.name='AbortError';throw e;}
   return {done:true};
 }})}});
+if(scenario==='chat_refresh_error') vm.runInContext("loadChats=async()=>{throw Error('Sentetik liste hatası');}",context);
+const failures=['eof_empty','eof_partial','eof_background','read_error','truncated_done','invalid_done_id',
+                'invalid_done_content','null_done','duplicate_done','token_after_done','error_after_done','trailing_fragment'];
 (async()=>{
  await vm.runInContext("sendMessage('Sentetik soru')",context);
+ assert.equal(vm.runInContext('state.activeStreams.size',context),0);
+ assert.equal(vm.runInContext('state.isSubmittingMessage',context),false);
+ if(failures.includes(scenario)) {
+   assert.equal(context.spoken.length,0);
+   assert.ok(context.toasts.some(t=>t.kind==='error'));
+   assert.ok(!context.toasts.some(t=>t.kind==='success'));
+   if(scenario==='eof_background') {
+     assert.equal(vm.runInContext('state.messages.length',context),0);
+   } else {
+     assert.match(result(),/Bağlantı\/Motor Uyarısı/);
+     assert.doesNotMatch(result(),/Yanıtı üreten gerçek model/);
+     assert.equal(vm.runInContext('state.messages.filter(m=>m.role==="assistant").length',context),1);
+     assert.equal(vm.runInContext('state.messages.at(-1).id',context),null);
+     if(['eof_partial','read_error','truncated_done'].includes(scenario)) {
+       assert.match(result(),/Sentetik yarım metin/);
+       assert.match(result(),/tamamlanmadı/);
+     }
+     if(['eof_partial','read_error'].includes(scenario)) assert.match(result(),/HTTP 429/);
+   }
+   return;
+ }
+ if(['split_done','success_background','chat_refresh_error'].includes(scenario)) {
+   if(scenario==='success_background') {
+     assert.ok(context.toasts.some(t=>t.kind==='success' && t.text.includes('tamamlandı')));
+     assert.equal(context.spoken.length,0);
+   } else {
+     assert.equal(context.spoken.length,1);
+     assert.equal(vm.runInContext('state.messages.filter(m=>m.role==="assistant").length',context),1);
+     assert.equal(vm.runInContext('state.messages.at(-1).id',context),3);
+     assert.doesNotMatch(result(),/Bağlantı\/Motor Uyarısı/);
+     if(scenario==='split_done') assert.match(result(),/Türkçe tamamlandı/);
+   }
+   return;
+ }
  if(scenario==='success'||scenario==='error') {
    assert.match(liveSnapshots[0],/HTTP 429/);
    if(scenario==='success') assert.match(liveSnapshots[2],/HTTP 503/);
@@ -118,7 +177,10 @@ context.fetch=async()=>({ok:true,body:{getReader:()=>({read:async()=>{
 """
 
 
-@pytest.mark.parametrize("scenario", ["success", "error", "abort", "malformed", "normal", "label", "missing_final"])
+@pytest.mark.parametrize("scenario", ["success", "error", "abort", "malformed", "normal", "label", "missing_final",
+    "eof_empty", "eof_partial", "eof_background", "read_error", "truncated_done",
+    "invalid_done_id", "invalid_done_content", "null_done", "duplicate_done", "token_after_done",
+    "error_after_done", "trailing_fragment", "split_done", "success_background", "chat_refresh_error"])
 def test_fallback_ui_sse_and_history(scenario):
     result = subprocess.run(
         ["node", "-e", HARNESS, str(INDEX), scenario],
