@@ -1080,6 +1080,27 @@ class ModelRouter:
     def list_available_models(self) -> List[Dict[str, Any]]:
         return [{"id": "auto", "provider": "auto", "label": "Yalın / Alaz / Kün", "badge": "AUTO"}]
 
+    def validate_model_override(self, tier: str, model_override: Optional[str]) -> Optional[Tuple[str, Optional[str]]]:
+        """Validate configuration only; task and live availability checks remain separate."""
+        raw = str(model_override or "").strip()
+        if not raw or raw.lower() == "auto":
+            return None
+        try:
+            from app.turkish_quality import parse_model_override
+        except ImportError:
+            from turkish_quality import parse_model_override  # type: ignore
+        parsed = parse_model_override(raw)
+        if parsed is None:
+            raise ValueError("Geçersiz model seçimi.")
+        pid, model = parsed
+        pool = _model_pairs(self.get_tier_cfg(tier)["model_pool"])
+        prov = self.providers.get(pid)
+        if not prov or not prov.enabled or not any(
+            p == pid and (model is None or m == model) for p, m in pool
+        ):
+            raise ValueError("Seçilen model bu katman için yetkili veya kullanılabilir değil.")
+        return parsed
+
     def plan_candidate_chain(
         self,
         messages: Sequence[Dict[str, str]],
@@ -1136,15 +1157,12 @@ class ModelRouter:
 
         # Overrides only reorder the already authorized and available task candidates.
         try:
-            from app.turkish_quality import inspect_bilge_status, parse_model_override
+            from app.turkish_quality import inspect_bilge_status
         except ImportError:
-            from turkish_quality import inspect_bilge_status, parse_model_override  # type: ignore
+            from turkish_quality import inspect_bilge_status  # type: ignore
 
-        override = str(model_override or "").strip()
-        if override and override.lower() != "auto":
-            ov = parse_model_override(override)
-            if ov is None:
-                raise ValueError("Geçersiz model seçimi.")
+        ov = self.validate_model_override(resolved_tier, model_override)
+        if ov is not None:
             ov_pid, ov_model = ov
             preferred = next((pair for pair in chain
                               if pair[0] == ov_pid and (ov_model is None or pair[1] == ov_model)), None)
