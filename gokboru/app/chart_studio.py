@@ -1,21 +1,9 @@
-"""
-GÖKBÖRÜ AI v8.0 — Kalite Kapılı (60/100), Canlı Çok-Motorlu + Hibrit Matplotlib/SVG Grafik Motoru
-Dosya: gokboru/app/chart_studio.py
+"""GÖKBÖRÜ AI — doğrulanmış iktisat şablonları ve SVG çizim yolu.
 
-v8.0 Mühendislik Garantileri:
-  1. Sıfır Hazır Şablon, Sıfır `flash-lite`, Sıfır Ücretsiz Gemini Kör Bağımlılığı:
-       - Tüm kodlama ve görsel hakemlik canlı 200 OK doğrulanan NVIDIA, Groq ve
-         OpenRouter motor havuzları üzerinden akıllı 429 devre kesiciyle yürütülür.
-  2. Zorunlu 60/100 Kalite Kapısı (`MIN_PUBLISH_SCORE = 60`):
-       - 60/100 puanın altında kalan veya ciddi mekanik kusur barındıran hiçbir
-         grafik kullanıcıya gösterilmez; diskten silinip `ok=False` döndürülür.
-  3. Hibrit Çizim Mimarisi:
-       - Veri, tablo ve açık matematiksel fonksiyonlarda Matplotlib + 5 ms BBox
-         mekanik geometri denetçisi çalışır.
-       - Kavramsal kitap diyagramlarında (Edgeworth kutusu, dalgalı farksızlık
-         eğrileri, dairesel akım vb.) `chart_svg.py` üzerinden Vektör SVG (<svg>
-         Bézier) üretilir, sterilize edilir ve PyMuPDF rasterizasyonu ile görsel
-         hakemden geçirilir.
+Geçiş sözleşmesi: Matplotlib yalnızca depodaki sabit, parametreli
+SymPy şablonlarından üretilir. Serbest model Python'u bağlı değildir.
+Kavramsal SVG yolu ve mevcut kalite kapısı korunur.
+Bu süreç, genel amaçlı bir işletim sistemi sandbox'ı değildir.
 """
 
 from __future__ import annotations
@@ -479,7 +467,24 @@ def _call_gemini_generate(
 # =============================================================================
 # MEKANİK GEOMETRİ & ÇAKIŞMA & KESİLME DENETÇİSİ + KIRILMAZ SANDBOX
 # =============================================================================
-def _run_scientific_sandbox(user_code: str, timeout: int = 24) -> Dict[str, Any]:
+def _run_scientific_sandbox(
+    *, template_id: str, user_message: str, timeout: int = 24,
+) -> Dict[str, Any]:
+    """Only checked-in templates, not user/model-generated Python, can execute."""
+    if (not isinstance(user_message, str)
+            or template_id not in {"phillips", "islm", "adas", "solow", "edgeworth", "monopoly_monopolistic"}
+            or detect_econ_template(user_message) != template_id):
+        return {"ok": False, "plots": [], "stdout": "", "geometry_issues": [],
+                "stderr": "Doğrulanmış iktisat şablonu bulunamadı."}
+    try:
+        params = extract_template_params(template_id, user_message)
+        proof = verify_template_with_sympy(template_id, params)
+        if proof.get("verified") is not True:
+            raise ValueError("Şablon doğrulanamadı")
+        user_code = build_template_matplotlib_code(template_id, params, proof)
+    except Exception:
+        return {"ok": False, "plots": [], "stdout": "", "geometry_issues": [],
+                "stderr": "İktisat şablonu doğrulanamadı."}
     for pat in _DANGEROUS_SANDBOX_PATTERNS:
         if re.search(pat, user_code):
             return {
@@ -781,21 +786,26 @@ print("__GB_GEOM__:" + json.dumps(_all_geom_issues, ensure_ascii=False))
 print("__GB_PLOTS__:" + json.dumps(_saved))
 """
 
-    with tempfile.NamedTemporaryFile("w", suffix=".py", encoding="utf-8", delete=False) as tf:
-        tf.write(runner_code)
-        script_path = Path(tf.name)
-
+    with tempfile.TemporaryDirectory(prefix="gokboru_template_") as tmpdir:
+        script_path = Path(tmpdir) / "render.py"
+        script_path.write_text(runner_code, encoding="utf-8")
+        env = {
+            "PATH": os.defpath, "HOME": tmpdir, "MPLCONFIGDIR": tmpdir,
+            "MPLBACKEND": "Agg", "TMPDIR": tmpdir, "LANG": "C.UTF-8",
+        }
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-I", "-B", str(script_path)],
+                capture_output=True, text=True, timeout=timeout,
+                cwd=tmpdir, env=env,
+            )
+        except subprocess.TimeoutExpired:
+            return {"ok": False, "plots": [], "stdout": "", "geometry_issues": [],
+                    "stderr": "İktisat şablonu zaman aşımına uğradı."}
+        except OSError:
+            return {"ok": False, "plots": [], "stdout": "", "geometry_issues": [],
+                    "stderr": "İktisat şablonu çalıştırılamadı."}
     try:
-        env = dict(os.environ)
-        env["MPLBACKEND"] = "Agg"
-        proc = subprocess.run(
-            [sys.executable, str(script_path)],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            cwd=str(GOKBORU_ROOT),
-            env=env,
-        )
         stdout_raw = proc.stdout or ""
         stderr_raw = proc.stderr or ""
         plots: List[str] = []
@@ -830,22 +840,12 @@ print("__GB_PLOTS__:" + json.dumps(_saved))
             "stdout": "\n".join(clean_lines).strip(),
             "stderr": stderr_raw.strip() if not ok else "",
             "geometry_issues": geom_issues,
+            "code": user_code,
+            "proof": proof,
         }
-    except subprocess.TimeoutExpired:
-        return {
-            "ok": False,
-            "plots": [],
-            "stdout": "",
-            "stderr": f"Grafik kodu {timeout} sn zaman aşımına uğradı.",
-            "geometry_issues": [],
-        }
-    except Exception as exc:
-        return {"ok": False, "plots": [], "stdout": "", "stderr": str(exc), "geometry_issues": []}
-    finally:
-        try:
-            script_path.unlink(missing_ok=True)
-        except Exception:
-            pass
+    except Exception:
+        return {"ok": False, "plots": [], "stdout": "", "stderr": "Grafik sonucu doğrulanamadı.",
+                "geometry_issues": []}
 
 
 # =============================================================================
@@ -1515,10 +1515,9 @@ class ChartStudio:
         if tpl_id:
             try:
                 yield ("status", "Grafik hazırlanıyor...")
-                t_params = extract_template_params(tpl_id, user_message)
-                t_proof = verify_template_with_sympy(tpl_id, t_params)
-                t_code = build_template_matplotlib_code(tpl_id, t_params, t_proof)
-                sb_tpl = _run_scientific_sandbox(t_code, timeout=18)
+                sb_tpl = _run_scientific_sandbox(template_id=tpl_id, user_message=user_message, timeout=18)
+                t_proof = sb_tpl.get("proof") or {}
+                t_code = sb_tpl.get("code") or ""
                 tpl_geom = list(sb_tpl.get("geometry_issues") or [])
                 if sb_tpl.get("ok") and sb_tpl.get("plots") and not tpl_geom:
                     elapsed_tpl = round(time.perf_counter() - t0, 2)
@@ -1546,8 +1545,12 @@ class ChartStudio:
                         },
                     )
                     return
-            except Exception as tpl_exc:
-                _append_debug_log({"ok": False, "stage": f"layer1_template_{tpl_id}", "err": str(tpl_exc)[:240]})
+            except Exception:
+                pass
+            yield ("result", {"ok": False, "plots": [], "stdout": "", "code": "",
+                              "stderr": "İktisat şablonu doğrulama/çizim denetimini geçemedi.",
+                              "engine": "layer1-template", "geometry_issues": []})
+            return
 
         use_svg = _should_route_reference_conceptual_svg(
             user_message,
@@ -1573,133 +1576,12 @@ class ChartStudio:
             )
             return
 
-        candidates: List[Dict[str, Any]] = []
-        prev_code = ""
-        prev_png: Optional[Path] = None
-        critique = ""
-        coder_model = ""
-        last_err = ""
-
-        max_code_attempts = 3
-        visual_evals = 0
-
-        for attempt in range(1, max_code_attempts + 1):
-            if candidates and (time.perf_counter() - t0) >= max_total_sec:
-                break
-
-            if attempt == 1:
-                yield ("status", "Grafik hazırlanıyor...")
-            elif prev_png is not None:
-                yield ("status", "Grafik düzenleniyor...")
-            else:
-                yield ("status", "Grafik yeniden hazırlanıyor...")
-
-            code, coder_model, gen_err = self._generate_or_revise_code(
-                user_message=user_message,
-                doc_context=doc_context,
-                reference_images=ref_images,
-                blueprint=blueprint,
-                previous_code=prev_code,
-                previous_png_path=prev_png,
-                error_or_critique=critique,
-                iteration=attempt,
-            )
-            if not code:
-                last_err = gen_err or "Grafik Python kodu üretilemedi."
-                critique = last_err
-                continue
-
-            yield ("status", "Grafik doğrulanıyor...")
-            sb = _run_scientific_sandbox(code, timeout=24)
-            prev_code = code
-
-            if not sb.get("ok") or not sb.get("plots"):
-                last_err = str(sb.get("stderr") or "Sandbox grafik üretemedi.")
-                prev_png = None
-                critique = f"PYTHON HATASI:\n{last_err[-1000:]}"
-                _append_debug_log({"ok": False, "stage": f"sandbox_{attempt}", "model": coder_model, "err": last_err[-300:]})
-                continue
-
-            png_path = _resolve_plot_path(sb["plots"][0])
-            geom_issues = list(sb.get("geometry_issues") or [])
-
-            if geom_issues and attempt < max_code_attempts and (time.perf_counter() - t0) < (max_total_sec - 8.0):
-                capped_rep = _apply_mechanical_score_cap(
-                    {"pass": False, "score": 52, "skipped": True, "fix_instructions": ""},
-                    geom_issues,
-                )
-                candidates.append({
-                    "ok": True,
-                    "plots": sb["plots"],
-                    "stdout": sb.get("stdout") or "",
-                    "stderr": "",
-                    "code": code,
-                    "engine": f"agentic-v8.0-mpl:{coder_model}",
-                    "vision_report": capped_rep,
-                    "geometry_issues": geom_issues,
-                    "score": int(capped_rep["score"]),
-                    "rounds": visual_evals,
-                })
-                prev_png = png_path
-                critique = (
-                    "MEKANİK GEOMETRİ DENETÇİSİ KUSUR YAKALADI:\n"
-                    + "\n".join(f"- {iss}" for iss in geom_issues)
-                )
-                continue
-
-            visual_evals += 1
-            if enable_vision_critic:
-                yield ("status", "Grafik kontrol ediliyor...")
-                vrep = inspect_chart_with_vision(
-                    png_path=png_path,
-                    user_request=user_message,
-                    nvidia_raw_keys=nkeys,
-                    openrouter_raw_keys=orkeys,
-                    gemini_raw_keys=gkeys,
-                    reference_images=ref_images,
-                )
-            else:
-                vrep = {"pass": True, "score": 74, "skipped": True, "fix_instructions": ""}
-
-            vrep = _apply_mechanical_score_cap(vrep, geom_issues)
-            cand_entry = {
-                "ok": True,
-                "plots": sb["plots"],
-                "stdout": sb.get("stdout") or "",
-                "stderr": "",
-                "code": code,
-                "engine": f"agentic-v8.0-mpl:{coder_model}",
-                "vision_report": vrep,
-                "geometry_issues": geom_issues,
-                "score": int(vrep.get("score") or 0),
-                "rounds": visual_evals,
-            }
-            candidates.append(cand_entry)
-
-            if (vrep.get("pass") is True and not geom_issues) or visual_evals >= rounds_cap:
-                break
-
-            prev_png = png_path
-            flags = [
-                k for k in ("point_curve_mismatch", "theory_or_data_error", "text_overlap", "legend_collision", "clipped_or_empty", "bad_contrast")
-                if vrep.get(k)
-            ]
-            critique = (
-                f"Görsel Hakem Puanı: {vrep.get('score')}/100 | Kusurlar: {', '.join(flags) or 'iyileştirme'}\n"
-                f"Düzeltme: {vrep.get('fix_instructions') or 'Nokta-eğri uyumunu ve yerleşimi düzelt.'}"
-            )
-
-        elapsed = round(time.perf_counter() - t0, 2)
-        yield (
-            "result",
-            self._finalize_candidates(
-                candidates=candidates,
-                user_message=user_message,
-                prev_code=prev_code,
-                last_err=last_err,
-                elapsed=elapsed,
-            ),
-        )
+        # No model-generated Python is requested or executed without isolation.
+        yield ("result", {
+            "ok": False, "plots": [], "stdout": "", "code": "",
+            "stderr": "Bu grafik için güvenli yapılandırılmış çizim motoru henüz hazır değil.",
+            "engine": "execution-isolation-required", "geometry_issues": [],
+        })
 
     def generate_chart(
         self,
@@ -1722,139 +1604,5 @@ class ChartStudio:
         return final
 
 
-def _run_self_tests() -> None:
-    broken_code = """
-fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(7, 6), sharex=True)
-L = np.linspace(0, 9, 200)
-ax1.plot(L, -0.6*L**3 + 9*L**2 + 12*L, label="TPL")
-ax1.set_ylim(0, 260)
-ax1.set_title("Üst Panel")
-ax1.annotate("Uçan Kutu", xy=(4, 128), xytext=(4, 420), bbox=dict(boxstyle="round", fc="white"))
-
-ax2.plot(L, -0.6*L**2 + 9*L + 12, label="APL")
-ax2.set_title("Alt Panel Başlığı")
-ax2.legend(loc="lower center", bbox_to_anchor=(0.5, 1.02), ncol=2)
-"""
-    sb_bad = _run_scientific_sandbox(broken_code)
-    assert sb_bad["ok"], f"Mekanik test çalışmadı: {sb_bad}"
-    g_str = " | ".join(sb_bad.get("geometry_issues") or [])
-    assert "CLIPPED_CURVE" in g_str, f"Tavandan kesilen eğri yakalanamadı: {g_str}"
-    assert "FLYING_LABEL" in g_str, f"Uçan etiket yakalanamadı: {g_str}"
-    assert "LEGEND_TITLE_COLLISION" in g_str, f"Lejant-başlık çakışması yakalanamadı: {g_str}"
-    _resolve_plot_path(sb_bad["plots"][0]).unlink(missing_ok=True)
-    print("  [MEKANİK TEST ✅] CLIPPED_CURVE + FLYING_LABEL + LEGEND_TITLE_COLLISION 5ms'de yakalandı!", flush=True)
-
-    # Kapanmamış fence + from __future__ temizleme testi
-    dirty_block = "Açıklama:\n```python\nfrom __future__ import annotations\nimport numpy as np\nx = np.linspace(0, 1, 5)"
-    cleaned = _extract_python_block(dirty_block)
-    assert "__future__" not in cleaned and cleaned.startswith("import numpy as np")
-
-    # SVG yönlendirici + sterilizasyon + kalite kapısı (<60) birim testleri
-    assert should_use_svg_diagram("Edgeworth kutusu ve sözleşme eğrisi çiz") is True
-    assert should_use_svg_diagram("Dalgalı farksızlık eğrilerini kavramsal çiz") is True
-    assert should_use_svg_diagram("TPL, MPL ve APL üretim eğrilerini çiz") is False
-    assert should_use_svg_diagram("TC(Q) = Q^3 - 6Q^2 + 15Q maliyet grafiği çiz") is False
-    assert _should_route_reference_conceptual_svg("Bu fotoğraftaki Edgeworth kutusunu çiz", has_reference_image=True) is True
-    assert _should_route_reference_conceptual_svg("Bu dalgalı farksızlık eğrisini birebir çiz", has_reference_image=True, blueprint={"diagram_mode": "matplotlib", "has_numeric_axes": False}) is True
-    assert _should_route_reference_conceptual_svg("Bu görseldeki grafiği çiz", has_reference_image=True, blueprint={"frame_type": "edgeworth_box", "diagram_mode": "matplotlib"}) is True
-    assert _should_route_reference_conceptual_svg("Bu TPL, MPL ve APL grafiğini çiz", has_reference_image=True, blueprint={"diagram_mode": "matplotlib", "has_numeric_axes": True}) is False
-
-    dirty_svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">'
-        '<script>alert(1)</script><rect width="600" height="400" fill="#FFFFFF"/>'
-        '<path d="M 40 350 C 180 80 420 80 560 350" stroke="#1E3A8A" fill="none" onclick="evil()"/>'
-        '<line x1="40" y1="350" x2="560" y2="350" stroke="#111827"/>'
-        '<circle cx="300" cy="180" r="5" fill="#B91C1C"/>'
-        '<text x="300" y="30" text-anchor="middle">Başlık</text>'
-        '<text x="500" y="380">X Ekseni</text></svg>'
-    )
-    svg_val = sanitize_and_validate_svg(dirty_svg)
-    assert svg_val["ok"] and "<script" not in svg_val["svg"].lower() and "onclick" not in svg_val["svg"].lower()
-    assert not svg_val["geometry_issues"], f"Beklenmeyen SVG kusuru: {svg_val['geometry_issues']}"
-    png_preview = rasterize_svg_to_png_bytes(svg_val["svg"])
-    assert png_preview and len(png_preview) > 2000, "SVG PyMuPDF rasterizasyonu başarısız!"
-    print("  [SVG & GÜVENLİK TEST ✅] Router + XSS temizliği + PyMuPDF rasterizasyonu geçti!", flush=True)
-
-    # 60/100 kalite kapısı testi: 48 puanlı grafik diske bırakılmamalı ve ok=False dönmeli
-    studio = ChartStudio()
-    dummy_path, dummy_url = save_svg_plot(svg_val["svg"], PLOTS_DIR, PLOTS_URL_PREFIX)
-    assert dummy_path.is_file()
-    gate_res = studio._finalize_candidates(
-        candidates=[{
-            "ok": True,
-            "plots": [dummy_url],
-            "stdout": "",
-            "stderr": "",
-            "code": svg_val["svg"],
-            "engine": "test",
-            "vision_report": {"pass": False, "score": 48, "fix_instructions": "Eğri hatalı"},
-            "geometry_issues": [],
-            "score": 48,
-            "rounds": 1,
-        }],
-        user_message="Kalite kapısı testi",
-        prev_code="",
-        last_err="",
-        elapsed=0.1,
-    )
-    assert gate_res["ok"] is False and gate_res["plots"] == [] and gate_res.get("quality_rejected") is True
-    assert not dummy_path.exists(), "Kalite kapısı reddettiği dosyayı diskten silmedi!"
-    print("  [KALİTE KAPISI TEST ✅] <60/100 grafik reddedildi ve diskten silindi!", flush=True)
-
-    # Canlı Test 1: Matplotlib (Açık Matematiksel Fonksiyon)
-    t0 = time.perf_counter()
-    res: Dict[str, Any] = {}
-    for ev, val in studio.generate_chart_stream(
-        user_message=(
-            "Kısa dönem üretim fonksiyonu (TPL), marjinal ürün (MPL) ve ortalama ürün (APL) eğrilerini "
-            "ve II. bölgeyi (APL maksimumu ile MPL=0 arasındaki rasyonel üretim bölgesi) iki panelli ders kitabı grafiği olarak çiz."
-        ),
-        enable_vision_critic=True,
-        max_visual_rounds=2,
-        max_total_sec=65.0,
-    ):
-        if ev == "status":
-            print(f"  [MPL +{time.perf_counter() - t0:4.1f}s] {val}", flush=True)
-        elif ev == "result":
-            res = val
-
-    assert res.get("ok") and res.get("plots"), f"Canlı Matplotlib testi başarısız: {res.get('stderr')}"
-    assert int(res.get("score") or 0) >= MIN_PUBLISH_SCORE, f"Kalite kapısı altı: {res.get('score')}"
-    assert "gemini" not in str(res.get("engine") or "").lower(), f"Gemini bağımlılığı kaldı: {res.get('engine')}"
-    vrep = res.get("vision_report") or {}
-    assert "flash-lite" not in str(vrep.get("critic_model") or "").lower(), f"YASAKLI flash-lite: {vrep}"
-    print(
-        f"  [CANLI v8.0 MPL ✅] Motor={res.get('engine')} | Hakem={vrep.get('critic_model') or 'mekanik'} | "
-        f"Süre={res.get('elapsed_sec')}s | Puan={res.get('score')}/100 | Dosya={res['plots'][0]}",
-        flush=True,
-    )
-
-    # Canlı Test 2: Vektör SVG (Kavramsal Edgeworth Kutusu)
-    t1 = time.perf_counter()
-    res_svg: Dict[str, Any] = {}
-    for ev, val in studio.generate_chart_stream(
-        user_message="İki tüketici (A ve B) için Edgeworth kutusu, farksızlık eğrileri, başlangıç donanımı W, Pareto iyileştirme merceği ve sözleşme eğrisini ders kitabı diyagramı olarak çiz.",
-        enable_vision_critic=True,
-        max_visual_rounds=2,
-        max_total_sec=65.0,
-    ):
-        if ev == "status":
-            print(f"  [SVG +{time.perf_counter() - t1:4.1f}s] {val}", flush=True)
-        elif ev == "result":
-            res_svg = val
-
-    assert res_svg.get("ok") and res_svg.get("plots") and res_svg["plots"][0].endswith(".svg"), (
-        f"Canlı SVG testi başarısız: {res_svg.get('stderr')}"
-    )
-    assert int(res_svg.get("score") or 0) >= MIN_PUBLISH_SCORE
-    vrep_svg = res_svg.get("vision_report") or {}
-    print(
-        f"  [CANLI v8.0 SVG ✅] Motor={res_svg.get('engine')} | Hakem={vrep_svg.get('critic_model') or 'mekanik'} | "
-        f"Süre={res_svg.get('elapsed_sec')}s | Puan={res_svg.get('score')}/100 | Dosya={res_svg['plots'][0]}",
-        flush=True,
-    )
-    print("GÖKBÖRÜ AI v8.0 (chart_studio.py + chart_svg.py) TÜM TESTLER GEÇTİ!", flush=True)
-
-
 if __name__ == "__main__":
-    _run_self_tests()
+    raise SystemExit("Çevrim dışı tests/contracts/test_execution_boundary.py testlerini kullanın.")
