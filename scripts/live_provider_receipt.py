@@ -179,7 +179,7 @@ KUN_PAIR = ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
 V2_RESULT = '{"report":{"max_output_tokens_per_request":128,"mode":"live","requests":3,"tiers":[{"elapsed_ms":219,"model":"qwen/qwen3.8-27b","provider":"groq","requests":1,"status":"pass","tier":"yalin"},{"elapsed_ms":338,"model":"openai/gpt-oss-120b","provider":"groq","requests":1,"status":"pass","tier":"alaz"},{"elapsed_ms":202,"http_status":404,"model":"nvidia/nemotron-3-ultra-550b-a55b","provider":"nvidia","requests":1,"status":"provider_error","tier":"kun"}]},"status":"NOT_ACCEPTED"}'
 # Reuse the pinned transport guard. Only the pre-existing Kün backup and its
 # own provider credentials are eligible; no automatic model substitution.
-KUN_CODE = """
+KUN_SETUP_CODE = """
 import json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(sys.argv[1]) / "scripts"))
@@ -192,10 +192,146 @@ chain = router.plan_candidate_chain(p.MESSAGES, tier="kun", task_type="general")
 if chain and chain != [expected]:
     raise SystemExit(2)
 live = sys.argv[2:] == ["--live"]
+"""
+KUN_CODE = KUN_SETUP_CODE + """
 report = p.run(router, live=live)
 print(json.dumps(report, sort_keys=True))
 raise SystemExit(int(live and report["tiers"][0]["status"] != "pass"))
 """
+
+KUN_DIAG_MARK = "GOKBORU_KUN_DIAGNOSTIC_V1 " + BASE
+KUN_PRIOR_RESULT = '{"report":{"max_output_tokens_per_request":128,"mode":"live","requests":1,"tiers":[{"elapsed_ms":7045,"http_status":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"openrouter","requests":1,"status":"provider_error","tier":"kun"}]},"status":"NOT_ACCEPTED"}'
+KUN_DIAG_CODE = KUN_SETUP_CODE + """
+import socket, ssl, urllib.error, urllib.request
+meta = {"stage": "not_called", "http_status": None, "finish": "none",
+        "sse_error": False, "invalid_frame": False, "reasoning_seen": False,
+        "content_seen": False, "done": False, "eof": False}
+
+def classify(exc):
+    reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+    if isinstance(reason, TimeoutError):
+        return "timeout"
+    if isinstance(reason, ssl.SSLError):
+        return "tls"
+    if isinstance(reason, socket.gaierror):
+        return "dns"
+    return "transport"
+
+class Tap:
+    def __init__(self, response):
+        self.response = response
+        self.total = 0
+    def __enter__(self):
+        self.response.__enter__()
+        return self
+    def __exit__(self, *args):
+        return self.response.__exit__(*args)
+    def __iter__(self):
+        try:
+            for raw in self.response:
+                self.total += len(raw)
+                if len(raw) > 65536 or self.total > 262144:
+                    meta["stage"] = "stream_limit"
+                    raise ValueError("response size limit")
+                line = raw.strip()
+                if line.startswith(b"data:"):
+                    payload = line[5:].strip()
+                    if payload == b"[DONE]":
+                        meta["done"] = True
+                    elif payload:
+                        try:
+                            chunk = json.loads(payload)
+                            if not isinstance(chunk, dict):
+                                raise ValueError("invalid frame")
+                            if "error" in chunk:
+                                meta["sse_error"] = True
+                            choices = chunk.get("choices") or []
+                            if choices:
+                                choice = choices[0]
+                                finish = choice.get("finish_reason")
+                                if finish:
+                                    meta["finish"] = finish if finish in ("stop","length","content_filter","tool_calls","error") else "other"
+                                delta = choice.get("delta") or {}
+                                meta["reasoning_seen"] |= bool(delta.get("reasoning") or delta.get("reasoning_content"))
+                                meta["content_seen"] |= bool(delta.get("content"))
+                        except (ValueError, TypeError, KeyError, IndexError, AttributeError):
+                            meta["invalid_frame"] = True
+                yield raw
+            meta["eof"] = True
+        except Exception as exc:
+            if meta["stage"] != "stream_limit":
+                meta["stage"] = "stream_" + classify(exc)
+            raise
+
+def transport(req, timeout):
+    meta["stage"] = "opening"
+    try:
+        response = opener.open(req, timeout=timeout)
+    except urllib.error.HTTPError as exc:
+        meta["stage"] = "http_error"
+        meta["http_status"] = exc.code
+        raise
+    except Exception as exc:
+        meta["stage"] = "open_" + classify(exc)
+        raise
+    status = getattr(response, "status", None)
+    if type(status) is int and 100 <= status <= 599:
+        meta["http_status"] = status
+    meta["stage"] = "stream_started"
+    return Tap(response)
+
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), p.NoRedirect())
+report = p.run(router, live=live, transport=transport)
+print(json.dumps({"report": report, "diagnostic": meta}, sort_keys=True))
+raise SystemExit(int(live and report["tiers"][0]["status"] != "pass"))
+"""
+DIAG_BOOL = {"sse_error", "invalid_frame", "reasoning_seen", "content_seen", "done", "eof"}
+DIAG_STAGES = {"not_called", "opening", "http_error", "stream_started", "stream_limit"} | {
+    f"{phase}_{cause}" for phase in ("open", "stream") for cause in ("timeout", "tls", "dns", "transport")}
+DIAG_FINISH = {"none", "stop", "length", "content_filter", "tool_calls", "error", "other"}
+
+def check_kun_diagnostic_unused():
+    pages = github([ENDPOINT, "--paginate", "--slurp"])
+    if not isinstance(pages, list):
+        raise ValueError("invalid history")
+    history = []
+    for page in pages:
+        if not isinstance(page, list):
+            raise ValueError("invalid page")
+        for comment in page:
+            if not isinstance(comment, dict) or not isinstance(comment.get("body"), str):
+                raise ValueError("invalid comment")
+            body = comment["body"]
+            if body.startswith(KUN_DIAG_MARK):
+                raise ValueError("diagnostic already attempted")
+            if body.startswith(MARK) or body.startswith(KUN_MARK):
+                history.append((comment.get("id"), body))
+    if history != [(8023032086, MARK+"\nSTARTED"), (8023032763, MARK+"\n"+V2_RESULT),
+                   (8023202791, KUN_MARK+"\nSTARTED"), (8023206106, KUN_MARK+"\n"+KUN_PRIOR_RESULT)]:
+        raise ValueError("unexpected prior receipt")
+
+def validate_diagnostic(meta, count):
+    if (not isinstance(meta, dict) or set(meta) != DIAG_BOOL | {"stage", "http_status", "finish"}
+        or meta["stage"] not in DIAG_STAGES or meta["finish"] not in DIAG_FINISH
+        or any(type(meta[k]) is not bool for k in DIAG_BOOL)
+        or (meta["http_status"] is not None and not integer(meta["http_status"], 100, 599))):
+        raise ValueError("invalid diagnostic")
+    if count == 0 and (meta["stage"] != "not_called" or meta["http_status"] is not None
+        or meta["finish"] != "none" or any(meta[k] for k in DIAG_BOOL)):
+        raise ValueError("diagnostic without request")
+    if count == 1 and meta["stage"] == "not_called":
+        raise ValueError("missing transport evidence")
+    return meta
+
+def validate_kun_diagnostic(code, raw, config):
+    if len(raw) > 8192:
+        raise ValueError("oversized diagnostic")
+    data = json.loads(raw)
+    if not isinstance(data, dict) or set(data) != {"report", "diagnostic"}:
+        raise ValueError("invalid diagnostic envelope")
+    result = validate_kun(code, json.dumps(data["report"]).encode(), config)
+    result["diagnostic"] = validate_diagnostic(data["diagnostic"], result["report"]["requests"])
+    return result
 
 def check_kun_unused():
     pages = github([ENDPOINT, "--paginate", "--slurp"])
@@ -217,18 +353,25 @@ def check_kun_unused():
                     (8023032763, MARK + "\n" + V2_RESULT)]:
         raise ValueError("unexpected V2 history")
 
-def kun_command(folder, root, env, live=False):
-    return command([sys.executable, "-I", "-S", "-B", "-c", KUN_CODE, str(folder)]
+def kun_command(folder, root, env, live=False, diagnostic=False):
+    code = KUN_DIAG_CODE if diagnostic else KUN_CODE
+    return command([sys.executable, "-I", "-S", "-B", "-c", code, str(folder)]
                    + (["--live"] if live else []), cwd=root, env=env, timeout=45 if live else 20)
 
-def kun_preflight(folder, config):
+def kun_preflight(folder, config, diagnostic=False):
     env = {"HOME": str(folder), "PATH": os.defpath, "LANG": "C.UTF-8",
            "OPENROUTER_API_KEY": "synthetic"}
-    r = kun_command(folder, folder, env)
+    r = kun_command(folder, folder, env, diagnostic=diagnostic)
     expected = {"mode": "dry_run", "max_output_tokens_per_request": 128,
                 "requests": 0, "tiers": [{"tier": "kun", "status": "configured_not_tested",
                 "requests": 0, "provider": KUN_PAIR[0], "model": KUN_PAIR[1]}]}
-    if (r.returncode or json.loads(r.stdout) != expected
+    parsed = json.loads(r.stdout)
+    if diagnostic:
+        if set(parsed) != {"report", "diagnostic"}:
+            raise ValueError("invalid preflight envelope")
+        validate_diagnostic(parsed["diagnostic"], 0)
+        parsed = parsed["report"]
+    if (r.returncode or parsed != expected
         or KUN_PAIR not in config["tiers"]["kun"]["model_pool"]):
         raise ValueError("Kün preflight failed")
 
@@ -240,7 +383,8 @@ def validate_kun(code, raw, config):
             raise ValueError("Kün candidate mismatch")
     return result
 
-def main_kun():
+def main_kun(diagnostic=False):
+    marker = KUN_DIAG_MARK if diagnostic else KUN_MARK
     try:
         root = Path.cwd().resolve()
         r = command(["git", "rev-parse", "--show-toplevel"], cwd=root)
@@ -249,24 +393,28 @@ def main_kun():
         with tempfile.TemporaryDirectory(prefix="gokboru-kun-") as temp:
             folder = Path(temp)
             config = stage(root, folder)
-            check_kun_unused()
+            (check_kun_diagnostic_unused if diagnostic else check_kun_unused)()
             try:
-                kun_preflight(folder, config)
+                if diagnostic:
+                    kun_preflight(folder, config, diagnostic=True)
+                else:
+                    kun_preflight(folder, config)
             except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
-                post(KUN_MARK + "\nPREFLIGHT_FAILED_NO_REQUEST")
+                post(marker + "\nPREFLIGHT_FAILED_NO_REQUEST")
                 print("PREFLIGHT_FAILED_NO_REQUEST")
                 return 2
             env = provider_env(folder)
             env = {k:v for k,v in env.items() if not KEY.fullmatch(k) or k.startswith("OPENROUTER_API_KEY")}
-            reserve("kun-alternate-v1")
-            post(KUN_MARK + "\nSTARTED")
+            reserve("kun-diagnostic-v1" if diagnostic else "kun-alternate-v1")
+            post(marker + "\nSTARTED")
             result = FAILURE
             try:
-                r = kun_command(folder, root, env, live=True)
-                result = validate_kun(r.returncode, r.stdout, config)
+                r = kun_command(folder, root, env, live=True, diagnostic=diagnostic)
+                validator = validate_kun_diagnostic if diagnostic else validate_kun
+                result = validator(r.returncode, r.stdout, config)
             except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
                 pass
-            post(KUN_MARK + "\n" + json.dumps(result, sort_keys=True, separators=(",", ":")))
+            post(marker + "\n" + json.dumps(result, sort_keys=True, separators=(",", ":")))
             print("RECEIPT_POSTED")
             return 0 if result["status"] == "PASS" else 1
     except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
@@ -274,6 +422,8 @@ def main_kun():
         return 2
 
 def main():
+    if sys.argv[1:] == ["--kun-diagnose"]:
+        return main_kun(diagnostic=True)
     if sys.argv[1:] == ["--kun-alternate"]:
         return main_kun()
     if sys.argv[1:] != ["--live-v2"]:
