@@ -33,7 +33,7 @@ class SyntheticRunnerTests(unittest.TestCase):
     def test_success_is_persisted_and_not_replayed(self):
         self.assertEqual(self.run_job(), "passed")
         self.assertEqual(self.ledger.state(self.nonce), "passed")
-        self.assertEqual(self.run_job(), "passed")
+        self.assertEqual(self.run_job(), "already_passed")
 
     def test_quota_failure_does_not_run(self):
         self.assertEqual(self.run_job(quota(25)), "blocked")
