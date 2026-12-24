@@ -113,19 +113,19 @@
       "http_timeout_sec": 45,
       "max_thought_sec": 35,
       "max_thought_chars": 14000,
-      "provider_order": ["nvidia", "openrouter"],
+      "provider_order": ["openrouter", "nvidia"],
       "task_chains": {
         "general": [
-          ["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"],
-          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
+          ["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"]
         ],
         "code": [
-          ["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"],
-          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
+          ["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"]
         ],
         "econ": [
-          ["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"],
-          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
+          ["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"]
         ],
         "vision": [
           ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
@@ -133,8 +133,8 @@
         "pdf": []
       },
       "model_pool": [
-        ["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"],
-        ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+        ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
+        ["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"]
       ]
     }
   }
