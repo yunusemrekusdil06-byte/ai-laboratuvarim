@@ -34,6 +34,8 @@ def transcribe(
     timeout_s: float = 8.0,
 ) -> Dict[str, str]:
     clean_key = (api_key or "").strip()
+    if clean_key.lower().startswith("sk_") and not clean_key.startswith("sk_"):
+        clean_key = "sk_" + clean_key[3:]
     if not clean_key:
         raise RuntimeError("ELEVENLABS_API_KEY boş.")
 

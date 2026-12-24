@@ -158,6 +158,9 @@ def _get_tts_env() -> Dict[str, str]:
     ):
         if not merged.get(k) and os.environ.get(k):
             merged[k] = os.environ[k]
+    el_raw = (merged.get("ELEVENLABS_API_KEY") or "").strip()
+    if el_raw.lower().startswith("sk_") and not el_raw.startswith("sk_"):
+        merged["ELEVENLABS_API_KEY"] = "sk_" + el_raw[3:]
     return merged
 
 
