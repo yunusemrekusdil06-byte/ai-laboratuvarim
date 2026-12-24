@@ -79,12 +79,14 @@ class ApprovedDispatchTests(unittest.TestCase):
                          actual_base=BASE, worker=late_worker), "failed")
         self.assertEqual(self.ledger.state(self.nonce), "failed")
 
-    def test_worker_exception_is_terminal_without_leaking_text(self):
+    def test_worker_exception_keeps_reservation_for_exit_recovery(self):
         def broken(*_):
             raise RuntimeError("secret provider response must not be returned")
         self.assertEqual(dispatch_once(self.ledger, self.nonce, snapshot(), clock=self.clock,
-                         actual_base=BASE, worker=broken), "failed")
-        self.assertEqual(self.ledger.state(self.nonce), "failed")
+                         actual_base=BASE, worker=broken), "reserved")
+        self.assertEqual(self.ledger.state(self.nonce), "reserved")
+        self.assertEqual(dispatch_once(self.ledger, self.nonce, snapshot(), clock=self.clock,
+                         actual_base=BASE, worker=self.valid_worker), "reserved")
 
 
 if __name__ == "__main__":
