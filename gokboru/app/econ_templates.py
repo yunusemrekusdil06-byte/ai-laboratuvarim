@@ -20,6 +20,51 @@ _BYPASS_RE = re.compile(
 )
 
 
+
+_TR_COLOR_MAP: Dict[str, str] = {
+    "pembe": "#EC4899",
+    "mor": "#8B5CF6",
+    "turuncu": "#F97316",
+    "yeşil": "#10B981",
+    "yesil": "#10B981",
+    "kırmızı": "#EF4444",
+    "kirmizi": "#EF4444",
+    "mavi": "#2563EB",
+    "sarı": "#EAB308",
+    "sari": "#EAB308",
+    "lacivert": "#1E3A8A",
+    "turkuaz": "#06B6D4",
+}
+
+
+def extract_custom_style_directives(user_message: str) -> Dict[str, str]:
+    """Kullanıcının grafikteki özel renk/üçgen/alan isteklerini (örn. pembe dara kaybı üçgeni) yakalar."""
+    low = (user_message or "").lower()
+    styles: Dict[str, str] = {}
+    color_pat = "|".join(sorted(_TR_COLOR_MAP.keys(), key=len, reverse=True))
+
+    def _find_color_near(region_pat: str) -> Optional[str]:
+        m = re.search(rf"(?:{region_pat})[^.\n]{{0,45}}?\b({color_pat})\w*", low)
+        if m:
+            return _TR_COLOR_MAP.get(m.group(1))
+        m2 = re.search(rf"\b({color_pat})\w*[^.\n]{{0,35}}?(?:{region_pat})", low)
+        if m2:
+            return _TR_COLOR_MAP.get(m2.group(1))
+        return None
+
+    for key, pat in (
+        ("dwl_color", r"dara\s+kayb|ölü\s+yük|olu\s+yuk|deadweight|dwl|refah\s+kayb|üçgen|ucgen"),
+        ("cs_color", r"tüketici\s+rant|tuketici\s+rant|consumer\s+surplus"),
+        ("ps_color", r"üretici\s+rant|uretici\s+rant|producer\s+surplus"),
+        ("tax_color", r"vergi\s+gelir|vergi\s+yansıma|vergi\s+yansima|tax\s+revenue"),
+        ("gini_color", r"gini|eşitsizlik|esitsizlik|lorenz"),
+    ):
+        c = _find_color_near(pat)
+        if c:
+            styles[key] = c
+    return styles
+
+
 def detect_econ_template(
     user_message: str,
     doc_context: str = "",
@@ -47,6 +92,16 @@ def detect_econ_template(
         low,
     ):
         return "monopoly_monopolistic"
+    if re.search(r"\b(?:laffer|lafer)\b", low):
+        return "laffer"
+    if re.search(r"\b(?:lorenz|lorens|gini)\b", low):
+        return "lorenz"
+    if re.search(
+        r"(?:t[üu]ketici\s+rant|[üu]retici\s+rant|dara\s+kayb|[öo]l[üu]\s+y[üu]k|deadweight|"
+        r"vergi\s+yans[ıi]ma|spesifik\s+vergi|arz\s*[-–/ ]\s*talep)",
+        low,
+    ):
+        return "welfare_tax"
     return None
 
 
@@ -119,6 +174,38 @@ def extract_template_params(template_id: str, user_message: str) -> Dict[str, An
             "long_run": long_run_only,
             "q_lr": 6.0,
         }
+    if template_id == "welfare_tax":
+        styles = extract_custom_style_directives(user_message)
+        has_tax = bool(
+            re.search(
+                r"(?:vergi|dara\s+kayb|[öo]l[üu]\s+y[üu]k|deadweight|dwl|yans[ıi]ma|tavan\s+fiyat|taban\s+fiyat)",
+                low,
+            )
+        )
+        tax_val = _num_after(user_message, r"(?:vergi|t\s*=|miktar\s+vergisi)", 20.0 if has_tax else 0.0, 0.0, 45.0)
+        if has_tax and tax_val <= 0.0:
+            tax_val = 20.0
+        return {
+            "a": 100.0,
+            "b": 1.0,
+            "c": 10.0,
+            "d": 0.8,
+            "tax": tax_val,
+            "cs_color": styles.get("cs_color", "#3B82F6"),
+            "ps_color": styles.get("ps_color", "#10B981"),
+            "tax_color": styles.get("tax_color", "#F59E0B"),
+            "dwl_color": styles.get("dwl_color", "#EC4899" if "pembe" in low else "#EF4444"),
+        }
+    if template_id == "laffer":
+        t_opt = _num_after(user_message, r"(?:optimum|optimal|t\*|vergi\s+oran)", 50.0, 25.0, 75.0)
+        if t_opt > 1.0:
+            t_opt = t_opt / 100.0
+        k_val = round((1.0 / t_opt) - 1.0, 4)
+        return {"A": 400.0, "k": k_val, "t_opt": round(t_opt, 4)}
+    if template_id == "lorenz":
+        styles = extract_custom_style_directives(user_message)
+        k_val = _num_after(user_message, r"(?:k\s*=|e[ğg]rilik)", 2.4, 1.3, 5.0)
+        return {"k": k_val, "gini_color": styles.get("gini_color", "#6366F1")}
     raise ValueError(f"Bilinmeyen şablon: {template_id}")
 
 
@@ -285,6 +372,65 @@ def verify_template_with_sympy(template_id: str, params: Dict[str, Any]) -> Dict
             "dwl": round(dwl, 3),
         }
 
+    if template_id == "welfare_tax":
+        Q = sp.Symbol("Q", positive=True)
+        a, b, c, d, tax = (
+            sp.Float(params["a"]),
+            sp.Float(params["b"]),
+            sp.Float(params["c"]),
+            sp.Float(params["d"]),
+            sp.Float(params["tax"]),
+        )
+        P_d = a - b * Q
+        P_s = c + d * Q
+        q_star = float(sp.solve(sp.Eq(P_d, P_s), Q)[0])
+        p_star = float(P_d.subs(Q, q_star))
+        q_t = float(sp.solve(sp.Eq(P_d, P_s + tax), Q)[0]) if float(tax) > 0 else q_star
+        p_c = float(P_d.subs(Q, q_t))
+        p_p = float(P_s.subs(Q, q_t))
+        cs = 0.5 * (float(a) - p_c) * q_t
+        ps = 0.5 * (p_p - float(c)) * q_t
+        tax_rev = float(tax) * q_t
+        dwl = 0.5 * float(tax) * (q_star - q_t)
+        if not (q_star > 0 and p_star > 0 and q_t > 0 and dwl >= 0):
+            raise AssertionError("Refah/Vergi/Dara Kaybı SymPy denge doğrulaması başarısız!")
+        return {
+            "verified": True,
+            "Q_star": round(q_star, 2),
+            "P_star": round(p_star, 2),
+            "Q_t": round(q_t, 2),
+            "P_c": round(p_c, 2),
+            "P_p": round(p_p, 2),
+            "CS": round(cs, 2),
+            "PS": round(ps, 2),
+            "tax_rev": round(tax_rev, 2),
+            "DWL": round(dwl, 2),
+        }
+
+    if template_id == "laffer":
+        t = sp.Symbol("t", positive=True)
+        A, k = sp.Float(params["A"]), sp.Float(params["k"])
+        R = A * t * ((1 - t) ** k)
+        dR = sp.diff(R, t)
+        d2R = sp.diff(R, t, 2)
+        t_star = 1.0 / (1.0 + float(k))
+        d1_at_opt = float(dR.subs(t, t_star))
+        d2_at_opt = float(d2R.subs(t, t_star))
+        r_max = float(R.subs(t, t_star))
+        if not (abs(d1_at_opt) < 1e-4 and d2_at_opt < 0 and r_max > 0):
+            raise AssertionError("Laffer Eğrisi SymPy maksimum/içbükeylik doğrulaması başarısız!")
+        return {"verified": True, "t_star_pct": round(t_star * 100.0, 1), "R_max": round(r_max, 2), "d2": round(d2_at_opt, 3)}
+
+    if template_id == "lorenz":
+        p = sp.Symbol("p", positive=True)
+        k = sp.Float(params["k"])
+        L_expr = p ** k
+        area_under = float(sp.integrate(L_expr, (p, 0, 1)))
+        gini = 1.0 - 2.0 * area_under
+        if not (0.0 < gini < 1.0):
+            raise AssertionError("Lorenz/Gini SymPy integral doğrulaması başarısız!")
+        return {"verified": True, "gini": round(gini, 4), "k": round(float(k), 2)}
+
     raise ValueError(f"Bilinmeyen şablon: {template_id}")
 
 
@@ -423,11 +569,6 @@ def build_template_matplotlib_code(template_id: str, params: Dict[str, Any], pro
     if template_id == "edgeworth":
         Wx, Wy, al, be, wxa, wya = params["Wx"], params["Wy"], params["alpha"], params["beta"], params["wx_a"], params["wy_a"]
         xe, ye, px = proof["x_eq"], proof["y_eq"], proof["px_py"]
-        e_xytext = f"({max(1.0, qs - 4.2):.2f}, {ps + 13.0:.2f})" if is_lr else f"({qs + 1.5:.2f}, {ps + 8.5:.2f})"
-        dwl_xytext = f"({qc + 0.6:.2f}, {pc + 18.0:.2f})" if is_lr else f"({qc + 0.6:.2f}, {pc + 18.5:.2f})"
-        atc_min_xytext = f"({qmin - 0.5:.2f}, {max(5.5, atcmin - 20.0):.2f})"
-        mr_mc_xytext = f"({max(1.2, qs - 3.6):.2f}, {max(4.5, mcs - 16.5):.2f})"
-        lbl_bbox = "dict(boxstyle='round,pad=0.18', facecolor='#FFFFFF', edgecolor='none', alpha=0.86)"
         return (
             "import numpy as np\nimport matplotlib.pyplot as plt\n"
             "fig, ax = plt.subplots(figsize=(7.6, 6.8), dpi=180, facecolor='#FFFFFF')\nax.set_facecolor('#FFFFFF')\n"
@@ -550,6 +691,111 @@ def build_template_matplotlib_code(template_id: str, params: Dict[str, Any], pro
             "ax.legend(loc='upper right', frameon=True, facecolor='#F8FAFC', edgecolor='#CBD5E1', fontsize=8.8)\n"
             f"print('KATMAN-1 SYMPY DOĞRULANDI: {market_title} | MR(Q*)=MC(Q*)={mcs}, Q*={qs}, P*={ps}, ATC(Q*)={atcs}, "
             f"ATC_min(Q={qmin})={atcmin}=MC({qmin}), Kâr={prof_val}, DWL={dwl_val}')\n"
+        )
+
+    if template_id == "welfare_tax":
+        a, b, c, d, tax = params["a"], params["b"], params["c"], params["d"], params["tax"]
+        qs, ps_v = proof["Q_star"], proof["P_star"]
+        qt, pc, pp = proof["Q_t"], proof["P_c"], proof["P_p"]
+        cs_val, ps_val, tr_val, dwl_val = proof["CS"], proof["PS"], proof["tax_rev"], proof["DWL"]
+        cs_col, ps_col, tax_col, dwl_col = params["cs_color"], params["ps_color"], params["tax_color"], params["dwl_color"]
+        tax_block = ""
+        if tax > 0:
+            tax_block = (
+                f"S_tax = {c} + {tax} + {d} * Q\n"
+                "ax.plot(Q, S_tax, '--', color='#B91C1C', lw=2.2, label='Vergi Sonrası Arz (S + t)')\n"
+                f"tax_rect = patches.Rectangle((0, {pp}), {qt}, {pc - pp}, facecolor='{tax_col}', alpha=0.28, edgecolor='{tax_col}', lw=1.2, zorder=2, label='Vergi Geliri ({tr_val:.1f})')\n"
+                "ax.add_patch(tax_rect)\n"
+                f"dwl_tri = patches.Polygon([[{qt}, {pp}], [{qt}, {pc}], [{qs}, {ps_v}]], closed=True, facecolor='{dwl_col}', alpha=0.45, edgecolor='{dwl_col}', lw=1.6, zorder=4, label='Dara Kaybı / DWL ({dwl_val:.1f})')\n"
+                "ax.add_patch(dwl_tri)\n"
+                f"ax.plot([0, {qt}], [{pc}, {pc}], ':', color='#1E293B', lw=1.1)\n"
+                f"ax.plot([0, {qt}], [{pp}, {pp}], ':', color='#1E293B', lw=1.1)\n"
+                f"ax.plot([{qt}, {qt}], [0, {pc}], ':', color='#334155', lw=1.2)\n"
+                f"ax.scatter([{qt}, {qt}, {qs}], [{pc}, {pp}, {ps_v}], color='#0F172A', s=48, zorder=7)\n"
+                f"ax.annotate('Dara Kaybı (DWL={dwl_val:.1f})', xy=({(qt + qs) / 2.0:.2f}, {(pc + pp + ps_v) / 3.0:.2f}), xytext=({min(qs + 10, 72):.1f}, {min(pc + 10, 88):.1f}), fontsize=9.4, fontweight='bold', color='{dwl_col}', bbox=dict(boxstyle='round,pad=0.25', facecolor='white', edgecolor='{dwl_col}', alpha=0.95), arrowprops=dict(arrowstyle='->', color='{dwl_col}', lw=1.3))\n"
+            )
+        else:
+            tax_block = (
+                f"ax.plot([0, {qs}], [{ps_v}, {ps_v}], '--', color='#1E293B', lw=1.15)\n"
+                f"ax.plot([{qs}, {qs}], [0, {ps_v}], ':', color='#334155', lw=1.2)\n"
+                f"ax.scatter([{qs}], [{ps_v}], color='#0F172A', s=54, zorder=7)\n"
+            )
+        wt_title = "Tüketici & Üretici Rantı ve Vergi Dara Kaybı (DWL)" if tax > 0 else "Tüketici & Üretici Rantı (Piyasa Refah Dengesi)"
+        return (
+            "import numpy as np\nimport matplotlib.pyplot as plt\nimport matplotlib.patches as patches\n"
+            "plt.rcParams.update({'font.family': 'DejaVu Sans', 'axes.edgecolor': '#334155', 'axes.linewidth': 1.15})\n"
+            "fig, ax = plt.subplots(figsize=(9.2, 5.8), dpi=180, facecolor='#FFFFFF')\n"
+            "ax.set_facecolor('#FFFFFF')\n"
+            "ax.spines['top'].set_visible(False)\nax.spines['right'].set_visible(False)\n"
+            "ax.grid(True, linestyle=':', linewidth=0.65, color='#CBD5E1', alpha=0.85)\n"
+            "Q = np.linspace(0, 92, 400)\n"
+            f"D = {a} - {b} * Q\n"
+            f"S = {c} + {d} * Q\n"
+            f"cs_poly = patches.Polygon([[0, {pc}], [0, {a}], [{qt}, {pc}]], closed=True, facecolor='{cs_col}', alpha=0.26, edgecolor='{cs_col}', lw=1.2, zorder=2, label='Tüketici Rantı ({cs_val:.1f})')\n"
+            f"ps_poly = patches.Polygon([[0, {c}], [0, {pp}], [{qt}, {pp}]], closed=True, facecolor='{ps_col}', alpha=0.26, edgecolor='{ps_col}', lw=1.2, zorder=2, label='Üretici Rantı ({ps_val:.1f})')\n"
+            "ax.add_patch(cs_poly)\nax.add_patch(ps_poly)\n"
+            "ax.plot(Q, np.where(D >= 0, D, np.nan), color='#1D4ED8', lw=2.6, label='Talep (D)')\n"
+            "ax.plot(Q, S, color='#DC2626', lw=2.6, label='Arz (S)')\n"
+            + tax_block +
+            f"ax.annotate('E₀ (Q*={qs:.1f}, P*={ps_v:.1f})', xy=({qs}, {ps_v}), xytext=({min(qs + 10, 68):.1f}, {max(ps_v - 16, 12):.1f}), fontsize=9.4, fontweight='bold', color='#0F172A', bbox=dict(boxstyle='round,pad=0.25', facecolor='white', edgecolor='#CBD5E1', alpha=0.95), arrowprops=dict(arrowstyle='->', color='#1E293B', lw=1.15))\n"
+            "ax.set_xlim(0, 92)\nax.set_ylim(0, 108)\n"
+            "ax.set_xlabel('Miktar (Q)', fontsize=11.5, fontweight='bold', color='#1E293B')\n"
+            "ax.set_ylabel('Fiyat (P)', fontsize=11.5, fontweight='bold', color='#1E293B')\n"
+            f"ax.set_title('{wt_title}', fontsize=13.0, fontweight='bold', color='#0F172A', pad=12)\n"
+            "ax.legend(loc='upper right', frameon=True, facecolor='#F8FAFC', edgecolor='#CBD5E1', fontsize=8.8)\n"
+            f"print('KATMAN-1 SYMPY DOĞRULANDI: Refah & Vergi | Q*={qs}, P*={ps_v}, CS={cs_val}, PS={ps_val}, Vergi={tr_val}, DWL={dwl_val}')\n"
+        )
+
+    if template_id == "laffer":
+        A, k = params["A"], params["k"]
+        t_pct, r_max = proof["t_star_pct"], proof["R_max"]
+        return (
+            "import numpy as np\nimport matplotlib.pyplot as plt\n"
+            "plt.rcParams.update({'font.family': 'DejaVu Sans', 'axes.edgecolor': '#334155', 'axes.linewidth': 1.15})\n"
+            "fig, ax = plt.subplots(figsize=(9.0, 5.5), dpi=180, facecolor='#FFFFFF')\n"
+            "ax.set_facecolor('#FFFFFF')\n"
+            "ax.spines['top'].set_visible(False)\nax.spines['right'].set_visible(False)\n"
+            "ax.grid(True, linestyle=':', linewidth=0.65, color='#CBD5E1', alpha=0.85)\n"
+            "t = np.linspace(0.0, 1.0, 400)\n"
+            f"R = {A} * t * ((1.0 - t) ** {k})\n"
+            "t_pct_arr = t * 100.0\n"
+            f"ax.axvspan(0, {t_pct}, color='#10B981', alpha=0.09, label='Normal Vergi Bölgesi (dR/dt > 0)')\n"
+            f"ax.axvspan({t_pct}, 100, color='#EF4444', alpha=0.09, label='Yasaklayıcı Bölge (dR/dt < 0)')\n"
+            "ax.plot(t_pct_arr, R, color='#1E3A8A', lw=2.8, label='Laffer Eğrisi R(t)')\n"
+            f"ax.axvline({t_pct}, color='#B45309', ls='--', lw=1.6)\n"
+            f"ax.scatter([{t_pct}], [{r_max}], color='#B45309', s=64, zorder=7)\n"
+            f"ax.annotate('Optimum Vergi Oranı (t*=%{t_pct:.1f}, R_max={r_max:.1f})', xy=({t_pct}, {r_max}), xytext=({min(t_pct + 8, 56):.1f}, {r_max * 0.92:.1f}), fontsize=9.5, fontweight='bold', color='#0F172A', bbox=dict(boxstyle='round,pad=0.25', facecolor='white', edgecolor='#B45309', alpha=0.95), arrowprops=dict(arrowstyle='->', color='#B45309', lw=1.2))\n"
+            "ax.set_xlim(0, 100)\n"
+            f"ax.set_ylim(0, {r_max * 1.22:.2f})\n"
+            "ax.set_xlabel('Vergi Oranı (t, %)', fontsize=11.5, fontweight='bold', color='#1E293B')\n"
+            "ax.set_ylabel('Toplam Vergi Geliri (R)', fontsize=11.5, fontweight='bold', color='#1E293B')\n"
+            "ax.set_title('Laffer Eğrisi ve Optimum Vergilendirme Sınırı', fontsize=13.0, fontweight='bold', color='#0F172A', pad=12)\n"
+            "ax.legend(loc='lower center', frameon=True, facecolor='#F8FAFC', edgecolor='#CBD5E1', fontsize=8.8)\n"
+            f"print('KATMAN-1 SYMPY DOĞRULANDI: Laffer | t*=%{t_pct}, R_max={r_max}')\n"
+        )
+
+    if template_id == "lorenz":
+        k_val, gini_val = proof["k"], proof["gini"]
+        g_col = params["gini_color"]
+        return (
+            "import numpy as np\nimport matplotlib.pyplot as plt\n"
+            "plt.rcParams.update({'font.family': 'DejaVu Sans', 'axes.edgecolor': '#334155', 'axes.linewidth': 1.15})\n"
+            "fig, ax = plt.subplots(figsize=(7.4, 6.2), dpi=180, facecolor='#FFFFFF')\n"
+            "ax.set_facecolor('#FFFFFF')\n"
+            "ax.spines['top'].set_visible(False)\nax.spines['right'].set_visible(False)\n"
+            "ax.grid(True, linestyle=':', linewidth=0.65, color='#CBD5E1', alpha=0.85)\n"
+            "p = np.linspace(0.0, 1.0, 300)\n"
+            f"L = p ** {k_val}\n"
+            "ax.plot(p * 100, p * 100, '--', color='#0F172A', lw=2.0, label='Mutlak Eşitlik Doğrusu (45°)')\n"
+            f"ax.plot(p * 100, L * 100, color='{g_col}', lw=2.8, label='Lorenz Eğrisi (L(p)=p^{k_val})')\n"
+            f"ax.fill_between(p * 100, L * 100, p * 100, color='{g_col}', alpha=0.22, label='Eşitsizlik Alanı A (Gini={gini_val:.3f})')\n"
+            f"ax.annotate('Gini = A / (A + B) = {gini_val:.3f}', xy=(55, (0.55 ** {k_val}) * 100), xytext=(16, 68), fontsize=10.0, fontweight='bold', color='#0F172A', bbox=dict(boxstyle='round,pad=0.3', facecolor='white', edgecolor='{g_col}', alpha=0.95), arrowprops=dict(arrowstyle='->', color='{g_col}', lw=1.3))\n"
+            "ax.set_xlim(0, 100)\nax.set_ylim(0, 100)\n"
+            "ax.set_xlabel('Kümülatif Nüfus Payı (%)', fontsize=11.5, fontweight='bold', color='#1E293B')\n"
+            "ax.set_ylabel('Kümülatif Gelir Payı (%)', fontsize=11.5, fontweight='bold', color='#1E293B')\n"
+            "ax.set_title('Lorenz Eğrisi ve Gini Gelir Eşitsizliği Katsayısı', fontsize=13.0, fontweight='bold', color='#0F172A', pad=12)\n"
+            "ax.legend(loc='upper left', frameon=True, facecolor='#F8FAFC', edgecolor='#CBD5E1', fontsize=8.8)\n"
+            f"print('KATMAN-1 SYMPY DOĞRULANDI: Lorenz & Gini | k={k_val}, Gini={gini_val}')\n"
         )
 
     raise ValueError(f"Bilinmeyen şablon: {template_id}")

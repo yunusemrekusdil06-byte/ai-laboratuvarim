@@ -234,28 +234,59 @@ def _register_or_reject_duplicate(chat_id: int, user_message: str) -> bool:
 
 def ensure_inline_chart_markers(reply_text: str, plot_count: int) -> str:
     """
-    Grafik üretildiyse, yanıt metni içinde `[[GRAFIK_1]]` yer tutucusunun
-    doğal akışta (ilk giriş paragrafının ardından) bulunmasını garanti eder.
-    Model zaten `[[GRAFIK_1]]` yazdıysa metne dokunmaz.
+    Grafik üretildiyse, `[[GRAFIK_1]]`, `[[GRAFIK_2]]` yer tutucularının
+    ASLA yanıtın en tepesine (giriş paragrafından önce) düşmemesini ve
+    çoklu grafiklerin ilgili başlık/paragraf aralarına dağıtılmasını garanti eder.
     """
     text = (reply_text or "").strip()
     if plot_count <= 0:
         return text
-    if re.search(r"\[\[GRAFIK_\d+\]\]", text):
+    if not text:
+        return "\n\n".join(f"[[GRAFIK_{i}]]" for i in range(1, plot_count + 1))
+
+    # 1) Model grafiği en başa (ilk 40 karakterden önce) koyduysa söküp doğal araya taşı
+    first_marker = re.search(r"\[\[GRAFIK_(\d+)\]\]", text)
+    if first_marker and len(text[: first_marker.start()].strip()) < 40:
+        text = re.sub(r"\s*\[\[GRAFIK_\d+\]\]\s*", "\n\n", text).strip()
+
+    # Hangi grafik yer tutucuları eksik?
+    present = {int(m.group(1)) for m in re.finditer(r"\[\[GRAFIK_(\d+)\]\]", text)}
+    missing = [i for i in range(1, plot_count + 1) if i not in present]
+    if not missing:
         return text
 
-    markers = "\n\n".join(f"[[GRAFIK_{i}]]" for i in range(1, plot_count + 1))
-    if not text:
-        return markers
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+    if len(paragraphs) < 2:
+        tail_markers = "\n\n".join(f"[[GRAFIK_{i}]]" for i in missing)
+        return f"{text}\n\n{tail_markers}"
 
-    paragraphs = [p for p in re.split(r"\n\s*\n", text) if p.strip()]
-    if len(paragraphs) >= 2:
-        # İlk giriş paragrafı başlık/çok kısaysa 2. paragraftan sonra koy
-        insert_after = 1 if len(paragraphs[0]) >= 90 else min(2, len(paragraphs) - 1)
+    # Tek eksik grafik: ilk giriş paragrafının/başlığın ardından araya koy
+    if len(missing) == 1:
+        insert_after = 1 if (len(paragraphs[0]) >= 80 and not paragraphs[0].startswith("#")) else min(2, len(paragraphs) - 1)
         head = "\n\n".join(paragraphs[:insert_after])
         tail = "\n\n".join(paragraphs[insert_after:])
-        return f"{head}\n\n{markers}\n\n{tail}"
-    return f"{text}\n\n{markers}"
+        return f"{head}\n\n[[GRAFIK_{missing[0]}]]\n\n{tail}"
+
+    # Çoklu grafik (Faz 9): başlık bölümlerine veya eşit aralıklı paragraflara dağıt
+    heading_indices = [idx for idx, p in enumerate(paragraphs) if p.startswith("#")]
+    slots: List[int] = []
+    if len(heading_indices) >= len(missing):
+        for h_idx in heading_indices[: len(missing)]:
+            # Başlığın hemen altındaki ilk açıklayıcı paragraftan sonra yerleştir
+            slot = min(h_idx + 2, len(paragraphs))
+            slots.append(slot)
+    else:
+        step = max(1, len(paragraphs) // (len(missing) + 1))
+        for k in range(len(missing)):
+            slot = min((k + 1) * step, len(paragraphs))
+            slots.append(slot)
+
+    # Artan sırada çakışmasız yerleştirme (sondan başa ekle ki indeksler kaymasın)
+    placed = list(paragraphs)
+    paired = sorted(zip(slots, missing), key=lambda x: x[0], reverse=True)
+    for slot, g_idx in paired:
+        placed.insert(slot, f"[[GRAFIK_{g_idx}]]")
+    return "\n\n".join(placed)
 
 
 def _strip_balanced_json_at(text: str, start_idx: int) -> int:
@@ -726,7 +757,7 @@ def build_system_prompt(
         "Gökbörü'nün arka planda çalışan GERÇEK bir Grafik Motoru (Chart Studio v8.0: Matplotlib + Vektör SVG + zorunlu 60/100 görsel/mekanik kalite kapısı) "
         "vardır; kullanıcı çizim istediğinde sunucu bu motoru otomatik çalıştırır ve sonucunu sana sistem bağlamında verir. "
         "Bu yüzden ASLA 'grafik aracım yok' veya 'kalite kapısını uydurdum' deme; yalnızca yanıt metnine ham araç çağrısı JSON'ı yazma. "
-        "Bu turda grafik üretildiyse verilen [[GRAFIK_1]] işaretini metnin doğal akışına koy; üretilmediyse veya hata/red kaydı varsa bunu dürüstçe aktar.\n"
+        "Bu turda grafik üretildiyse [[GRAFIK_1]] (çokluysa [[GRAFIK_2]]) işaretini ASLA yanıtın en başına veya en sonuna atma; önce konuyu/başlığı aç, ardından grafiği ilgili başlığın tam arasına yerleştir ve altında derinlemesine yorumla; üretilmediyse veya hata/red kaydı varsa bunu dürüstçe aktar.\n"
         + TURKISH_QUALITY_CONSTITUTION
     )
 
