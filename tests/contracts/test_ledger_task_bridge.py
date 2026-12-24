@@ -34,6 +34,9 @@ class BridgeTests(unittest.TestCase):
         self.approval = job_digest(self.job)
         self.issue = {"number": 8, "state": "open", "body": canonical(self.job)}
         self.receipts = []
+        p = patch.object(bridge.codex_isolation, "live_worker_allowed", return_value=True)
+        p.start()
+        self.addCleanup(p.stop)
         for name, value in (("gh_api", self.api), ("fresh_openai", lambda: quota()),
                             ("clean_head", lambda: BASE)):
             p = patch.object(bridge, name, side_effect=value)
@@ -72,6 +75,13 @@ class BridgeTests(unittest.TestCase):
         with self.assertRaises(bridge.BridgeError):
             self.execute()
         self.worker_mock.assert_called_once()
+
+    def test_isolation_gate_closed_before_quota_and_worker(self):
+        bridge.codex_isolation.live_worker_allowed.return_value = False
+        self.assertEqual(self.execute(), "blocked")
+        bridge.fresh_openai.assert_not_called()
+        self.worker_mock.assert_not_called()
+        self.assertTrue(self.receipts[-1]["body"].endswith(" BLOCKED"))
 
     def test_low_quota(self):
         bridge.fresh_openai.side_effect = lambda: quota(5)
@@ -134,6 +144,20 @@ class BridgeTests(unittest.TestCase):
 
 
 class AdapterTests(unittest.TestCase):
+    def setUp(self):
+        p = patch.object(bridge.codex_isolation, "live_worker_allowed", return_value=True)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_direct_adapter_rejects_unaccepted_isolation(self):
+        bridge.codex_isolation.live_worker_allowed.return_value = False
+        now = int(time.time())
+        task = make_job("a"*32, now, now+60, BASE, bridge.MODEL)["task"]
+        with patch.object(bridge, "stopped_process", return_value=1) as child:
+            with self.assertRaises(bridge.BridgeError):
+                bridge.codex_worker(bridge.MODEL, canonical(task))
+            child.assert_not_called()
+
     def test_real_child_exit_and_timeout(self):
         with tempfile.TemporaryDirectory() as cwd:
             self.assertEqual(bridge.stopped_process(
