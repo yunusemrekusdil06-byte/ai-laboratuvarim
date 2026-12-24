@@ -19,21 +19,21 @@ Codex ve resmî Antigravity CLI gibi doğrulanmış araçlara sınırlı görev 
 
 ## Kayıt durumları
 
-\`pending → reserved → passed/failed/blocked\` sentetik pilotun mevcut durumlarıdır. Gerçek kod görevi için ayrıca \`worker_exited\`, \`tests_passed\`, \`review_passed\` ve \`awaiting_ceo\` kayıtları gerekir. Süreç çıkışından emin olunamıyorsa kayıt \`reserved\` kalır; ikinci işçi başlatılmaz ve otomatik retry yapılmaz.
+`pending → reserved → passed/failed/blocked` sentetik pilotun mevcut durumlarıdır. Gerçek kod görevi için ayrıca `worker_exited`, `tests_passed`, `review_passed` ve `awaiting_ceo` kayıtları gerekir. Süreç çıkışından emin olunamıyorsa kayıt `reserved` kalır; ikinci işçi başlatılmaz ve otomatik retry yapılmaz.
 
 ## Şu an doğrulananlar
 
-- \`task_budget.py\`: taze kota snapshot'ı, model grubu eşleştirmesi ve rezerv eşikleri için fail-closed karar.
-- \`task_controller.py\` + \`task_ledger.py\`: onay digest'i, sabit taban, tek rezervasyon ve yeniden oynatma engeli.
-- \`synthetic_task_runner.py\`: model veya ağ kullanmadan örnek görevin deterministik tamamlanması.
-- \`approved_task_dispatch.py\`: defter rezervasyonundan worker arayüzüne sentetik JSON aktarımı ve yanıt doğrulaması. Gerçek sağlayıcı adaptörü değildir.
-- \`task_bridge.py\`: GitHub issue onayı/receipt ve izole Codex okuma smoke'u. Bu dalda mevcut; yeni gate ile henüz birleştirilmiş değildir.
+- `task_budget.py`: taze kota snapshot'ı, model grubu eşleştirmesi ve rezerv eşikleri için fail-closed karar.
+- `task_controller.py` + `task_ledger.py`: onay digest'i, sabit taban, tek rezervasyon ve yeniden oynatma engeli.
+- `synthetic_task_runner.py`: model veya ağ kullanmadan örnek görevin deterministik tamamlanması.
+- `approved_task_dispatch.py`: defter rezervasyonundan worker arayüzüne sentetik JSON aktarımı ve yanıt doğrulaması. Gerçek sağlayıcı adaptörü değildir.
+- `task_bridge.py`: GitHub issue onayı/receipt ve izole Codex okuma smoke'u. Bu dalda mevcut; yeni gate ile henüz birleştirilmiş değildir.
 
 ## Üretim işçisine açılmadan önce gerekenler
 
 - Codex ve AGY için gerçek sağlayıcı adapter'larının ayrı ayrı sınırlandırılmış çalışma alanında süreç ömrü, timeout, çıktı maskesi, ağ/erişim kapsamı ve Git diff allowlist testleri.
 - Issue onayının görev kapsamı, model, taban SHA, dosyalar ve test komutlarını kapsaması; yalnız digest onayının yeterli sayılmaması.
-- Kalıcı defter ile \`task_bridge.py\` ve \`quota_probe.py\` arasında taze ölçümden rezervasyona kadar tek yürütme yolu.
+- Kalıcı defter ile `task_bridge.py` ve `quota_probe.py` arasında taze ölçümden rezervasyona kadar tek yürütme yolu.
 - Bilinmeyen/yarıda kesilmiş worker süreci için çıkış kanıtına bağlı güvenli kurtarma işlemi.
 - Gerçek sağlayıcıyla yalnız sentetik okuma smoke'u; ardından kasıtlı olumsuz testler ve bağımsız inceleme.
 - CI zorunlu kontrollerinin kurulup dal korumasında etkinleştirilmesi.
@@ -48,4 +48,4 @@ Codex ve resmî Antigravity CLI gibi doğrulanmış araçlara sınırlı görev 
 
 ## Geri alma ve kabul
 
-Bu inceleme dalını kullanmayı bırakmak için yalnızca dalı kapatmak yeterlidir; \`main\` ve \`rescue/v1-clean\` değiştirilmedi. Birleştirme öncesi inceleyici şu kanıtları ister: sabit commit, tam değişen dosya listesi, test komutu/çıkış kodu, olumsuz senaryolar, süreç çıkış kanıtı, sır tarama sonucu ve bağımsız inceleme. Başarı iddiası yalnızca ölçülen kapsam için yazılır.
+Bu inceleme dalını kullanmayı bırakmak için yalnızca dalı kapatmak yeterlidir; `main` ve `rescue/v1-clean` değiştirilmedi. Birleştirme öncesi inceleyici şu kanıtları ister: sabit commit, tam değişen dosya listesi, test komutu/çıkış kodu, olumsuz senaryolar, süreç çıkış kanıtı, sır tarama sonucu ve bağımsız inceleme. Başarı iddiası yalnızca ölçülen kapsam için yazılır.
