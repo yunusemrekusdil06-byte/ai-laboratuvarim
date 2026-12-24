@@ -9,8 +9,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 CATEGORIES = {401: "authentication", 403: "permission", 429: "rate_limit", 503: "unavailable"}
-PRIMARY = "nvidia/nvidia/nemotron-3-ultra-550b-a55b"
-BACKUP = "openrouter/nvidia/nemotron-3.5-super-vl:free"
+PRIMARY = "openrouter/nvidia/nemotron-3.5-super-vl:free"
+BACKUP = "nvidia/nvidia/nemotron-3-ultra-550b-a55b"
 PRIVATE = "synthetic-sensitive-data-not-for-display"
 
 
@@ -56,8 +56,8 @@ def test_fallback_has_reason_and_actual_models(runtime, monkeypatch, status, mod
     def succeed(**kw):
         requests.append(BACKUP)
         yield "token", "Sentetik yanıt."
-    monkeypatch.setattr(rt.nvidia, "stream_chat", fail)
-    monkeypatch.setattr(rt.openrouter, "stream_chat", succeed)
+    monkeypatch.setattr(rt.openrouter, "stream_chat", fail)
+    monkeypatch.setattr(rt.nvidia, "stream_chat", succeed)
     events = list(agent.stream_reply(chat_id=1, user_message="Örnek açıklama",
                                      tier="kun", mode=mode, auto_extract_memory=False))
     assert not any(kind == "fallback_silent" for kind, _ in events)
@@ -82,7 +82,7 @@ def test_fallback_has_reason_and_actual_models(runtime, monkeypatch, status, mod
 
 def test_no_fallback_does_not_invent_a_notice(runtime, monkeypatch):
     _, _, _, rt, agent, _ = runtime
-    monkeypatch.setattr(rt.nvidia, "stream_chat", Mock(return_value=iter([("token", "Sentetik")])))
+    monkeypatch.setattr(rt.openrouter, "stream_chat", Mock(return_value=iter([("token", "Sentetik")])))
     events = list(agent.stream_reply(chat_id=1, user_message="Örnek açıklama",
                                      tier="kun", mode="deep", auto_extract_memory=False))
     assert not any(kind == "status" and isinstance(value, dict) and value.get("tool") == "fallback"
@@ -119,10 +119,10 @@ def test_invalid_fallback_event_fails_closed_without_raw_data(runtime, case):
 def test_router_emits_typed_transition_matching_failure_details(runtime, monkeypatch, status):
     _, p, _, rt, _, _ = runtime
     if status == 204:
-        monkeypatch.setattr(rt.nvidia, "stream_chat", Mock(return_value=iter([])))
+        monkeypatch.setattr(rt.openrouter, "stream_chat", Mock(return_value=iter([])))
     else:
-        monkeypatch.setattr(rt.nvidia, "stream_chat", Mock(side_effect=p.ProviderError(PRIVATE, status)))
-    monkeypatch.setattr(rt.openrouter, "stream_chat", Mock(return_value=iter([("token", "Sentetik")])))
+        monkeypatch.setattr(rt.openrouter, "stream_chat", Mock(side_effect=p.ProviderError(PRIVATE, status)))
+    monkeypatch.setattr(rt.nvidia, "stream_chat", Mock(return_value=iter([("token", "Sentetik")])))
     events = list(rt.stream_smart([{"role": "user", "content": "örnek"}], tier="kun"))
     i, transition = next((i, v) for i, (k, v) in enumerate(events) if k == "fallback")
     assert type(transition) is p.FallbackTransition
@@ -138,13 +138,13 @@ def test_long_model_identity_preserves_status_without_message_parsing(runtime, m
     core, p, _, rt, _, _ = runtime
     long_model = "synthetic/" + "x" * 180
     monkeypatch.setattr(rt, "plan_candidate_chain", Mock(return_value=[
-        ("nvidia", long_model), ("openrouter", BACKUP.split("/", 1)[1])]))
-    monkeypatch.setattr(rt.nvidia, "stream_chat", Mock(side_effect=p.ProviderError(PRIVATE, 429)))
-    monkeypatch.setattr(rt.openrouter, "stream_chat", Mock(return_value=iter([("token", "Sentetik")])))
+        ("openrouter", long_model), ("nvidia", BACKUP.split("/", 1)[1])]))
+    monkeypatch.setattr(rt.openrouter, "stream_chat", Mock(side_effect=p.ProviderError(PRIVATE, 429)))
+    monkeypatch.setattr(rt.nvidia, "stream_chat", Mock(return_value=iter([("token", "Sentetik")])))
     events = list(core._with_fallback_status(
         rt.stream_smart([{"role": "user", "content": "örnek"}], tier="kun"), "kun", "reply"))
     notice = dict(events)["fallback_status"]
-    assert notice["from_model"] == "nvidia/" + long_model
+    assert notice["from_model"] == "openrouter/" + long_model
     assert notice["status_code"] == 429 and notice["category"] == "rate_limit"
     assert PRIVATE not in repr(notice)
 
@@ -179,8 +179,8 @@ def test_real_sse_helper_records_effective_tier_and_sends_notice_even_if_logging
 @pytest.mark.parametrize("status,category", [(0, "transport"), (204, "empty_response"), (499, "reasoning_limit")])
 def test_non_http_failure_notices_are_distinct(runtime, monkeypatch, status, category):
     _, p, _, rt, agent, _ = runtime
-    monkeypatch.setattr(rt.nvidia, "stream_chat", Mock(side_effect=p.ProviderError(PRIVATE, status)))
-    monkeypatch.setattr(rt.openrouter, "stream_chat", Mock(return_value=iter([("token", "Sentetik")])))
+    monkeypatch.setattr(rt.openrouter, "stream_chat", Mock(side_effect=p.ProviderError(PRIVATE, status)))
+    monkeypatch.setattr(rt.nvidia, "stream_chat", Mock(return_value=iter([("token", "Sentetik")])))
     events = list(agent.stream_reply(chat_id=1, user_message="Örnek açıklama",
                                      tier="kun", mode="deep", auto_extract_memory=False))
     notice = dict(events)["done"]["fallback_events"][0]
@@ -205,8 +205,8 @@ def test_multiple_fallbacks_identify_previous_failure_not_initial_one(runtime, m
 
 def test_exhausted_pool_emits_attempt_not_false_success(runtime, monkeypatch):
     _, p, _, rt, agent, db = runtime
-    monkeypatch.setattr(rt.nvidia, "stream_chat", Mock(side_effect=p.ProviderError(PRIVATE, 429)))
-    monkeypatch.setattr(rt.openrouter, "stream_chat", Mock(side_effect=p.ProviderError(PRIVATE, 503)))
+    monkeypatch.setattr(rt.openrouter, "stream_chat", Mock(side_effect=p.ProviderError(PRIVATE, 429)))
+    monkeypatch.setattr(rt.nvidia, "stream_chat", Mock(side_effect=p.ProviderError(PRIVATE, 503)))
     events = []
     with pytest.raises(p.ProviderRoutingError):
         for event in agent.stream_reply(chat_id=1, user_message="Örnek açıklama",
