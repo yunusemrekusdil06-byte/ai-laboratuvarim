@@ -103,6 +103,7 @@ def _http_get_text(url: str, headers: Optional[Dict[str, str]] = None, timeout: 
 # =============================================================================
 
 _FORBIDDEN_IMPORTS = {"subprocess", "shutil", "socket", "ctypes", "pty", "fcntl"}
+_FORBIDDEN_OS_CALLS = {"system", "popen", "remove", "unlink", "rmdir", "kill", "execl", "execv", "execve", "spawnl", "spawnv"}
 
 
 def _check_python_safety(code: str) -> Optional[str]:
@@ -122,6 +123,9 @@ def _check_python_safety(code: str) -> Optional[str]:
             root_mod = node.module.split(".")[0]
             if root_mod in _FORBIDDEN_IMPORTS:
                 return f"Güvenlik kısıtı: '{root_mod}' modülüne izin verilmiyor."
+        elif isinstance(node, ast.Attribute) and node.attr in _FORBIDDEN_OS_CALLS:
+            if isinstance(node.value, ast.Name) and node.value.id == "os":
+                return f"Güvenlik kısıtı: 'os.{node.attr}' çağrısına izin verilmiyor."
     return None
 
 
