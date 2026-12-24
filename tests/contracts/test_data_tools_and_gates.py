@@ -53,7 +53,10 @@ def test_fred_live_selects_series_and_reports_primary_fail_when_key_missing(monk
     assert "FEDFUNDS" in codes
     assert "CPIAUCSL" in codes
 
+    import app.providers as app_providers
+    monkeypatch.delenv("FRED_API_KEY", raising=False)
     monkeypatch.setattr(providers, "load_all_env_keys", lambda: {})
+    monkeypatch.setattr(app_providers, "load_all_env_keys", lambda: {})
     txt, srcs, meta = fetch_fred_live("ABD politika faizi FRED")
     assert meta["ok"] is False
     assert meta["primary_fail"] is True

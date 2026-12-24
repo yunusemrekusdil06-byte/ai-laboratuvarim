@@ -191,10 +191,11 @@ def extract_pdf_pages(file_bytes: bytes) -> List[Tuple[str, str]]:
                     page_text = (page.get_text("text") or "").strip()
                     if page_text:
                         pages.append((f"Sayfa {idx}", page_text))
-        except RuntimeError:
-            raise
         except Exception as exc:
-            raise RuntimeError(f"Bozuk veya okunamayan PDF dosyası: {exc}") from exc
+            msg = str(exc)
+            if "parola korumalı" in msg or "boş (0 sayfa)" in msg:
+                raise
+            raise RuntimeError(f"Bozuk veya okunamayan PDF dosyası: {msg}") from exc
         return pages
     except ImportError:
         pass
