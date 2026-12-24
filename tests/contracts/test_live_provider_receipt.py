@@ -75,8 +75,8 @@ def test_explicit_live_only():
 
 def test_receipt_required_before_live(tmp_path,monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(sys,"argv",["probe","--live"])
-    with patch.object(m,"command",return_value=subprocess.CompletedProcess([],0,str(tmp_path).encode())) as c, patch.object(m,"stage",return_value=CONFIG),patch.object(m,"reserve"),patch.object(m,"check_unused"),patch.object(m,"post",side_effect=ValueError):
+    monkeypatch.setattr(sys,"argv",["probe","--live-v2"])
+    with patch.object(m,"command",return_value=subprocess.CompletedProcess([],0,str(tmp_path).encode())) as c, patch.object(m,"stage",return_value=CONFIG),patch.object(m,"preflight"),patch.object(m,"reserve"),patch.object(m,"check_unused"),patch.object(m,"post",side_effect=ValueError):
         assert m.main()==2
         assert c.call_count==1
 
@@ -84,3 +84,42 @@ def test_local_reserve_once(tmp_path,monkeypatch):
     monkeypatch.setattr(m.tempfile,"gettempdir",lambda: str(tmp_path))
     m.reserve()
     with pytest.raises(FileExistsError): m.reserve()
+
+
+def stage_fixture(tmp_path):
+    for path in m.SPECS:
+        target = tmp_path / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(m.verified_blob(path, (SOURCE / path).read_bytes()))
+
+
+def test_real_staged_entrypoint(tmp_path, monkeypatch):
+    stage_fixture(tmp_path)
+    monkeypatch.setenv("GITHUB_TOKEN", "not-for-probe")
+    m.preflight(tmp_path, CONFIG)
+
+
+@pytest.mark.parametrize("path", ["gokboru/app/voice_tts.py", "gokboru/app/turkish_quality.py"])
+def test_staged_missing_dependency_blocks(tmp_path, path):
+    stage_fixture(tmp_path)
+    (tmp_path / path).unlink()
+    with pytest.raises(ValueError):
+        m.preflight(tmp_path, CONFIG)
+
+
+def test_retry_requires_exact_failed_v1_history():
+    previous = [{"body":m.OLD_MARK+"\nSTARTED"}, {"body":m.OLD_MARK+'\n{"status":"NOT_VERIFIED"}'}]
+    with patch.object(m,"github",return_value=[previous]):
+        m.check_unused()
+    with patch.object(m,"github",return_value=[previous[:1]]):
+        with pytest.raises(ValueError): m.check_unused()
+
+
+def test_preflight_failure_prevents_live(tmp_path,monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys,"argv",["probe","--live-v2"])
+    with patch.object(m,"command",return_value=subprocess.CompletedProcess([],0,str(tmp_path).encode())) as c, patch.object(m,"stage",return_value=CONFIG),patch.object(m,"check_unused"),patch.object(m,"preflight",side_effect=ValueError),patch.object(m,"post") as post,patch.object(m,"reserve") as reserve:
+        assert m.main()==2
+        assert c.call_count==1
+        post.assert_called_once_with(m.MARK+"\nPREFLIGHT_FAILED_NO_REQUEST")
+        reserve.assert_not_called()
