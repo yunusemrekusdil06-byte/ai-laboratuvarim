@@ -83,6 +83,12 @@ from app.voice_tts import (
 )
 from app.rag_processor import process_uploaded_file
 from app.google_auth import build_google_auth_router, resolve_effective_requester_profile
+from app.self_code_bridge import (
+    build_live_code_manifest,
+    create_github_pr_proposal,
+    generate_sandbox_patch_proposal,
+    search_live_code,
+)
 from app.telemetry_lab import (
     build_admin_report,
     ensure_admin,
@@ -1298,6 +1304,67 @@ def create_app(
             new_content=body.new_content,
             apply_if_valid=body.apply_if_valid,
         )
+
+    @api.get("/api/admin/code/manifest")
+    def admin_code_manifest_endpoint(
+        request: Request,
+        requester_profile_id: str = Query(default=DEFAULT_PROFILE_ID),
+    ) -> Dict[str, Any]:
+        req_pid = _resolve_profile(resolve_effective_requester_profile(request, requester_profile_id))
+        try:
+            ensure_admin(database, req_pid)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+        return build_live_code_manifest()
+
+    @api.get("/api/admin/code/search")
+    def admin_code_search_endpoint(
+        request: Request,
+        q: str = Query(..., min_length=2, max_length=120),
+        max_hits: int = Query(default=20, ge=1, le=50),
+        requester_profile_id: str = Query(default=DEFAULT_PROFILE_ID),
+    ) -> Dict[str, Any]:
+        req_pid = _resolve_profile(resolve_effective_requester_profile(request, requester_profile_id))
+        try:
+            ensure_admin(database, req_pid)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+        try:
+            return search_live_code(q, max_hits=max_hits)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @api.post("/api/admin/code/propose-patch")
+    def admin_code_propose_patch_endpoint(body: SelfPatchRequest, request: Request) -> Dict[str, Any]:
+        req_pid = _resolve_profile(resolve_effective_requester_profile(request, body.requester_profile_id))
+        try:
+            ensure_admin(database, req_pid)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+        return generate_sandbox_patch_proposal(filename=body.filename, new_content=body.new_content)
+
+    @api.post("/api/admin/code/github-pr")
+    def admin_code_github_pr_endpoint(body: Dict[str, Any], request: Request) -> Dict[str, Any]:
+        req_pid = _resolve_profile(
+            resolve_effective_requester_profile(request, str(body.get("requester_profile_id") or DEFAULT_PROFILE_ID))
+        )
+        try:
+            ensure_admin(database, req_pid)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+        try:
+            return create_github_pr_proposal(
+                branch_name=str(body.get("branch_name") or ""),
+                title=str(body.get("title") or ""),
+                body=str(body.get("body") or ""),
+                file_changes=body.get("file_changes") or [],
+                base_branch=str(body.get("base_branch") or "main"),
+                dry_run=bool(body.get("dry_run", True)),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=str(exc))
 
     # -------------------------------------------------------------------------
     # HAFIZA, ÇEKİRDEK PROFİL, HATA/KURAL ANAYASASI

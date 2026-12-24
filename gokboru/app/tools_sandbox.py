@@ -448,8 +448,16 @@ ALLOWED_SELF_FILES = {
     "providers.py",
     "tools_sandbox.py",
     "google_tools.py",
+    "google_auth.py",
+    "google_apis_free.py",
     "agent_core.py",
     "main.py",
+    "econ_templates.py",
+    "voice_tts.py",
+    "voice_stt.py",
+    "faz5_routes.py",
+    "pdf_engine.py",
+    "self_code_bridge.py",
 }
 
 
