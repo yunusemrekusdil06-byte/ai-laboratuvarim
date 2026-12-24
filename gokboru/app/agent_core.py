@@ -167,9 +167,10 @@ _AUTO_CHAT_TITLE_RE = re.compile(
 )
 
 _EXPLICIT_CHART_REQUEST_RE = re.compile(
-    r"(?:grafi[ğg]\w*|e[ğg]ri\w*|diyagram\w*|şema\w*|sema\w*|şekl\w*|sekl\w*|kutu\w*|edgeworth|phillips|is-lm|ad-as|solow|slutsky|lorenz|laffer|histogram|heatmap|ısı haritası|plot|chart)\s*(?:[^\n.?!]{0,45})?(?:çiz|ciz|oluştur|olustur|göster|goster|üret|uret)"
-    r"|(?:bunu|şunu|sunu|aynısını|aynisini|yeniden|temize)\s*(?:[^\n.?!]{0,20})?(?:çiz|ciz)"
-    r"|\b(?:çiz|ciz)(?:er\s*misin|ermisin|sene|elim|ebilir\s*misin|ip\s+göster|ip\s+goster|meni)?\b",
+    r"(?:grafi[ğg]\w*|e[ğg]ri\w*|diyagram\w*|şema\w*|sema\w*|şekl\w*|sekl\w*|kutu\w*|edgeworth|phillips|is-lm|ad-as|solow|slutsky|lorenz|laffer|cournot|nash|giffen|lac|sac|zarf|histogram|heatmap|ısı haritası|plot|chart)\s*(?:[^\n.?!]{0,55})?(?:çiz\w*|ciz\w*|oluştur\w*|olustur\w*|göster\w*|goster\w*|üret\w*|uret\w*|görselleştir\w*|gorsellestir\w*)"
+    r"|(?:bunu|şunu|sunu|aynısını|aynisini|yeniden|temize|daha\s+zor\s+bir\s+şey|başka\s+bir\s+şey|bir\s+şey)\s*(?:[^\n.?!]{0,24})?(?:çiz\w*|ciz\w*)"
+    r"|\b(?:çiz|ciz)(?:er\s*misin|ermisin|sene|elim|ebilir(?:sin|siniz|im|iz|misin|\s*misin)?|ip\s+göster|ip\s+goster|meni|elim\s+mi)?\b"
+    r"|\bgörselleştir(?:ebilir\w*|ir\s*misin)?\b",
     re.IGNORECASE,
 )
 
@@ -1727,6 +1728,7 @@ class GokboruAgent:
                     "3. İşaretin hemen altında, yukarıdaki gerçek hesaplara dayanarak grafikteki kritik noktaları, "
                     "bölgeleri ve iktisadi/bilimsel yorumu net maddelerle anlat.\n"
                     "4. Grafik zaten yukarıda üretilip gömüldü; yanıt metnine ASLA ham Python kodu (import numpy/matplotlib, ax.plot) veya 'KATMAN-1 SYMPY DOĞRULANDI' logu yapıştırma.\n"
+                    "5. DÜŞÜNME BÜTÇESİ ODAK KURALI: Yalnızca mevcut turdaki bu grafiğe odaklan; geçmiş sohbet turlarındaki eski matematiksel tartışmaları veya eski hataları baştan çözmeye dalma.\n"
                     "5. Gerçek bir PDF dosyası üretilmediyse asla 'XYZ.pdf oluşturuldu' diye dosya adı uydurma; kullanıcı PDF istediyse sistem gerçek indirme bağlantısını yanıt sonuna otomatik ekleyecektir."
                 )
                 # `inline: True` -> Arayüz grafiği en üste pat diye yapıştırmaz; metinle birlikte [[GRAFIK_1]] noktasına gömer!
@@ -1749,7 +1751,12 @@ class GokboruAgent:
                     "motor çalıştı ama kalite/teknik engele takıldı), ardından teorik açıklamayı ver ve isterse tekrar çizim deneyebileceğini belirt."
                 )
         else:
-            python_context = _extract_recent_chart_audit_context(prev_msgs)
+            recent_audit = _extract_recent_chart_audit_context(prev_msgs)
+            no_plot_lock = (
+                "KRİTİK GÖRSEL KİLİDİ (HALÜSİNASYON ENGELİ): Bu turda hiçbir grafik/görsel üretilmedi ve ekrana basılmadı. "
+                "Yanıtında ASLA 'bir grafik hazırladım', 'aşağıdaki grafikte görüldüğü gibi' veya 'görseli oluşturdum' gibi sahte görsel iddiası kurma."
+            )
+            python_context = f"{recent_audit}\n\n{no_plot_lock}".strip() if recent_audit else no_plot_lock
 
         self_code_context = ""
         if plan.use_self_code and is_admin:

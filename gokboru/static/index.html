@@ -97,7 +97,7 @@
     .gb-lb-btn:hover{background:rgba(255,255,255,.16)}
     .gb-lb-img{max-width:90vw;max-height:80vh;object-fit:contain;background:#fff;border-radius:10px}
   </style>
-  <link rel="stylesheet" href="/static/theme_v8.css?v=75" />
+  <link rel="stylesheet" href="/static/theme_v8.css?v=76" />
   <link rel="stylesheet" href="static/vendor_tailwind.css?v=1" />
 </head>
 <body class="bg-obsidian text-zinc-100 font-sans antialiased h-[100dvh] w-full overflow-hidden selection:bg-sky-400/30 selection:text-sky-100">
@@ -235,26 +235,19 @@
         </div>
       </div>
 
-      <!-- Sol Alt Sabit Profil ve İmza -->
+      <!-- Sol Alt Ayarlar ve İmza -->
       <div class="px-3 pt-2 pb-2.5 border-t border-white/[0.07] bg-obsidian/85 shrink-0 space-y-1.5">
-        <div class="flex items-center justify-between gap-1.5">
-          <button onclick="openSettingsModal('profile')" class="flex-1 flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-surfaceHover text-left min-w-0 group">
-            <div id="sidebarProfileAvatar" class="w-8 h-8 rounded-full bg-gradient-to-br from-sky-500/25 to-zinc-800 border border-sky-400/45 flex items-center justify-center text-xs font-bold text-sky-300 shrink-0">YK</div>
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1">
-                <span id="sidebarProfileName" class="text-[13px] font-semibold text-zinc-100 group-hover:text-sky-300 truncate">Yunus Emre Kuşdil</span>
-                <span id="sidebarPinBadge" class="hidden text-[10px] text-sky-400 shrink-0" title="PIN korumalı">🔒</span>
-              </div>
-              <div class="text-[10px] text-zinc-500 truncate">Kişisel Hesap • İzole hafıza</div>
-            </div>
-          </button>
-          <button onclick="openSettingsModal('profile')" title="Ayarlar, Hafıza ve PIN" class="p-2 rounded-xl hover:bg-surfaceHover text-zinc-400 hover:text-sky-300 shrink-0">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <button onclick="openSettingsModal('profile')" title="Ayarlar, Hafıza ve Tercihler"
+          class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl hover:bg-surfaceHover text-xs font-medium text-zinc-300 hover:text-sky-300 transition-colors">
+          <span class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z"/>
               <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
             </svg>
-          </button>
-        </div>
+            <span>Ayarlar &amp; Hafıza</span>
+          </span>
+          <span class="text-[10px] text-zinc-500">↗</span>
+        </button>
         <div class="pt-1.5 border-t border-white/[0.06] text-[10px] text-zinc-500 text-center leading-tight">
           Designed by <span class="text-zinc-300 font-medium">Yunus Emre Kuşdil</span> &amp; <span class="text-zinc-300 font-medium">Samet Temizer</span>
           <div class="text-[9px] text-zinc-600 mt-0.5">&copy; 2026 Tüm hakları saklıdır.</div>
@@ -335,6 +328,7 @@
             </svg>
             <span class="hidden sm:inline">Yeni Sohbet</span>
           </button>
+          <div id="gbHeaderAuthHost" class="flex items-center gap-1.5 shrink-0"></div>
         </div>
       </header>
 
@@ -1639,9 +1633,12 @@
     // -------------------------------------------------------------------------
     function updateProfileUI() {
       const meta = getActiveProfileMeta();
-      document.getElementById('sidebarProfileAvatar').textContent = meta.initials || 'GB';
-      document.getElementById('sidebarProfileName').textContent = meta.name || 'Kullanıcı';
-      document.getElementById('sidebarPinBadge').classList.toggle('hidden', !meta.has_pin);
+      const avEl = document.getElementById('sidebarProfileAvatar');
+      if (avEl) avEl.textContent = meta.initials || 'GB';
+      const nmEl = document.getElementById('sidebarProfileName');
+      if (nmEl) nmEl.textContent = meta.name || 'Kullanıcı';
+      const pinEl = document.getElementById('sidebarPinBadge');
+      if (pinEl) pinEl.classList.toggle('hidden', !meta.has_pin);
       document.getElementById('settingsModalTitle').textContent = `${meta.name} — Kişisel Zeka & Ayarlar`;
       const locEl = document.getElementById('locationLabelText');
       if (locEl) locEl.textContent = state.locationLabel;
@@ -2575,7 +2572,7 @@
               <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 gb-no-select select-none">
                 <button type="button" onclick="retryAssistantMessage(${idx})" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-emerald-300 font-medium">↻ Tekrar Dene</button>
                 <button type="button" onclick="speakMessage(decodeURIComponent('${enc}'))" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-sky-300">Dinle</button>
-                <button type="button" onclick="stopSpeaking()" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-rose-300">Durdur</button>
+                <button type="button" onclick="stopSpeaking()" class="gb-tts-stop-btn hidden px-2 py-1 rounded-lg hover:bg-surface hover:text-rose-300">Durdur</button>
                 <button type="button" onclick="copyTextFallback(decodeURIComponent('${enc}'))" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-zinc-200">Kopyala</button>
                 <button type="button" onclick="setQuoteText(decodeURIComponent('${enc}'))" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-sky-300">↪ Alıntıla</button>
                 <button type="button" onclick="exportMessageToPdf(${idx})" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-amber-300">PDF İndir</button>
@@ -2948,11 +2945,26 @@
         if (state.workspaceTab === 'beta' && isAdmin) {
           await renderAdminBetaReport(body);
         } else if (state.workspaceTab === 'notes') {
+          if (!state.notebooks || !state.notebooks.length) {
+            try {
+              const createdNb = await apiFetch('/api/notebooks', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: 'Genel Notlar', description: 'Otomatik oluşturulan çalışma defteri' }),
+              });
+              if (createdNb && createdNb.id) {
+                state.notebooks = [createdNb];
+                state.activeNotebookId = createdNb.id;
+                if (typeof renderNotebooks === 'function') renderNotebooks();
+              }
+            } catch (_nbErr) { /* sunucu defter oluşturamazsa mevcut boş listeyle devam */ }
+          }
           const nb = state.notebooks.find(n => n.id === state.activeNotebookId) || state.notebooks[0];
+          if (nb && !state.activeNotebookId) state.activeNotebookId = nb.id;
           let pages = [];
           if (nb) { const d = await apiFetch(`/api/notebooks/${nb.id}/pages`); pages = d.pages || []; }
           state._workspaceNotePages = pages;
-          const nbLabel = nb ? escapeHtml(nb.name) : 'Defter seçilmedi';
+          const nbLabel = nb ? escapeHtml(nb.name) : 'Genel Notlar';
           body.innerHTML = `
             <div class="rounded-2xl bg-surface border border-sky-400/25 p-3.5 space-y-2">
               <div class="flex items-center justify-between gap-2">
@@ -3483,10 +3495,10 @@
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
   <script src="/static/gb_utils.js?v=1"></script>
-  <script src="/static/ui_polish.js?v=1"></script>
-  <script src="/static/code_canvas.js?v=1"></script>
-  <script src="/static/mention_plugins.js?v=1"></script>
-  <script src="/static/google_auth_ui.js?v=1"></script>
+  <script src="/static/ui_polish.js?v=2"></script>
+  <script src="/static/code_canvas.js?v=2"></script>
+  <script src="/static/mention_plugins.js?v=2"></script>
+  <script src="/static/google_auth_ui.js?v=2"></script>
   <script src="/static/pdf_studio.js?v=14"></script>
   <script src="/static/live_charts.js?v=13"></script>
   <script src="/static/workspace_reports.js?v=12"></script>

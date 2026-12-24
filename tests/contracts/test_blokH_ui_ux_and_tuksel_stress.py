@@ -64,7 +64,7 @@ def test_faz31_streaming_latex_runtime_and_index_wiring():
     assert "Akışta yarım kalan ifade: $$\\frac{dU}{dx}" in data["rendered"]
 
     index_html = (GOKBORU_DIR / "static" / "index.html").read_text(encoding="utf-8")
-    assert '/static/ui_polish.js?v=1' in index_html
+    assert '/static/ui_polish.js' in index_html
     assert "extractStreamingMathBlocks" in index_html
     assert "renderStreamingMathTokens" in index_html
 

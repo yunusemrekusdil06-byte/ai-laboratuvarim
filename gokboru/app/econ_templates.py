@@ -107,6 +107,13 @@ def detect_econ_template(
         low,
     ):
         return "cournot_nash"
+    if re.search(
+        r"(?:uzun\s+d[öo]nem\s+ortalama\s+maliyet|zarf\s+e[ğg]ri|minimum\s+etkin\s+[öo]l[çc]ek|"
+        r"(?:\blac\b[^.\n]{0,45}\bsac\b|\bsac\b[^.\n]{0,45}\blac\b)|"
+        r"\blac\b[^.\n]{0,35}(?:zarf|maliyet|[öo]l[çc]ek|te[ğg]et))",
+        low,
+    ):
+        return "lac_envelope"
     return None
 
 
@@ -158,7 +165,56 @@ def extract_template_params(template_id: str, user_message: str) -> Dict[str, An
             dep = max(0.03, min(0.2, dep / 100.0))
         return {"A": 1.0, "alpha": alpha, "s": s_rate, "d_rate": dep}
     if template_id == "edgeworth":
-        return {"Wx": 10.0, "Wy": 10.0, "alpha": 0.45, "beta": 0.55, "wx_a": 2.5, "wy_a": 7.5}
+        # Toplam mal miktarları: X=100, Y=100 veya Wx=..., Wy=...
+        wx_m = re.search(r"(?:\bW_?x\b|toplam\s+X|\bX\b)\s*=\s*(\d+(?:[.,]\d+)?)", user_message, re.IGNORECASE)
+        wy_m = re.search(r"(?:\bW_?y\b|toplam\s+Y|\bY\b)\s*=\s*(\d+(?:[.,]\d+)?)", user_message, re.IGNORECASE)
+        Wx = float(wx_m.group(1).replace(",", ".")) if wx_m else 10.0
+        Wy = float(wy_m.group(1).replace(",", ".")) if wy_m else (Wx if wx_m else 10.0)
+        Wx = max(2.0, min(10000.0, Wx))
+        Wy = max(2.0, min(10000.0, Wy))
+
+        # Cobb-Douglas üsleri: U_A = X_A^0.5 Y_A^0.5, U_B = X_B^0.3 Y_B^0.7
+        alpha = 0.45
+        beta = 0.55
+        ua_m = re.search(
+            r"U_?A[^\n,;]{0,25}?X(?:_?A)?\s*\^\s*\{?(\d+(?:[.,]\d+)?)\}?[^\n,;]{0,16}?Y(?:_?A)?\s*\^\s*\{?(\d+(?:[.,]\d+)?)\}?",
+            user_message,
+            re.IGNORECASE,
+        )
+        if ua_m:
+            a1, a2 = float(ua_m.group(1).replace(",", ".")), float(ua_m.group(2).replace(",", "."))
+            if a1 > 0 and a2 > 0:
+                alpha = max(0.12, min(0.88, round(a1 / (a1 + a2), 4)))
+        else:
+            alpha = _num_after(user_message, r"(?:\balpha\b|alfa)", 0.45, 0.12, 0.88)
+
+        ub_m = re.search(
+            r"U_?B[^\n,;]{0,25}?X(?:_?B)?\s*\^\s*\{?(\d+(?:[.,]\d+)?)\}?[^\n,;]{0,16}?Y(?:_?B)?\s*\^\s*\{?(\d+(?:[.,]\d+)?)\}?",
+            user_message,
+            re.IGNORECASE,
+        )
+        if ub_m:
+            b1, b2 = float(ub_m.group(1).replace(",", ".")), float(ub_m.group(2).replace(",", "."))
+            if b1 > 0 and b2 > 0:
+                beta = max(0.12, min(0.88, round(b1 / (b1 + b2), 4)))
+        else:
+            beta = _num_after(user_message, r"(?:\bbeta\b)", 0.55, 0.12, 0.88)
+
+        # Başlangıç donanımı: ω=(20, 80), omega=(20, 80), w=(20, 80)
+        om_m = re.search(
+            r"(?:ω|\\omega|omega|donan[ıi]m\w*|\bw\b)\s*(?:=|[:\s])\s*\(?\s*(\d+(?:[.,]\d+)?)\s*[,;]\s*(\d+(?:[.,]\d+)?)\s*\)?",
+            user_message,
+            re.IGNORECASE,
+        )
+        if om_m:
+            wx_a = float(om_m.group(1).replace(",", "."))
+            wy_a = float(om_m.group(2).replace(",", "."))
+            wx_a = max(Wx * 0.05, min(Wx * 0.95, wx_a))
+            wy_a = max(Wy * 0.05, min(Wy * 0.95, wy_a))
+        else:
+            wx_a = round(Wx * 0.25, 2)
+            wy_a = round(Wy * 0.75, 2)
+        return {"Wx": Wx, "Wy": Wy, "alpha": alpha, "beta": beta, "wx_a": wx_a, "wy_a": wy_a}
     if template_id == "monopoly_monopolistic":
         is_monopolistic = bool(re.search(r"(?:monopolc[üu]|monopolistik|monopolistic|tekelci\s+rekabet)", low))
         long_run_only = bool(
@@ -216,6 +272,10 @@ def extract_template_params(template_id: str, user_message: str) -> Dict[str, An
         b_val = _num_after(user_message, r"(?:\bb\s*=|e[ğg]im)", 2.0, 0.5, 10.0)
         c_val = _num_after(user_message, r"(?:\bc\s*=|mc\s*=|marjinal\s+maliyet)", 30.0, 0.0, a_val * 0.7)
         return {"a": a_val, "b": b_val, "c": c_val}
+    if template_id == "lac_envelope":
+        q_mes = _num_after(user_message, r"(?:me[öo]|minimum\s+etkin|q_?mes)", 50.0, 25.0, 200.0)
+        c_min = _num_after(user_message, r"(?:min\s+maliyet|c_?0|lac_?min)", 20.0, 8.0, 100.0)
+        return {"q_mes": q_mes, "c_min": c_min, "k_lac": 0.015, "a_sac": 0.055}
     raise ValueError(f"Bilinmeyen şablon: {template_id}")
 
 
@@ -472,6 +532,38 @@ def verify_template_with_sympy(template_id: str, params: Dict[str, Any]) -> Dict
             "q_comp": round(q_comp, 2),
         }
 
+    if template_id == "lac_envelope":
+        Q = sp.Symbol("Q", real=True)
+        q_mes = sp.Float(params["q_mes"])
+        c_min = sp.Float(params["c_min"])
+        k_lac = sp.Float(params["k_lac"])
+        a_sac = sp.Float(params["a_sac"])
+        lac_expr = c_min + k_lac * ((Q - q_mes) ** 2)
+        d_lac = sp.diff(lac_expr, Q)
+        d2_lac = float(sp.diff(lac_expr, Q, 2))
+        if not (abs(float(d_lac.subs(Q, q_mes))) < 1e-6 and d2_lac > 0 and float(a_sac) > float(k_lac)):
+            raise AssertionError("LAC zarf eğrisi konvekslik/MEÖ doğrulaması başarısız!")
+
+        step = float(q_mes) * 0.30
+        plant_qs = [round(float(q_mes) + m * step, 2) for m in (-2, -1, 0, 1, 2)]
+        tangency_pts = []
+        for qi in plant_qs:
+            lac_qi = float(lac_expr.subs(Q, qi))
+            slope_qi = float(d_lac.subs(Q, qi))
+            sac_i = sp.Float(lac_qi) + sp.Float(slope_qi) * (Q - sp.Float(qi)) + a_sac * ((Q - sp.Float(qi)) ** 2)
+            # Teğetlik ve alt zarf garantisi: SAC_i(qi) == LAC(qi) ve SAC_i'(qi) == LAC'(qi)
+            if abs(float(sac_i.subs(Q, qi)) - lac_qi) > 1e-6:
+                raise AssertionError(f"SAC({qi}) teğetlik değer doğrulaması başarısız!")
+            if abs(float(sp.diff(sac_i, Q).subs(Q, qi)) - slope_qi) > 1e-6:
+                raise AssertionError(f"SAC({qi}) teğetlik eğim doğrulaması başarısız!")
+            tangency_pts.append((qi, round(lac_qi, 2), round(slope_qi, 4)))
+        return {
+            "verified": True,
+            "q_mes": round(float(q_mes), 2),
+            "c_min": round(float(c_min), 2),
+            "tangency_pts": tangency_pts,
+        }
+
     raise ValueError(f"Bilinmeyen şablon: {template_id}")
 
 
@@ -610,34 +702,56 @@ def build_template_matplotlib_code(template_id: str, params: Dict[str, Any], pro
     if template_id == "edgeworth":
         Wx, Wy, al, be, wxa, wya = params["Wx"], params["Wy"], params["alpha"], params["beta"], params["wx_a"], params["wy_a"]
         xe, ye, px = proof["x_eq"], proof["y_eq"], proof["px_py"]
+        # Orantılı ve kutu içine kilitli etiket konumları
+        wx_tx = round(min(Wx * 0.80, max(Wx * 0.10, wxa + (0.09 * Wx if wxa < Wx * 0.65 else -0.22 * Wx))), 2)
+        wy_ty = round(min(Wy * 0.90, max(Wy * 0.12, wya + (0.08 * Wy if wya < Wy * 0.80 else -0.12 * Wy))), 2)
+        ex_tx = round(min(Wx * 0.78, max(Wx * 0.12, xe + (0.10 * Wx if xe < Wx * 0.62 else -0.24 * Wx))), 2)
+        ey_ty = round(min(Wy * 0.88, max(Wy * 0.14, ye - (0.14 * Wy if ye > Wy * 0.28 else -0.14 * Wy))), 2)
         return (
             "import numpy as np\nimport matplotlib.pyplot as plt\n"
-            "fig, ax = plt.subplots(figsize=(7.6, 6.8), dpi=180, facecolor='#FFFFFF')\nax.set_facecolor('#FFFFFF')\n"
+            "plt.rcParams.update({'font.family': 'DejaVu Sans', 'axes.edgecolor': '#334155', 'axes.linewidth': 1.15})\n"
+            "fig, ax = plt.subplots(figsize=(8.2, 7.2), dpi=180, facecolor='#FFFFFF')\n"
+            "ax.set_facecolor('#FFFFFF')\n"
             f"Wx, Wy, al, be = {Wx}, {Wy}, {al}, {be}\n"
-            "x = np.linspace(0.25, Wx - 0.25, 450)\n"
+            "eps_x = Wx * 0.012\n"
+            "x = np.linspace(eps_x, Wx - eps_x, 600)\n"
             "y_cc = (be * (1 - al) * Wy * x) / (al * (1 - be) * (Wx - x) + be * (1 - al) * x)\n"
-            "ax.plot(x, y_cc, color='#0F766E', lw=2.6, label='Pareto Sözleşme Eğrisi')\n"
-            f"for x_ref, ls_style in [({wxa}, ':'), ({xe}, '-')]:\n"
-            f"    y_ref = {wya} if x_ref == {wxa} else {ye}\n"
-            "    ua = (x_ref ** al) * (y_ref ** (1 - al))\n"
-            "    ub = ((Wx - x_ref) ** be) * ((Wy - y_ref) ** (1 - be))\n"
-            "    ya = (ua / (x ** al)) ** (1.0 / (1 - al))\n"
-            "    yb = Wy - (ub / ((Wx - x) ** be)) ** (1.0 / (1 - be))\n"
-            "    ax.plot(x, np.where((ya >= 0.1) & (ya <= Wy - 0.1), ya, np.nan), ls=ls_style, color='#1D4ED8', lw=1.8, label=('UA (Denge)' if ls_style=='-' else 'UA (Başlangıç)'))\n"
-            "    ax.plot(x, np.where((yb >= 0.1) & (yb <= Wy - 0.1), yb, np.nan), ls=ls_style, color='#DC2626', lw=1.8, label=('UB (Denge)' if ls_style=='-' else 'UB (Başlangıç)'))\n"
+            "ax.plot(x, y_cc, color='#0F766E', lw=2.8, zorder=4, label='Pareto Sözleşme Eğrisi (CC)')\n"
+            # Başlangıç donanımı farksızlık eğrileri & Çekirdek (Core) merceği
+            f"ua_w = ({wxa} ** al) * ({wya} ** (1 - al))\n"
+            f"ub_w = ((Wx - {wxa}) ** be) * ((Wy - {wya}) ** (1 - be))\n"
+            "ya_w = (ua_w / (x ** al)) ** (1.0 / (1 - al))\n"
+            "yb_w = Wy - (ub_w / ((Wx - x) ** be)) ** (1.0 / (1 - be))\n"
+            "in_lens = (ya_w <= yb_w) & (ya_w >= 0) & (yb_w <= Wy)\n"
+            "ax.fill_between(x, ya_w, yb_w, where=in_lens, color='#10B981', alpha=0.18, zorder=2, label='Çekirdek (Core) / Pareto İyileşme Merceği')\n"
+            "ax.plot(x, np.where((ya_w >= 0) & (ya_w <= Wy), ya_w, np.nan), ls=':', color='#1D4ED8', lw=1.9, label=r'$U_A(\\omega)$ (Başlangıç)')\n"
+            "ax.plot(x, np.where((yb_w >= 0) & (yb_w <= Wy), yb_w, np.nan), ls=':', color='#DC2626', lw=1.9, label=r'$U_B(\\omega)$ (Başlangıç)')\n"
+            # Walrasgil denge farksızlık eğrileri
+            f"ua_e = ({xe} ** al) * ({ye} ** (1 - al))\n"
+            f"ub_e = ((Wx - {xe}) ** be) * ((Wy - {ye}) ** (1 - be))\n"
+            "ya_e = (ua_e / (x ** al)) ** (1.0 / (1 - al))\n"
+            "yb_e = Wy - (ub_e / ((Wx - x) ** be)) ** (1.0 / (1 - be))\n"
+            "ax.plot(x, np.where((ya_e >= 0) & (ya_e <= Wy), ya_e, np.nan), ls='-', color='#1D4ED8', lw=2.1, label=r'$U_A^*$ (Denge)')\n"
+            "ax.plot(x, np.where((yb_e >= 0) & (yb_e <= Wy), yb_e, np.nan), ls='-', color='#DC2626', lw=2.1, label=r'$U_B^*$ (Denge)')\n"
             f"y_bud = {wya} - {px} * (x - {wxa})\n"
-            f"ax.plot(x, np.where((y_bud >= 0) & (y_bud <= Wy), y_bud, np.nan), '--', color='#475569', lw=1.6, label='Bütçe Doğrusu (px/py={px:.2f})')\n"
-            f"ax.scatter([{wxa}], [{wya}], color='#B45309', s=58, zorder=6)\n"
-            f"ax.annotate('ω ({wxa:.1f}, {wya:.1f})', xy=({wxa}, {wya}), xytext=({wxa}+0.7, {wya}+0.8), fontsize=9.8, fontweight='bold', color='#B45309', arrowprops=dict(arrowstyle='->', color='#B45309', lw=1.1))\n"
-            f"ax.scatter([{xe}], [{ye}], color='#0F172A', s=64, zorder=7)\n"
-            f"ax.annotate('E* ({xe:.2f}, {ye:.2f})', xy=({xe}, {ye}), xytext=({xe}+0.9, {ye}-1.4), fontsize=10, fontweight='bold', color='#0F172A', arrowprops=dict(arrowstyle='->', color='#0F172A', lw=1.2))\n"
+            f"ax.plot(x, np.where((y_bud >= 0) & (y_bud <= Wy), y_bud, np.nan), '--', color='#475569', lw=1.7, label='Bütçe Doğrusu ($p_x/p_y={px:.2f}$)')\n"
+            f"ax.scatter([{wxa}], [{wya}], color='#D97706', s=76, zorder=6, edgecolor='#FFFFFF', lw=1.3)\n"
+            f"ax.annotate('ω ({wxa:.1f}, {wya:.1f})', xy=({wxa}, {wya}), xytext=({wx_tx}, {wy_ty}), fontsize=9.2, fontweight='bold', color='#92400E', bbox=dict(boxstyle='round,pad=0.25', facecolor='#FFFBEB', edgecolor='#D97706', alpha=0.95), arrowprops=dict(arrowstyle='->', color='#D97706', lw=1.2))\n"
+            f"ax.scatter([{xe}], [{ye}], color='#0F172A', s=82, zorder=7, edgecolor='#FFFFFF', lw=1.4)\n"
+            f"ax.annotate('E* ({xe:.1f}, {ye:.1f})', xy=({xe}, {ye}), xytext=({ex_tx}, {ey_ty}), fontsize=9.4, fontweight='bold', color='#0F172A', bbox=dict(boxstyle='round,pad=0.28', facecolor='#F0FDF4', edgecolor='#0F766E', alpha=0.96), arrowprops=dict(arrowstyle='->', color='#0F766E', lw=1.3))\n"
             "ax.set_xlim(0, Wx)\nax.set_ylim(0, Wy)\n"
             "ax.grid(True, linestyle=':', linewidth=0.55, color='#CBD5E1')\n"
-            "ax.set_xlabel('A Tüketicisi X Malı (x_A)  [← B Tüketicisi x_B]', fontsize=11, fontweight='bold', color='#1E293B')\n"
-            "ax.set_ylabel('A Tüketicisi Y Malı (y_A)  [← B Tüketicisi y_B]', fontsize=11, fontweight='bold', color='#1E293B')\n"
-            "ax.set_title('Edgeworth Kutusu: Sözleşme Eğrisi ve Rekabetçi Denge', fontsize=12.8, fontweight='bold', color='#0F172A', pad=12)\n"
-            "ax.legend(loc='lower right', frameon=True, facecolor='#F8FAFC', edgecolor='#CBD5E1', fontsize=8.6)\n"
-            f"print('KATMAN-1 SYMPY DOĞRULANDI: Edgeworth Walrasgil Denge E*=({xe}, {ye}), px/py={px}')\n"
+            "ax.set_xlabel('A Tüketicisi X Malı ($x_A$)', fontsize=10.8, fontweight='bold', color='#1D4ED8')\n"
+            "ax.set_ylabel('A Tüketicisi Y Malı ($y_A$)', fontsize=10.8, fontweight='bold', color='#1D4ED8')\n"
+            # B tüketicisi ters üst ve sağ eksenler
+            "ax_top = ax.twiny()\nax_top.set_xlim(Wx, 0)\n"
+            "ax_top.set_xlabel('B Tüketicisi X Malı ($x_B$)', fontsize=10.5, fontweight='bold', color='#DC2626', labelpad=8)\n"
+            "ax_right = ax.twinx()\nax_right.set_ylim(Wy, 0)\n"
+            "ax_right.set_ylabel('B Tüketicisi Y Malı ($y_B$)', fontsize=10.5, fontweight='bold', color='#DC2626', labelpad=8)\n"
+            f"fig.suptitle('Edgeworth Kutusu: Sözleşme Eğrisi, Çekirdek ve Rekabetçi Denge (X={Wx:.0f}, Y={Wy:.0f})', fontsize=12.0, fontweight='bold', color='#0F172A', y=0.99)\n"
+            "ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.12), ncol=3, frameon=True, facecolor='#F8FAFC', edgecolor='#CBD5E1', fontsize=8.3)\n"
+            "fig.tight_layout(rect=[0, 0.04, 1, 0.95])\n"
+            f"print('KATMAN-1 SYMPY DOĞRULANDI: Edgeworth | X={Wx}, Y={Wy}, alpha={al}, beta={be}, omega=({wxa},{wya}), E*=({xe}, {ye}), px/py={px}')\n"
         )
 
     if template_id == "monopoly_monopolistic":
@@ -873,6 +987,64 @@ def build_template_matplotlib_code(template_id: str, params: Dict[str, Any], pro
             f"ax.set_title('Cournot Düopolü — Tepki Eğrileri ve Nash Dengesi (P={a_v:.0f}−{b_v:.0f}Q, MC={c_v:.0f})', fontsize=12.0, fontweight='bold', color='#0F172A', pad=12)\n"
             "ax.legend(loc='upper right', frameon=True, facecolor='#F8FAFC', edgecolor='#CBD5E1', fontsize=8.5)\n"
             f"print('KATMAN-1 SYMPY DOĞRULANDI: Cournot-Nash | Q1*={q1_s}, Q2*={q2_s}, P*={p_s}, pi*={pi_s}')\n"
+        )
+
+    if template_id == "lac_envelope":
+        q_mes = params["q_mes"]
+        c_min = params["c_min"]
+        k_lac = params["k_lac"]
+        a_sac = params["a_sac"]
+        t_pts = proof["tangency_pts"]
+        q_lo = max(2.0, round(q_mes * 0.12, 2))
+        q_hi = round(q_mes * 1.88, 2)
+        q_left_div = round(q_mes * 0.86, 2)
+        q_right_div = round(q_mes * 1.14, 2)
+        lac_edge = c_min + k_lac * ((q_mes * 0.85) ** 2)
+        y_top = round(lac_edge * 1.65, 2)
+        y_cap = round(y_top * 0.86, 2)
+        return (
+            "import numpy as np\nimport matplotlib.pyplot as plt\n"
+            "plt.rcParams.update({'font.family': 'DejaVu Sans', 'axes.edgecolor': '#334155', 'axes.linewidth': 1.15})\n"
+            "fig, ax = plt.subplots(figsize=(9.2, 6.2), dpi=180, facecolor='#FFFFFF')\n"
+            "ax.set_facecolor('#FFFFFF')\n"
+            "ax.spines['top'].set_visible(False)\nax.spines['right'].set_visible(False)\n"
+            "ax.grid(True, linestyle=':', linewidth=0.65, color='#CBD5E1', alpha=0.85)\n"
+            f"q_mes, c_min, k_lac, a_sac = {q_mes}, {c_min}, {k_lac}, {a_sac}\n"
+            f"Q = np.linspace({q_lo}, {q_hi}, 500)\n"
+            "LAC = c_min + k_lac * ((Q - q_mes) ** 2)\n"
+            # 3 ölçek bölgesi arka plan gölgelendirmesi
+            f"ax.axvspan({q_lo}, {q_left_div}, color='#DBEAFE', alpha=0.22, zorder=0)\n"
+            f"ax.axvspan({q_left_div}, {q_right_div}, color='#D1FAE5', alpha=0.28, zorder=0)\n"
+            f"ax.axvspan({q_right_div}, {q_hi}, color='#FEE2E2', alpha=0.22, zorder=0)\n"
+            f"ax.axvline({q_left_div}, color='#64748B', ls='--', lw=1.3, zorder=2)\n"
+            f"ax.axvline({q_right_div}, color='#64748B', ls='--', lw=1.3, zorder=2)\n"
+            # 5 adet U-şekilli SAC eğrisi (y_cap üstü temiz maskelenir -> sıfır kesilme)
+            f"t_pts = {t_pts!r}\n"
+            "sac_colors = ['#3B82F6', '#0EA5E9', '#059669', '#F59E0B', '#EF4444']\n"
+            "for idx_s, (qi, lac_qi, sl_qi) in enumerate(t_pts, start=1):\n"
+            "    q_span = np.linspace(max(2.0, qi - q_mes * 0.42), min(q_mes * 1.88, qi + q_mes * 0.42), 260)\n"
+            "    sac_y = lac_qi + sl_qi * (q_span - qi) + a_sac * ((q_span - qi) ** 2)\n"
+            f"    sac_masked = np.where(sac_y <= {y_cap}, sac_y, np.nan)\n"
+            "    lbl = f'SAC_{idx_s} (MEÖ)' if idx_s == 3 else f'SAC_{idx_s}'\n"
+            "    ax.plot(q_span, sac_masked, color=sac_colors[idx_s - 1], lw=2.0 if idx_s != 3 else 2.5, alpha=0.92, label=lbl, zorder=3)\n"
+            "    ax.scatter([qi], [lac_qi], color=sac_colors[idx_s - 1], s=42, zorder=5, edgecolor='#FFFFFF', lw=1.0)\n"
+            # Kalın LAC Zarf Eğrisi
+            f"ax.plot(Q, np.where(LAC <= {y_cap}, LAC, np.nan), color='#0F172A', lw=3.2, label='Uzun Dönem Ortalama Maliyet (LAC Zarfı)', zorder=4)\n"
+            f"ax.scatter([{q_mes}], [{c_min}], color='#059669', s=95, zorder=6, edgecolor='#FFFFFF', lw=1.6)\n"
+            f"ax.annotate('Minimum Etkin Ölçek (MEÖ)\\nQ*={q_mes:.0f}, LAC_min={c_min:.0f}', xy=({q_mes}, {c_min}), xytext=({q_mes} + {q_mes}*0.16, {c_min} * 0.48), fontsize=9.0, fontweight='bold', color='#065F46', bbox=dict(boxstyle='round,pad=0.3', facecolor='#ECFDF5', edgecolor='#059669', alpha=0.96), arrowprops=dict(arrowstyle='->', color='#059669', lw=1.4))\n"
+            # 3 Bölge Başlığı (üstte güvenli bantta)
+            f"y_lbl = {y_top} * 0.93\n"
+            f"ax.text(({q_lo} + {q_left_div})/2, y_lbl, 'Ölçeğe Göre Artan Getiri\\n(Ölçek Ekonomileri)', ha='center', va='top', fontsize=8.6, fontweight='bold', color='#1E40AF')\n"
+            f"ax.text({q_mes}, y_lbl, 'Sabit Getiri\\n(MEÖ)', ha='center', va='top', fontsize=8.6, fontweight='bold', color='#065F46')\n"
+            f"ax.text(({q_right_div} + {q_hi})/2, y_lbl, 'Ölçeğe Göre Azalan Getiri\\n(Ölçek Negatif Ekonomileri)', ha='center', va='top', fontsize=8.6, fontweight='bold', color='#991B1B')\n"
+            f"ax.set_xlim({q_lo}, {q_hi})\n"
+            f"ax.set_ylim(0, {y_top})\n"
+            "ax.set_xlabel('Üretim Miktarı (Q)', fontsize=11.2, fontweight='bold', color='#1E293B')\n"
+            "ax.set_ylabel('Ortalama Maliyet (TL / Birim)', fontsize=11.2, fontweight='bold', color='#1E293B')\n"
+            "ax.set_title('Uzun Dönem Ortalama Maliyet (LAC) Zarf Eğrisi ve Ölçek Ekonomileri', fontsize=12.6, fontweight='bold', color='#0F172A', pad=12)\n"
+            "ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.14), ncol=3, frameon=True, facecolor='#F8FAFC', edgecolor='#CBD5E1', fontsize=8.5)\n"
+            "fig.tight_layout(rect=[0, 0.04, 1, 1])\n"
+            f"print('KATMAN-1 SYMPY DOĞRULANDI: LAC Zarf Eğrisi | MEÖ Q*={q_mes}, LAC_min={c_min}, 5 SAC teğet noktası doğrulandı')\n"
         )
 
     raise ValueError(f"Bilinmeyen şablon: {template_id}")

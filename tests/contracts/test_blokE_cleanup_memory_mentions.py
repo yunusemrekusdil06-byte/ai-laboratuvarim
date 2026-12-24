@@ -36,7 +36,7 @@ def test_faz18_ui_cleanup_hides_deprecated_controls() -> None:
     assert ">Uyurken Ara<" not in html, "Uyurken Ara etiketi hâlâ görünür durumda"
     assert ">Hata/Kural Anayasası<" not in html, "Hata/Kural Anayasası sekmesi hâlâ görünür durumda"
     assert "Profil değiştir • İzole hafıza" not in html, "Kenar çubuğunda açık çoklu profil metni kaldı"
-    assert "Kişisel Hesap • İzole hafıza" in html
+    assert 'id="gbHeaderAuthHost"' in html
 
 
 # ---------------------------------------------------------------------------

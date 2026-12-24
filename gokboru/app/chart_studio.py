@@ -759,6 +759,134 @@ def _sanitize_fig_texts(_fig):
             except Exception:
                 pass
 
+def _auto_heal_figure(fig):
+    # Faz 37: Mekanik Auto-Healer — kesilen ylim tavanını ve çakışan lejantı 0.1s içinde onarır.
+    try:
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+    except Exception:
+        return
+    axes_list = [ax for ax in fig.axes if ax.get_visible()]
+    healed_any = False
+
+    # 1. Üst/alt eksen kesilmesini (CLIPPED_CURVE / CLIPPED_POINT) deterministik onar
+    for ax in axes_list:
+        try:
+            x0_lim, x1_lim = ax.get_xlim()
+            y0_lim, y1_lim = ax.get_ylim()
+            if y1_lim < y0_lim:
+                continue  # Ters eksenlere (örn. Edgeworth sağ/üst B ekseni) dokunma
+            x_lo, x_hi = min(x0_lim, x1_lim), max(x0_lim, x1_lim)
+            y_lo, y_hi = y0_lim, y1_lim
+            y_span = max(1e-9, y_hi - y_lo)
+
+            need_hi = y_hi
+            need_lo = y_lo
+            clipped_detected = False
+
+            for line in ax.lines:
+                if not line.get_visible() or line.get_transform() != ax.transData:
+                    continue
+                xd = np.asarray(line.get_xdata(), dtype=float)
+                yd = np.asarray(line.get_ydata(), dtype=float)
+                if xd.size < 10 or yd.size != xd.size:
+                    continue
+                finite = np.isfinite(xd) & np.isfinite(yd) & (xd >= x_lo) & (xd <= x_hi)
+                if np.count_nonzero(finite) < 8:
+                    continue
+                yv = yd[finite]
+                frac_above = float(np.mean(yv > (y_hi + 0.015 * y_span)))
+                if frac_above >= 0.08:
+                    raw_max = float(np.max(yv))
+                    p95_max = float(np.percentile(yv, 95))
+                    # Asimptot patlamasını engelle: raw_max aşırı uçuksa p95 kullan
+                    target_max = p95_max if (raw_max > max(y_hi * 4.5, p95_max * 2.5)) else raw_max
+                    if target_max > need_hi:
+                        need_hi = target_max
+                        clipped_detected = True
+
+            for col in ax.collections:
+                if not col.get_visible():
+                    continue
+                offs = col.get_offsets()
+                if offs is None or len(offs) == 0 or len(offs) > 25:
+                    continue
+                arr = np.asarray(offs, dtype=float)
+                if arr.ndim != 2 or arr.shape[1] != 2:
+                    continue
+                for px, py in arr:
+                    if np.isfinite(px) and np.isfinite(py):
+                        if py > need_hi + 0.01 * y_span:
+                            need_hi = py
+                            clipped_detected = True
+                        if py < need_lo - 0.01 * y_span:
+                            need_lo = py
+                            clipped_detected = True
+
+            if clipped_detected:
+                new_span = max(1e-6, need_hi - need_lo)
+                final_hi = need_hi + 0.16 * new_span
+                if need_lo < y_lo:
+                    final_lo = 0.0 if (need_lo >= 0.0 and y_lo >= 0.0) else (need_lo - 0.10 * new_span)
+                else:
+                    final_lo = y_lo
+                ax.set_ylim(final_lo, final_hi)
+                healed_any = True
+        except Exception:
+            continue
+
+    # 2. Çakışan lejantları güvenli biçimde eksen dışına (alt orta) taşı
+    try:
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        for ax in axes_list:
+            leg = ax.get_legend()
+            if leg is None or not leg.get_visible():
+                continue
+            lbb = _shrink_bbox(leg.get_window_extent(renderer), 2.0)
+            if lbb is None:
+                continue
+            collided = False
+            for obj in (ax.title, ax.xaxis.label, ax.yaxis.label):
+                if obj is not None and obj.get_visible() and obj.get_text().strip():
+                    obb = _shrink_bbox(obj.get_window_extent(renderer), 1.5)
+                    if obb is not None and lbb.overlaps(obb):
+                        collided = True
+                        break
+            if not collided:
+                for t in ax.texts:
+                    if not t.get_visible() or not t.get_text().strip():
+                        continue
+                    patch = t.get_bbox_patch()
+                    tbb = _shrink_bbox(patch.get_window_extent(renderer) if patch is not None else t.get_window_extent(renderer), 2.0)
+                    if tbb is not None and lbb.overlaps(tbb):
+                        collided = True
+                        break
+            if collided:
+                handles, labels = ax.get_legend_handles_labels()
+                if handles:
+                    ncols = min(3, max(1, len(handles)))
+                    ax.legend(
+                        handles,
+                        labels,
+                        loc="upper center",
+                        bbox_to_anchor=(0.5, -0.17),
+                        ncol=ncols,
+                        frameon=True,
+                        facecolor="#F8FAFC",
+                        edgecolor="#CBD5E1",
+                        fontsize=8.6,
+                    )
+                    healed_any = True
+    except Exception:
+        pass
+
+    if healed_any:
+        try:
+            fig.tight_layout()
+        except Exception:
+            pass
+
 _saved = []
 _all_geom_issues = []
 for _idx, _fnum in enumerate(plt.get_fignums(), start=1):
@@ -768,6 +896,7 @@ for _idx, _fnum in enumerate(plt.get_fignums(), start=1):
         if _ax.get_facecolor() == (0.0, 0.0, 0.0, 1.0):
             _ax.set_facecolor("#FFFFFF")
     _sanitize_fig_texts(_fig)
+    _auto_heal_figure(_fig)
     _all_geom_issues.extend(_audit_figure_geometry(_fig))
     _out = {repr(str(PLOTS_DIR))} + f"/agent_{run_id}_{{_idx}}.png"
     _REAL_FIG_SAVEFIG(

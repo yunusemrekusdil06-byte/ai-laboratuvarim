@@ -15,6 +15,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import time
 import urllib.error
@@ -58,14 +59,34 @@ def _get_session_secret() -> bytes:
     return (raw or _EPHEMERAL_SECRET).encode("utf-8")
 
 
+_MD_URL_RE = re.compile(r"\[[^\]]*\]\((https?://[^)\s]+)\)")
+_BARE_URL_RE = re.compile(r"(https?://[^\s\])<>\"']+)")
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def sanitize_redirect_uri(raw: str) -> str:
+    """Ortam değişkenine yanlışlıkla yapıştırılan Markdown [url](url) veya tırnak sarmalayıcılarını temizler."""
+    val = (raw or "").strip().strip('"').strip("'").strip("<>")
+    if not val:
+        return ""
+    md = _MD_URL_RE.search(val)
+    if md:
+        return md.group(1).strip()
+    bare = _BARE_URL_RE.search(val)
+    if bare:
+        return bare.group(1).strip()
+    return val
+
+
 def _get_oauth_config() -> Dict[str, str]:
     client_id = (os.environ.get("GOOGLE_OAUTH_CLIENT_ID") or os.environ.get("GOOGLE_CLIENT_ID") or "").strip()
     client_secret = (os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET") or os.environ.get("GOOGLE_CLIENT_SECRET") or "").strip()
-    redirect_uri = (
+    raw_redirect = (
         os.environ.get("GOOGLE_OAUTH_REDIRECT_URI")
         or os.environ.get("GOOGLE_REDIRECT_URI")
         or ("https://gokboru-ai.onrender.com/auth/callback" if os.environ.get("RENDER") else "http://localhost:8000/auth/callback")
-    ).strip()
+    )
+    redirect_uri = sanitize_redirect_uri(raw_redirect)
     return {
         "client_id": client_id,
         "client_secret": client_secret,
@@ -218,6 +239,38 @@ def _ensure_oauth_table(database: Any) -> None:
             """
         )
         conn.commit()
+
+
+def _ensure_local_auth_table(database: Any) -> None:
+    with database._connect() as conn:  # type: ignore[attr-defined]
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS local_auth_accounts (
+                email TEXT PRIMARY KEY,
+                profile_id TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                password_salt TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )
+            """
+        )
+        conn.commit()
+
+
+def _hash_password(password: str, salt_hex: Optional[str] = None) -> Tuple[str, str]:
+    salt = bytes.fromhex(salt_hex) if salt_hex else secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 120_000)
+    return salt.hex(), dk.hex()
+
+
+def _verify_password(password: str, salt_hex: str, expected_hash_hex: str) -> bool:
+    try:
+        _, actual = _hash_password(password, salt_hex=salt_hex)
+        return hmac.compare_digest(actual, expected_hash_hex)
+    except Exception:
+        return False
 
 
 def provision_google_user(
@@ -398,6 +451,7 @@ def build_google_auth_router(database: Any) -> APIRouter:
                 "is_admin": False,
                 "workspace_connected": False,
                 "oauth_configured": is_oauth_configured(),
+                "local_auth_enabled": True,
                 "redirect_uri": cfg["redirect_uri"],
             }
         return {
@@ -409,8 +463,143 @@ def build_google_auth_router(database: Any) -> APIRouter:
             "is_admin": bool(sess.get("is_admin")),
             "workspace_connected": bool(sess.get("workspace_connected")),
             "oauth_configured": is_oauth_configured(),
+            "local_auth_enabled": True,
             "redirect_uri": cfg["redirect_uri"],
         }
+
+    @router.post("/auth/register")
+    async def local_register_endpoint(request: Request) -> JSONResponse:
+        try:
+            body = await request.json()
+        except Exception:
+            raise HTTPException(status_code=400, detail="Geçersiz JSON isteği.")
+        email = str(body.get("email") or "").strip().lower()
+        password = str(body.get("password") or "")
+        name = str(body.get("name") or "").strip()[:80]
+        if not _EMAIL_RE.match(email):
+            raise HTTPException(status_code=400, detail="Lütfen geçerli bir e-posta adresi girin.")
+        if len(password) < 6:
+            raise HTTPException(status_code=400, detail="Şifre en az 6 karakter olmalıdır.")
+        if not name:
+            name = email.split("@")[0][:40]
+
+        _ensure_local_auth_table(database)
+        with database._connect() as conn:  # type: ignore[attr-defined]
+            exists = conn.execute("SELECT email FROM local_auth_accounts WHERE email = ?", (email,)).fetchone()
+            if exists:
+                raise HTTPException(status_code=409, detail="Bu e-posta adresi zaten kayıtlı. Lütfen giriş yapın.")
+
+        is_admin = email in _get_admin_emails()
+        if is_admin:
+            profiles = database.list_profiles()
+            admin_prof = next((p for p in profiles if p.get("is_admin")), None)
+            profile_id = str(admin_prof["id"]) if admin_prof else "yunus"
+        else:
+            profile_id = "u_" + hashlib.sha256(email.encode("utf-8")).hexdigest()[:12]
+            existing_ids = {p["id"] for p in database.list_profiles()}
+            if profile_id not in existing_ids:
+                database.create_user(
+                    name=name,
+                    user_id=profile_id,
+                    role="Gökbörü Kullanıcısı",
+                    default_city="Türkiye",
+                    is_admin=False,
+                )
+
+        salt_hex, hash_hex = _hash_password(password)
+        now = int(time.time())
+        with database._connect() as conn:  # type: ignore[attr-defined]
+            conn.execute(
+                """
+                INSERT INTO local_auth_accounts (email, profile_id, display_name, password_salt, password_hash, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (email, profile_id, name, salt_hex, hash_hex, now, now),
+            )
+            conn.commit()
+
+        sess_token = sign_session_token(
+            {
+                "profile_id": profile_id,
+                "email": email,
+                "name": name,
+                "avatar_url": "",
+                "is_admin": is_admin,
+                "workspace_connected": False,
+            }
+        )
+        resp = JSONResponse(
+            {
+                "ok": True,
+                "authenticated": True,
+                "profile_id": profile_id,
+                "email": email,
+                "name": name,
+                "is_admin": is_admin,
+            }
+        )
+        resp.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=sess_token,
+            httponly=True,
+            samesite="lax",
+            max_age=SESSION_TTL_SECONDS,
+            secure=bool(os.environ.get("RENDER")),
+        )
+        return resp
+
+    @router.post("/auth/login")
+    async def local_login_endpoint(request: Request) -> JSONResponse:
+        try:
+            body = await request.json()
+        except Exception:
+            raise HTTPException(status_code=400, detail="Geçersiz JSON isteği.")
+        email = str(body.get("email") or "").strip().lower()
+        password = str(body.get("password") or "")
+        if not email or not password:
+            raise HTTPException(status_code=400, detail="E-posta ve şifre gereklidir.")
+
+        _ensure_local_auth_table(database)
+        with database._connect() as conn:  # type: ignore[attr-defined]
+            row = conn.execute(
+                "SELECT profile_id, display_name, password_salt, password_hash FROM local_auth_accounts WHERE email = ?",
+                (email,),
+            ).fetchone()
+        if not row or not _verify_password(password, str(row[2]), str(row[3])):
+            raise HTTPException(status_code=401, detail="E-posta veya şifre hatalı.")
+
+        profile_id = str(row[0])
+        name = str(row[1])
+        is_admin = email in _get_admin_emails()
+        sess_token = sign_session_token(
+            {
+                "profile_id": profile_id,
+                "email": email,
+                "name": name,
+                "avatar_url": "",
+                "is_admin": is_admin,
+                "workspace_connected": False,
+            }
+        )
+        resp = JSONResponse(
+            {
+                "ok": True,
+                "authenticated": True,
+                "profile_id": profile_id,
+                "email": email,
+                "name": name,
+                "is_admin": is_admin,
+            }
+        )
+        resp.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=sess_token,
+            httponly=True,
+            samesite="lax",
+            max_age=SESSION_TTL_SECONDS,
+            secure=bool(os.environ.get("RENDER")),
+        )
+        return resp
 
     @router.post("/auth/logout")
     def auth_logout_endpoint() -> JSONResponse:
