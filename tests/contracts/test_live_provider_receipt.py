@@ -123,3 +123,72 @@ def test_preflight_failure_prevents_live(tmp_path,monkeypatch):
         assert c.call_count==1
         post.assert_called_once_with(m.MARK+"\nPREFLIGHT_FAILED_NO_REQUEST")
         reserve.assert_not_called()
+
+
+def test_kun_real_staged_preflight(tmp_path):
+    stage_fixture(tmp_path)
+    m.kun_preflight(tmp_path, CONFIG)
+
+
+def kun_history():
+    return [{"id":8023032086,"body":m.MARK+"\nSTARTED"},
+            {"id":8023032763,"body":m.MARK+"\n"+m.V2_RESULT}]
+
+
+def test_kun_prior_receipt_required_and_replay_blocked():
+    with patch.object(m,"github",return_value=[kun_history()]):
+        m.check_kun_unused()
+    for history in [kun_history()[:1], kun_history()+[{"body":m.KUN_MARK+"\nSTARTED"}]]:
+        with patch.object(m,"github",return_value=[history]):
+            with pytest.raises(ValueError): m.check_kun_unused()
+
+
+def test_kun_only_approved_alternate():
+    row={"tier":"kun","status":"pass","requests":1,"provider":m.KUN_PAIR[0],"model":m.KUN_PAIR[1],"elapsed_ms":120}
+    report={"mode":"live","max_output_tokens_per_request":128,"requests":1,"tiers":[row]}
+    assert m.validate_kun(0,json.dumps(report).encode(),CONFIG)["status"]=="PASS"
+    row.update(provider="nvidia",model=CONFIG["tiers"]["kun"]["model_pool"][0][1])
+    with pytest.raises(ValueError): m.validate_kun(0,json.dumps(report).encode(),CONFIG)
+
+
+def test_kun_rejects_multiple_requests():
+    report={"mode":"live","max_output_tokens_per_request":128,"requests":2,"tiers":[{"tier":"kun","status":"pass","requests":2,"provider":m.KUN_PAIR[0],"model":m.KUN_PAIR[1],"elapsed_ms":120}]}
+    with pytest.raises(ValueError): m.validate_kun(0,json.dumps(report).encode(),CONFIG)
+
+
+def test_kun_preflight_failure_blocks_live(tmp_path,monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with patch.object(m,"command",return_value=subprocess.CompletedProcess([],0,str(tmp_path).encode())) as c, patch.object(m,"stage",return_value=CONFIG),patch.object(m,"check_kun_unused"),patch.object(m,"kun_preflight",side_effect=ValueError),patch.object(m,"post") as post,patch.object(m,"reserve") as reserve:
+        assert m.main_kun()==2
+        assert c.call_count==1
+        post.assert_called_once_with(m.KUN_MARK+"\nPREFLIGHT_FAILED_NO_REQUEST")
+        reserve.assert_not_called()
+
+
+@pytest.mark.parametrize("configured", [True, False])
+def test_kun_actual_live_path_with_fake_transport(tmp_path, configured):
+    stage_fixture(tmp_path)
+    # Run the exact inner program, with only an in-process synthetic opener.
+    # No real network, no production cwd or keys.
+    harness = """
+import io, json, urllib.request
+calls = []
+class FakeOpener:
+    def open(self, req, timeout):
+        payload = json.loads(req.data)
+        assert req.full_url == "https://openrouter.ai/api/v1/chat/completions"
+        assert payload["model"] == "nvidia/nemotron-3.5-super-vl:free"
+        assert payload["max_tokens"] == 128
+        assert payload["messages"] == [{"role":"user","content":"What is 2+2? Reply with exactly one digit."}]
+        calls.append(req)
+        assert len(calls) == 1
+        return io.BytesIO(b'data: {"choices":[{"delta":{"content":"4"},"finish_reason":"stop"}]}\\n')
+urllib.request.build_opener = lambda *args: FakeOpener()
+"""
+    env={"HOME":str(tmp_path),"PATH":m.os.defpath,"LANG":"C.UTF-8"}
+    if configured:
+        env["OPENROUTER_API_KEY"]="synthetic"
+    r=m.command([sys.executable,"-I","-S","-B","-c",harness+m.KUN_CODE,str(tmp_path),"--live"],cwd=tmp_path,env=env)
+    result=m.validate_kun(r.returncode,r.stdout,CONFIG)
+    assert result["status"] == ("PASS" if configured else "NOT_ACCEPTED")
+    assert result["report"]["requests"] == int(configured)
