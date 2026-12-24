@@ -238,14 +238,14 @@
       <!-- Sol Alt Sabit Profil ve İmza -->
       <div class="px-3 pt-2 pb-2.5 border-t border-white/[0.07] bg-obsidian/85 shrink-0 space-y-1.5">
         <div class="flex items-center justify-between gap-1.5">
-          <button onclick="openProfileSwitcher()" class="flex-1 flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-surfaceHover text-left min-w-0 group">
+          <button onclick="openSettingsModal('profile')" class="flex-1 flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-surfaceHover text-left min-w-0 group">
             <div id="sidebarProfileAvatar" class="w-8 h-8 rounded-full bg-gradient-to-br from-sky-500/25 to-zinc-800 border border-sky-400/45 flex items-center justify-center text-xs font-bold text-sky-300 shrink-0">YK</div>
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1">
                 <span id="sidebarProfileName" class="text-[13px] font-semibold text-zinc-100 group-hover:text-sky-300 truncate">Yunus Emre Kuşdil</span>
                 <span id="sidebarPinBadge" class="hidden text-[10px] text-sky-400 shrink-0" title="PIN korumalı">🔒</span>
               </div>
-              <div class="text-[10px] text-zinc-500 truncate">Profil değiştir • İzole hafıza</div>
+              <div class="text-[10px] text-zinc-500 truncate">Kişisel Hesap • İzole hafıza</div>
             </div>
           </button>
           <button onclick="openSettingsModal('profile')" title="Ayarlar, Hafıza ve PIN" class="p-2 rounded-xl hover:bg-surfaceHover text-zinc-400 hover:text-sky-300 shrink-0">
@@ -390,7 +390,6 @@
                 <button type="button" onclick="closePlusMenu(); openWorkspace('brier')" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-surface/70 hover:bg-surfaceHover border border-white/[0.06] text-[11px] font-medium text-zinc-200 text-left"><span class="text-emerald-400">◎</span> Tahmin Günlüğü</button>
                 <button type="button" onclick="closePlusMenu(); openWorkspace('fsrs')" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-surface/70 hover:bg-surfaceHover border border-white/[0.06] text-[11px] font-medium text-zinc-200 text-left"><span class="text-sky-300">✦</span> Sınav Oluştur</button>
                 <button type="button" onclick="closePlusMenu(); openWorkspace('graph')" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-surface/70 hover:bg-surfaceHover border border-white/[0.06] text-[11px] font-medium text-zinc-200 text-left"><span class="text-purple-400">☍</span> Kavram Ağı</button>
-                <button type="button" onclick="closePlusMenu(); openWorkspace('jobs')" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-surface/70 hover:bg-surfaceHover border border-white/[0.06] text-[11px] font-medium text-zinc-200 text-left"><span class="text-amber-300">☾</span> Uyurken Ara</button>
                 <button type="button" id="sidebarSelfCodeBtn" onclick="closePlusMenu(); openWorkspace('selfcode')" class="hidden col-span-2 items-center gap-1.5 px-2.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/25 text-[11px] font-medium text-rose-200 text-left"><span class="text-rose-300">⌘</span> Öz-Geliştir (Yönetici)</button>
               </div>
             </div>
@@ -484,7 +483,7 @@
         <button id="wsTab_brier" onclick="switchWorkspaceTab('brier')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap">Tahmin Günlüğü</button>
         <button id="wsTab_fsrs" onclick="switchWorkspaceTab('fsrs')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap">Sınav Oluştur</button>
         <button id="wsTab_graph" onclick="switchWorkspaceTab('graph')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap">Kavram Ağı</button>
-        <button id="wsTab_jobs" onclick="switchWorkspaceTab('jobs')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap">Uyurken Ara</button>
+        <button id="wsTab_jobs" onclick="switchWorkspaceTab('jobs')" class="hidden px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap" aria-hidden="true"></button>
         <button id="wsTab_selfcode" onclick="switchWorkspaceTab('selfcode')" class="hidden px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap">Öz-Geliştir</button>
         <button id="wsTab_beta" onclick="switchWorkspaceTab('beta')" class="hidden px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap">⚡ Beta Raporu</button>
       </div>
@@ -584,7 +583,7 @@
       <div class="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
         <div>
           <h2 id="settingsModalTitle" class="text-base sm:text-lg font-semibold text-zinc-100">Kişisel Zeka &amp; Ayarlar</h2>
-          <p class="text-xs text-zinc-400">Çekirdek profil, öğrenilen hafıza, kırmızı çizgi kuralları ve isteğe bağlı PIN kilidi.</p>
+          <p class="text-xs text-zinc-400">Çekirdek profil, öğrenilen kişisel hafıza ve hesap ayarları.</p>
         </div>
         <button onclick="closeSettingsModal()" class="p-2 rounded-xl hover:bg-surfaceHover text-zinc-400 hover:text-zinc-100">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -596,7 +595,7 @@
       <div class="px-5 pt-2.5 flex items-center gap-2 border-b border-white/[0.07] overflow-x-auto shrink-0">
         <button id="tabBtnProfile" onclick="switchSettingsTab('profile')" class="px-3.5 py-2 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap">Çekirdek Profil</button>
         <button id="tabBtnMemories" onclick="switchSettingsTab('memories')" class="px-3.5 py-2 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap">Öğrenilen Hafıza</button>
-        <button id="tabBtnLessons" onclick="switchSettingsTab('lessons')" class="px-3.5 py-2 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap">Hata/Kural Anayasası</button>
+        <button id="tabBtnLessons" onclick="switchSettingsTab('lessons')" class="hidden px-3.5 py-2 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap" aria-hidden="true"></button>
         <button id="tabBtnSecurity" onclick="switchSettingsTab('security')" class="px-3.5 py-2 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap">Hesap &amp; PIN</button>
         <button id="tabBtnBackup" onclick="switchSettingsTab('backup')" class="px-3.5 py-2 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap">Yedekle &amp; Aktar</button>
       </div>
@@ -3351,6 +3350,7 @@
   </script>
   <script src="/static/gb_utils.js?v=1"></script>
   <script src="/static/code_canvas.js?v=1"></script>
+  <script src="/static/mention_plugins.js?v=1"></script>
   <script src="/static/pdf_studio.js?v=14"></script>
   <script src="/static/live_charts.js?v=13"></script>
   <script src="/static/workspace_reports.js?v=12"></script>

@@ -137,6 +137,20 @@ SLASH_MAP: Dict[str, Tuple[Optional[str], Optional[str], Optional[str]]] = {
     "/ozgelistir": (None, "self_code", None),
 }
 
+MENTION_PLUGIN_MAP: Dict[str, Tuple[Optional[str], Optional[str], Optional[str]]] = {
+    "@konsey": ("council", None, "kun"),
+    "@curut": ("devil", None, "alaz"),
+    "@çürüt": ("devil", None, "alaz"),
+    "@grafik": (None, "python", None),
+    "@evds": (None, "market", None),
+    "@fred": (None, "market", None),
+    "@web": (None, "web", None),
+    "@akademik": (None, "academic", None),
+    "@resmigazete": (None, "resmi_gazete", None),
+}
+
+_MENTION_TOKEN_RE = re.compile(r"(?:^|(?<=\s))(@[a-zA-ZçğıöşüÇĞİÖŞÜ0-9_]+)(?=\s|$|[.,!?;:])")
+
 _TRIVIAL_GREETING_RE = re.compile(
     r"^(?:merhaba|selam|selamlar|günaydın|iyi\s+(?:günler|akşamlar|geceler)|"
     r"nasılsın|naber|teşekkür\w*|sağ\s*ol\w*|tamam|ok|eyvallah|harika|süper)[\s!?.]*$",
@@ -536,6 +550,29 @@ def parse_slash_command(
                 tier = new_tier
             text = parts[1].strip() if len(parts) > 1 else text
 
+    # Faz 20-21: @eklenti komutları (@konsey, @curut, @grafik, @evds, @fred, @web, @akademik, @resmigazete)
+    matched_mentions: List[str] = []
+    for m in _MENTION_TOKEN_RE.finditer(text):
+        tok_low = turkish_lower(m.group(1))
+        if tok_low in MENTION_PLUGIN_MAP:
+            new_mode, forced_tool, new_tier = MENTION_PLUGIN_MAP[tok_low]
+            if new_mode:
+                mode = new_mode
+            if forced_tool:
+                forced[forced_tool] = True
+            if new_tier:
+                tier = new_tier
+            matched_mentions.append(m.group(1))
+
+    if matched_mentions:
+        cleaned = _MENTION_TOKEN_RE.sub(
+            lambda m: "" if turkish_lower(m.group(1)) in MENTION_PLUGIN_MAP else m.group(0),
+            text,
+        )
+        cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
+        if cleaned:
+            text = cleaned
+
     return text, mode, forced, tier
 
 
@@ -592,6 +629,10 @@ def decide_tools(
         plan.use_academic = True
     if forced.get("resmi_gazete"):
         plan.use_resmi_gazete = True
+    if forced.get("market"):
+        plan.use_market = True
+    if forced.get("web"):
+        plan.use_web = True
     if forced.get("python") or _EXPLICIT_CHART_REQUEST_RE.search(own_msg):
         plan.use_python = True
         plan.reasons.append("Evrensel Grafik Ajanı")
