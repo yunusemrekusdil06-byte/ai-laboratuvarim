@@ -866,9 +866,34 @@ class OpenAICompatibleProvider(BaseProvider):
                             choices = chunk.get("choices") or []
                             if not choices:
                                 continue
-                            if completed:
-                                raise ProviderError.safe(0)
                             choice = choices[0]
+                            if not isinstance(choice, dict) or choice.get("error") is not None:
+                                raise ProviderError.safe(0)
+                            if completed:
+                                # OpenRouter can attach final accounting to a
+                                # redundant, content-free choice after stop.
+                                # Do not accept another semantic delta, tool,
+                                # non-stop finish, different choice or error.
+                                delta_after = choice.get("delta")
+                                if (self.provider_id == "openrouter"
+                                        and isinstance(usage, dict) and bool(usage)
+                                        and len(choices) == 1
+                                        and type(choice.get("index", 0)) is int
+                                        and choice.get("index", 0) == 0
+                                        and choice.get("finish_reason") in (None, "", "stop")
+                                        and set(choice) <= {"index", "delta", "finish_reason",
+                                                           "native_finish_reason", "logprobs", "error"}
+                                        and choice.get("native_finish_reason") in (None, "", "stop")
+                                        and choice.get("logprobs") is None
+                                        and isinstance(delta_after, dict)
+                                        and set(delta_after) <= {"role", "content", "reasoning",
+                                                                 "reasoning_content", "reasoning_details",
+                                                                 "tool_calls", "function_call", "refusal"}
+                                        and delta_after.get("role") in (None, "", "assistant")
+                                        and all(value in (None, "", [], {}) for key, value in delta_after.items()
+                                                if key != "role")):
+                                    continue
+                                raise ProviderError.safe(0)
                             finish = choice.get("finish_reason")
                             if finish not in (None, "", "stop"):
                                 raise ProviderError.safe(0)
