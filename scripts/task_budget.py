@@ -1,11 +1,13 @@
 """Offline, fail-closed budget policy. A positive result is NOT task authorization."""
 import math
+from scripts.opencode_contract import MODELS as OPENCODE_MODELS
 
 MODEL_GROUPS = {
     "gpt-6.2-sol": "openai",
     "gemini-helium-low": "Gemini Models",
     "claude-sonnet-5-5-low": "Claude and GPT models",
 }
+MODEL_GROUPS.update(dict.fromkeys(OPENCODE_MODELS, "opencode"))
 MAX_AGE_SECONDS = 120
 PURPOSES = {"implementation", "architecture", "critical_review"}
 
@@ -26,6 +28,9 @@ def budget_decision(snapshot, model, purpose, *, now):
             or not 0 <= now - observed <= MAX_AGE_SECONDS):
         return "stale_or_invalid_snapshot"
     group = MODEL_GROUPS[model]
+    if group == "opencode":
+        # No trusted live quota collector or isolated launcher exists yet.
+        return "opencode_live_unverified"
     agy = snapshot.get("agy")
     state = snapshot.get("openai") if group == "openai" else (
         agy.get(group) if isinstance(agy, dict) else None)
