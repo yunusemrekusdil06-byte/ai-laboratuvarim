@@ -67,6 +67,7 @@ from app.db import (
     validate_profile_id,
 )
 from app.db_guard import is_test_or_audit_context, resolve_safe_db_path
+from app.turso_sync import turso_status
 from app.manifest_builder import PLATFORM_VERSION, build_manifest_dict
 from app.providers import (
     ModelRouter,
@@ -442,6 +443,7 @@ def create_app(
             "telemetry_ready": True,
             "admin_code_lock": True,
             "key_pool_enabled": True,
+            "turso_sync": turso_status(),
             "server_time": format_turkish_datetime(),
             "providers": summary,
             "models": flat_models,

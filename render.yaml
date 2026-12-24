@@ -1,0 +1,48 @@
+# GÖKBÖRÜ AI — Render Free Tier Tek Tıkla Yayın Şablonu
+# Kredi kartı gerekmez (plan: free). Tüm gizli anahtarlar Render panelindeki
+# Environment Variables bölümünden girilir; Git'e asla yazılmaz (sync: false).
+
+services:
+  - type: web
+    name: gokboru-ai
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: rescue/v1-clean
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: python -m uvicorn app.main:app --app-dir gokboru --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
+      - key: GOKBORU_DB_PATH
+        value: "/tmp/gokboru_live.db"
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: CARTESIA_API_KEY
+        sync: false
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: TCMB_EVDS_API_KEY
+        sync: false
+      - key: FRED_API_KEY
+        sync: false
+      - key: GOOGLE_CLOUD_API_KEY
+        sync: false
+      - key: PIXABAY_API_KEY
+        sync: false
+      - key: UNSPLASH_ACCESS_KEY
+        sync: false

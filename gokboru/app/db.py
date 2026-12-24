@@ -31,8 +31,12 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 try:
     from app.db_guard import assert_safe_db_path
+    from app.turso_sync import pull_if_missing as _turso_pull_if_missing
+    from app.turso_sync import schedule_push as _turso_schedule_push
 except ImportError:
     from db_guard import assert_safe_db_path  # type: ignore
+    from turso_sync import pull_if_missing as _turso_pull_if_missing  # type: ignore
+    from turso_sync import schedule_push as _turso_schedule_push  # type: ignore
 
 
 DEFAULT_PROFILES_SEED: List[Dict[str, Any]] = [
@@ -204,6 +208,7 @@ class DatabaseManager:
             parent_dir = Path(db_path).parent
             if str(parent_dir) not in ("", "."):
                 parent_dir.mkdir(parents=True, exist_ok=True)
+            _turso_pull_if_missing(self.db_path)
         else:
             self._mem_conn = self._create_connection()
 
@@ -225,8 +230,10 @@ class DatabaseManager:
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
         conn = self._mem_conn if self._is_memory and self._mem_conn is not None else self._create_connection()
+        changed = False
         try:
             yield conn
+            changed = conn.total_changes > 0
             conn.commit()
         except Exception:
             conn.rollback()
@@ -234,6 +241,8 @@ class DatabaseManager:
         finally:
             if not self._is_memory:
                 conn.close()
+        if changed and not self._is_memory:
+            _turso_schedule_push(self.db_path)
 
     def close(self) -> None:
         if self._mem_conn is not None:

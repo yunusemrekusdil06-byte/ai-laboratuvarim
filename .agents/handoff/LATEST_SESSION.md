@@ -1,12 +1,12 @@
-# GÖKBÖRÜ AI — Son Oturum Devir-Teslim (2026-12-24, Faz 1–7 + Otonom Mimari)
+# GÖKBÖRÜ AI — Son Oturum Devir-Teslim (2026-12-24, Faz 1–12 + Otonom Mimari + Render & Turso)
 
 **Dal:** `auto/faz1-db-guard` (taban: `review/codex` `bb527e9`)
 
 ## Yapılanlar
-- **Otonom Mimari v1.0:** `.github/workflows/gokboru-gate.yml` (CI kapısı), `[TASK BRIDGE]` Issue/PR şablonları ve `.agents/rules/autonomous_bridge.md`.
-- **Faz 1–2:** `db_guard.py` üretim DB kilidi, `pdf_engine.py` Python 3.11+ uyumu, `AGENTS.md` ElevenLabs Free Tier kararı, `blue_team_audit.py` salt-okunur izole DB desteği + canlı 8001 doğrulaması.
-- **Faz 3–7:** Tüm Gemini çağrılarında `?key=` sızıntısı temizlendi (`x-goog-api-key` + 401/403/429/503 ayrımı), güvenli `scripts/wal_guard.py`, ElevenLabs `Sk_` önek düzeltmesi, çoklu-kullanıcı/SymPy/Türkçe/JS(`node --check`)/FastAPI sözleşme testleri eklendi.
+- **Otonom Mimari + Faz 1–7:** CI kapısı (`gokboru-gate.yml`), `[TASK BRIDGE]` şablonları, `db_guard.py`, `wal_guard.py`, `blue_team_audit.py` salt-okunur izolasyonu, tüm Gemini çağrılarında `x-goog-api-key` kilidi + 401/403/429/503 ayrımı, ElevenLabs `Sk_` düzeltmesi, `node --check` + FastAPI TestClient testleri.
+- **Faz 8–11:** Yalın/Alaz/Kün katman izolasyonu & `SKIP_TPM_GUARD`, Türkçe RAG/sayfa atıfı, SymPy Matplotlib AST + PDF temizlik testleri, `tools_sandbox.py` `os.system/popen` güvenlik açığı kapatıldı.
+- **Faz 12 (7/24 Bulut Yayın & Kalıcı Hafıza):** `render.yaml` (`plan: free`, `$PORT`, `/api/health`) ve saf Python `gokboru/app/turso_sync.py` (Turso bulut SQLite otomatik geri yükleme + yazma sonrası yedekleme) `db.py` ve `/api/health` içine bağlandı.
 
-## Doğrulama & Açık Riskler
-- `scripts/ast_guard.py`: 40/40 Python dosyası GEÇTİ; `pytest tests/contracts/`: 47/47 geçti, 0 skip; canlı 8001 `blue_team_audit.py`: 14 Geçti | 0 Kritik Hata.
-- Açık adımlar: Yamayı GitHub'a pushlayıp dal koruması + Google Jules bağlantısını aktive etmek; Codespaces'te gerçek `.env` anahtarlarıyla canlı sağlayıcı testi yapmak.
+## Doğrulama & Sıradaki Adım
+- `scripts/ast_guard.py`: 46/46 Python dosyası GEÇTİ; `pytest tests/contracts/`: 64/64 geçti, 0 skip; canlı izole 8001 `blue_team_audit.py`: 14 Geçti | 0 Kritik Hata.
+- Tek kalan kullanıcı adımı: Son yamayı GitHub'a pushlamak, ücretsiz Turso + Render hesabını bağlayıp API anahtarlarını Render Environment Variables'a girmek (canlı URL açıldığında tarayıcı E2E testleri yapılacak).
