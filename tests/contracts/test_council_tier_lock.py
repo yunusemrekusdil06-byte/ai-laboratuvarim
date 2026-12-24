@@ -9,8 +9,8 @@ import pytest
 EXPECTED = {
     "yalin": ("groq/qwen/qwen3.8-27b", "gemini/gemini-3.5-flash-lite"),
     "alaz": ("groq/openai/gpt-oss-120b", "gemini/gemini-3-flash-preview"),
-    "kun": ("nvidia/nvidia/nemotron-3-ultra-550b-a55b",
-            "openrouter/nvidia/nemotron-3.5-super-vl:free"),
+    "kun": ("openrouter/nvidia/nemotron-3.5-super-vl:free",
+            "nvidia/nvidia/nemotron-3-ultra-550b-a55b"),
 }
 
 
@@ -178,9 +178,10 @@ def test_council_real_critic_uses_same_tier_and_different_provider(council, monk
     assert dict(events)["done"]["tier"] == tier
 
 
-def test_council_real_unavailable_critic_returns_draft_without_synthesis(council, monkeypatch):
+@pytest.mark.parametrize("missing,index", [("openrouter", 1), ("nvidia", 0)])
+def test_council_real_unavailable_critic_returns_draft_without_synthesis(council, monkeypatch, missing, index):
     _, _, rt, agent, _ = council
-    rt.providers.pop("openrouter")
+    rt.providers.pop(missing)
     calls = []
     for pid, provider in rt.providers.items():
         def stream(*, _pid=pid, **kw):
@@ -193,7 +194,7 @@ def test_council_real_unavailable_critic_returns_draft_without_synthesis(council
         monkeypatch.setattr(provider, "complete_chat", complete)
     events = list(agent.stream_reply(chat_id=1, user_message="Örnek açıklama",
                                      tier="kun", mode="council", auto_extract_memory=False))
-    assert calls == [("stream", EXPECTED["kun"][0])]
+    assert calls == [("stream", EXPECTED["kun"][index])]
     assert dict(events)["done"]["final_content"] == "Sentetik taslak."
     assert any(kind == "status" and "Hakem doğrulaması yapılamadı" in value.get("label", "")
                for kind, value in events)
