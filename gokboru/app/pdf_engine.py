@@ -1070,17 +1070,25 @@ def _run_self_tests() -> None:
             '{"label":"Başabaş (δ+γ)k","expr":"(delta+gamma)*k","style":"--"}],'
             '"vlines":[{"x":8.95}],"annotations":[{"x":8.95,"y":0.716,"label":"k* (Kararlı Durum)"}]}'
         )
+        d_prod = _disp(r'Y=K^{\alpha}\,(AL)^{1-\alpha},\qquad 0<\alpha<1')
+        i_beta, i_tau, i_delta, i_gamma = _inl(r'\beta'), _inl(r'\tau'), _inl(r'\delta'), _inl(r'\gamma')
+        d_eq1 = _disp(r'\dot K \;=\;(1-\tau)\,\beta\, Y\;-\;\delta K \tag{1}')
+        i_k, i_y = _inl(r'k \equiv \dfrac{K}{A L}'), _inl(r'y \equiv \dfrac{Y}{A L}=k^{\alpha}')
+        d_eq2 = _disp(r'\dot k \;=\;(1-\tau)\,\beta\,k^{\alpha}\;-\;(\delta+\gamma)\,k \tag{2}')
+        i_kdot = _inl(r'\dot k=0')
+        d_eq3 = _disp(r'\boxed{\;k^{*}=\left[\frac{(1-\tau)\,\beta}{\delta+\gamma}\right]^{\frac{1}{1-\alpha}}\;}\tag{3}')
+        i_alpha = _inl(r'\alpha')
         solow_md = (
             "## Solow Büyüme Modelinin Temel Denklemi\n\n"
-            f"Üretim fonksiyonu {_disp(r'Y=K^{\alpha}\,(AL)^{1-\alpha},\qquad 0<\alpha<1')} olsun. "
-            f"Tasarruf {_inl(r'\beta')}, vergi {_inl(r'\tau')}, amortisman {_inl(r'\delta')}, nüfus {_inl(r'\gamma')} ile gösterilsin.\n\n"
-            f"{_disp(r'\dot K \;=\;(1-\tau)\,\beta\, Y\;-\;\delta K \tag{1}')}\n"
-            f"{_inl(r'k \equiv \dfrac{K}{A L}')} ve {_inl(r'y \equiv \dfrac{Y}{A L}=k^{\alpha}')} ile:\n"
-            f"{_disp(r'\dot k \;=\;(1-\tau)\,\beta\,k^{\alpha}\;-\;(\delta+\gamma)\,k \tag{2}')}\n"
-            f"Kararlı durumda {_inl(r'\dot k=0')} koyarsak:\n"
-            f"{_disp(r'\boxed{\;k^{*}=\left[\frac{(1-\tau)\,\beta}{\delta+\gamma}\right]^{\frac{1}{1-\alpha}}\;}\tag{3}')}\n\n"
+            f"Üretim fonksiyonu {d_prod} olsun. "
+            f"Tasarruf {i_beta}, vergi {i_tau}, amortisman {i_delta}, nüfus {i_gamma} ile gösterilsin.\n\n"
+            f"{d_eq1}\n"
+            f"{i_k} ve {i_y} ile:\n"
+            f"{d_eq2}\n"
+            f"Kararlı durumda {i_kdot} koyarsak:\n"
+            f"{d_eq3}\n\n"
             f"{MD_FENCE}chart\n{solow_json}\n{MD_FENCE}\n\n"
-            f"| Parametre | Sembol | Değer |\n| :--- | :---: | :---: |\n| Sermaye Payı | {_inl(r'\alpha')} | 0.40 |\n| Vergi Oranı | {_inl(r'\tau')} | 0.15 |\n"
+            f"| Parametre | Sembol | Değer |\n| :--- | :---: | :---: |\n| Sermaye Payı | {i_alpha} | 0.40 |\n| Vergi Oranı | {i_tau} | 0.15 |\n"
         )
 
         # TEST 1 & 2: Solow LaTeX + Chart JSON + Türkçe temiz dosya adı & 0 ham LaTeX sızıntısı

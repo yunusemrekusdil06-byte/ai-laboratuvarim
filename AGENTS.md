@@ -17,11 +17,11 @@ Bu dosya tüm kodlama ajanları için ortak çalışma rehberidir. `.agents/rule
 - `gokboru/uploads/gokboru_faz1_temiz.txt` eski 18.367 satırlık arşivdir; kod bağlamına ve indekslemeye alma.
 
 ## 3. Veri güvenliği ve çalışma zamanı
-- Testler, mock'lar ve denetim sunucuları üretim DB'sini ve WAL/SHM dosyalarını değiştiremez. Geçici, bağımsız test DB'si kullan. Üretim DB'sine yazmayı engelleyen `db_guard.py` mekanik koruması henüz uygulanacak ve test edilecektir.
+- Testler, mock'lar ve denetim sunucuları üretim DB'sini ve WAL/SHM dosyalarını değiştiremez. Geçici, bağımsız test DB'si kullan. Üretim DB'sine yazmayı engelleyen `gokboru/app/db_guard.py` mekanik koruması aktiftir ve `tests/contracts/test_db_guard.py` ile doğrulanır.
 - .env değerleri, API anahtarları, tokenlar, gerçek kullanıcı verileri ve ham DB kayıtları ekrana, loga, ajan talimatına veya Git'e taşınmaz. `gokboru.db`, WAL/SHM, uploads ve ham `_xray_report.txt` commit edilmez. Testlerde sahte anahtarlar kullan. Geçici dosyalar yalnızca görev kapsamındaysa oluşturulur; kullanıcı verilerini kendiliğinden silme.
 - Gemini kimlik doğrulaması `x-goog-api-key` HTTP başlığı ile yapılır. 401 kimlik doğrulama, 403 erişim/yetki, 429 hız/kota sınırı ve 503 geçici hizmet sorunu/aşırı yük olarak ayrı raporlanır; sağlayıcı yanıtı ayrıca değerlendirilir. Sessiz fallback kaldırılır.
 - Yalın/Alaz/Kün model havuzları kesin ayrıdır. Yalın modeli Alaz/Kün'e, Alaz modeli Kün'e sessizce cevap veremez. Kota veya hizmet engelinde bir alt katmana geçiş ancak kullanıcıya açık bildirimle gerçekleşir; gerçek model ve etkin katman kaydedilir.
-- Emekli servisleri (Mistral, ElevenLabs, GitHub Models, EVDS2, Coverr) geri ekleme. EVDS3 ve resmî EVDS MCP geçişi ilgili fazda doğrulanır. Canlı veri sırası resmî kurumlar → güvenilir yayın/medya → gerektiğinde sosyal kaynaklar; atıfları doğrula. NVIDIA ve diğer sağlayıcıların durumunu canlı kanıt olmadan varsayma.
+- Emekli servisleri (Mistral, GitHub Models, EVDS2, Coverr) geri ekleme. ElevenLabs, Yunus Bey'in onayıyla ticari olmayan yarışma/demo amaçlı ücretsiz katmanda (`Free` plan) aktif tutulur; Cartesia birincil TTS olmaya devam eder. EVDS3 ve resmî EVDS MCP geçişi ilgili fazda doğrulanır. Canlı veri sırası resmî kurumlar → güvenilir yayın/medya → gerektiğinde sosyal kaynaklar; atıfları doğrula. NVIDIA ve diğer sağlayıcıların durumunu canlı kanıt olmadan varsayma.
 - Sayısal/sembolik ekonomi işlemlerini doğrulanmış SymPy/Python araçlarına bağla; ekonomik varsayımları, grafik ve metindeki değerlerin tutarlılığını test et. Kullanıcıya Türkçe gerçek işlem durumları göster; ham model muhakemesini aktarma.
 
 ## 4. Üçlü Hibrit Strangler Fig (kod yenileme)

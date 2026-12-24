@@ -29,6 +29,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
+try:
+    from app.db_guard import assert_safe_db_path
+except ImportError:
+    from db_guard import assert_safe_db_path  # type: ignore
+
 
 DEFAULT_PROFILES_SEED: List[Dict[str, Any]] = [
     {
@@ -191,7 +196,7 @@ class DatabaseManager:
     """Gökbörü AI v3.0 çoklu kullanıcı izolasyonlu SQLite veri, hafıza ve telemetri yöneticisi."""
 
     def __init__(self, db_path: str = "gokboru.db") -> None:
-        self.db_path = db_path
+        self.db_path = assert_safe_db_path(db_path)
         self._is_memory = db_path == ":memory:"
         self._mem_conn: Optional[sqlite3.Connection] = None
 

@@ -65,6 +65,7 @@ from app.db import (
     VALID_MEMORY_STATUSES,
     validate_profile_id,
 )
+from app.db_guard import resolve_safe_db_path
 from app.manifest_builder import PLATFORM_VERSION, build_manifest_dict
 from app.providers import (
     ModelRouter,
@@ -343,7 +344,7 @@ def create_app(
     agent: Optional[GokboruAgent] = None,
     uploads_dir: Optional[Path] = None,
 ) -> FastAPI:
-    database = db or DatabaseManager(DEFAULT_DB_PATH)
+    database = db or DatabaseManager(resolve_safe_db_path(DEFAULT_DB_PATH))
     router = agent.router if agent is not None else ModelRouter(load_all_env_keys())
     gokboru = agent or GokboruAgent(db=database, router=router)
 
