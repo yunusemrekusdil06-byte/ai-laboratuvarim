@@ -1,0 +1,175 @@
+"""One-shot live text-provider acceptance, separate from autonomous workers.
+
+The pinned probe uses only a fixed synthetic prompt and configured text-provider
+credentials. No application server, agent, checkout change or production DB.
+Only schema-validated results are written to issue 22.
+"""
+from __future__ import annotations
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+
+BASE = "326d600c675b564d9d8d9d36158f27e81174bf27"
+ENDPOINT = "repos/yunusemrekusdil06-byte/ai-laboratuvarim/issues/22/comments"
+MARK = "GOKBORU_PROVIDER_ACCEPTANCE_V1 " + BASE
+SPECS = {
+    "scripts/provider_acceptance.py": "8e0d484251ec9d5a78067978fa86f4adc76ae9219754a912887fc1ef8eb47e53",
+    "gokboru/app/providers.py": "05a65a27d26ca9dd87cef76369eb87a7c64fdb821757caf35edbb72bd74608ce",
+    "gokboru/config/models.json": "7bf62fd0589f04cc1d86bd5887aff1aefc1afc67e120961caea85611ffe13f61",
+}
+TIERS = ("yalin", "alaz", "kun")
+KEY = re.compile(r"(?:NVIDIA_API_KEY|GEMINI_API_KEY|GROQ_API_KEY|OPENROUTER_API_KEY|CEREBRAS_API_KEY|CLOUDFLARE_API_TOKEN|CF_AI_TOKEN|CLOUDFLARE_ACCOUNT_ID|CF_ACCOUNT_ID)(?:S|_(?:[1-9]|1[0-5]))?\Z")
+FAILURE = {"status": "NOT_VERIFIED"}
+
+def command(args, env=None, cwd=None, timeout=30):
+    return subprocess.run(args, env=env, cwd=cwd, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          timeout=timeout, check=False)
+
+def verified_blob(path, data):
+    if len(data) > 200000 or hashlib.sha256(data).hexdigest() != SPECS[path]:
+        raise ValueError("pinned blob mismatch")
+    return data
+
+def stage(root, folder):
+    for path in SPECS:
+        r = command(["git", "--no-optional-locks", "show", f"{BASE}:{path}"], cwd=root)
+        if r.returncode:
+            raise ValueError("missing pinned source")
+        dest = folder / path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(verified_blob(path, r.stdout))
+    return json.loads((folder / "gokboru/config/models.json").read_text())
+
+def integer(value, low, high):
+    return type(value) is int and low <= value <= high
+
+def validate(code, raw, config):
+    if code not in (0, 1) or len(raw) > 8192:
+        raise ValueError("invalid result")
+    report = json.loads(raw)
+    if report == {"mode": "live", "status": "setup_error"} and code == 1:
+        return {"status": "SETUP_ERROR"}
+    if (not isinstance(report, dict)
+        or set(report) != {"mode", "max_output_tokens_per_request", "requests", "tiers"}
+        or report["mode"] != "live" or report["max_output_tokens_per_request"] != 128
+        or not integer(report["requests"], 0, 3)
+        or not isinstance(report["tiers"], list) or len(report["tiers"]) != 3):
+        raise ValueError("invalid report")
+    for tier, row in zip(TIERS, report["tiers"]):
+        if not isinstance(row, dict) or row.get("tier") != tier or not integer(row.get("requests"), 0, 1):
+            raise ValueError("invalid tier")
+        status = row.get("status")
+        expected = {"tier", "status", "requests"}
+        if status == "not_configured":
+            if row["requests"] != 0:
+                raise ValueError("unexpected request")
+        else:
+            expected |= {"provider", "model"}
+            if [row.get("provider"), row.get("model")] not in config["tiers"][tier]["model_pool"]:
+                raise ValueError("unknown provider/model")
+            if status == "unsupported_endpoint":
+                if row["requests"] != 0:
+                    raise ValueError("unexpected request")
+            else:
+                expected.add("elapsed_ms")
+                if status not in ("pass", "provider_error", "probe_error", "unexpected_answer") or not integer(row.get("elapsed_ms"), 0, 120000):
+                    raise ValueError("invalid status")
+                if status == "pass" and row["requests"] != 1:
+                    raise ValueError("pass without request")
+                if status == "provider_error":
+                    expected.add("http_status")
+                    if not integer(row.get("http_status"), 0, 599):
+                        raise ValueError("invalid HTTP status")
+        if set(row) != expected:
+            raise ValueError("unexpected output fields")
+    if report["requests"] != sum(r["requests"] for r in report["tiers"]):
+        raise ValueError("request count mismatch")
+    passed = all(r["status"] == "pass" for r in report["tiers"])
+    if (code == 0) != passed:
+        raise ValueError("exit mismatch")
+    return {"status": "PASS" if passed else "NOT_ACCEPTED", "report": report}
+
+def provider_env(folder):
+    home = folder / "home"
+    home.mkdir()
+    env = {k: v for k, v in os.environ.items() if KEY.fullmatch(k)}
+    env.update(HOME=str(home), PATH=os.defpath, LANG="C.UTF-8")
+    return env
+
+def github(args):
+    env = {k: os.environ[k] for k in ("PATH", "HOME", "USER", "LOGNAME", "LANG",
+            "GH_CONFIG_DIR", "GITHUB_TOKEN", "SSL_CERT_FILE", "SSL_CERT_DIR") if k in os.environ}
+    env["GH_PROMPT_DISABLED"] = "1"
+    r = command(["gh", "api", "--hostname", "github.com", *args], env=env)
+    if r.returncode:
+        raise ValueError("GitHub receipt unverified")
+    return json.loads(r.stdout)
+
+def check_unused():
+    pages = github([ENDPOINT, "--paginate", "--slurp"])
+    if not isinstance(pages, list):
+        raise ValueError("invalid history")
+    for page in pages:
+        if not isinstance(page, list):
+            raise ValueError("invalid page")
+        for comment in page:
+            if not isinstance(comment, dict) or not isinstance(comment.get("body"), str):
+                raise ValueError("invalid comment")
+            if comment["body"].startswith(MARK):
+                raise ValueError("prior attempt; no retry")
+
+def post(body):
+    receipt = github(["--method", "POST", ENDPOINT, "-f", "body=" + body])
+    if not isinstance(receipt, dict) or not integer(receipt.get("id"), 1, 10**18) or receipt.get("body") != body:
+        raise ValueError("receipt unverified")
+
+def reserve():
+    # Persistent local attempt marker, not a distributed lock. No retries.
+    path = Path(tempfile.gettempdir()) / f"gokboru-provider-{os.getuid()}-{BASE}.attempt"
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "wb") as file:
+        if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+            raise ValueError("invalid marker")
+        file.write(b"reserved\n")
+        file.flush()
+        os.fsync(file.fileno())
+
+def main():
+    if sys.argv[1:] != ["--live"]:
+        print("LIVE_NOT_AUTHORIZED")
+        return 2
+    try:
+        root = Path.cwd().resolve()
+        r = command(["git", "rev-parse", "--show-toplevel"], cwd=root)
+        if r.returncode or Path(r.stdout.decode().strip()).resolve() != root:
+            raise ValueError("run from repository root")
+        with tempfile.TemporaryDirectory(prefix="gokboru-provider-") as temp:
+            folder = Path(temp)
+            config = stage(root, folder)
+            env = provider_env(folder)
+            reserve()
+            check_unused()
+            post(MARK + "\nSTARTED")
+            result = FAILURE
+            try:
+                r = command([sys.executable, "-I", "-B", str(folder / "scripts/provider_acceptance.py"), "--live"],
+                            env=env, cwd=root, timeout=90)
+                result = validate(r.returncode, r.stdout, config)
+            except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
+                pass
+            post(MARK + "\n" + json.dumps(result, sort_keys=True, separators=(",", ":")))
+            print("RECEIPT_POSTED")
+            return 0 if result["status"] == "PASS" else 1
+    except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
+        print("NOT_VERIFIED_NO_AUTOMATIC_RETRY")
+        return 2
+
+if __name__ == "__main__":
+    raise SystemExit(main())
