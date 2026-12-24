@@ -72,10 +72,14 @@ def test_cross_pool_or_unknown_override_rejected(router, tier, override):
         rt.plan_candidate_chain(MESSAGES, tier=tier, model_override=override)
 
 
-def test_valid_override_first(router):
+@pytest.mark.parametrize("override,expected", [
+    ("openrouter/nvidia/nemotron-3.5-super-vl:free", ("openrouter", "nvidia/nemotron-3.5-super-vl:free")),
+    ("nvidia/nvidia/nemotron-3-ultra-550b-a55b", ("nvidia", "nvidia/nemotron-3-ultra-550b-a55b")),
+])
+def test_valid_override_first(router, override, expected):
     _, rt = router
-    chain = rt.plan_candidate_chain(MESSAGES, tier="kun", model_override="openrouter/nvidia/nemotron-3.5-super-vl:free")
-    assert chain[0] == ("openrouter", "nvidia/nemotron-3.5-super-vl:free")
+    chain = rt.plan_candidate_chain(MESSAGES, tier="kun", model_override=override)
+    assert chain[0] == expected
     assert set(chain) <= POOLS["kun"]
 
 
@@ -105,23 +109,23 @@ def test_actual_dispatch_retries_only_within_kun(router, monkeypatch):
     calls = []
 
     def fail(**kw):
-        calls.append(("nvidia", kw["model"]))
+        calls.append(("openrouter", kw["model"]))
         raise p.ProviderError("synthetic quota", 429)
 
     def succeed(**kw):
-        calls.append(("openrouter", kw["model"]))
+        calls.append(("nvidia", kw["model"]))
         yield "token", "Sentetik cevap"
 
     for prov in rt.providers.values():
         monkeypatch.setattr(prov, "stream_chat", Mock(side_effect=AssertionError("foreign provider")))
-    monkeypatch.setattr(rt.nvidia, "stream_chat", fail)
-    monkeypatch.setattr(rt.openrouter, "stream_chat", succeed)
+    monkeypatch.setattr(rt.openrouter, "stream_chat", fail)
+    monkeypatch.setattr(rt.nvidia, "stream_chat", succeed)
     events = list(rt.stream_smart(MESSAGES, tier="kun"))
-    assert calls == [("nvidia", "nvidia/nemotron-3-ultra-550b-a55b"),
-                     ("openrouter", "nvidia/nemotron-3.5-super-vl:free")]
+    assert calls == [("openrouter", "nvidia/nemotron-3.5-super-vl:free"),
+                     ("nvidia", "nvidia/nemotron-3-ultra-550b-a55b")]
     meta = dict(events)["route_meta"]
     assert meta["tier"] == "kun" and meta["fallback_used"] is True
-    assert meta["provider"] == "openrouter"
+    assert meta["provider"] == "nvidia"
 
 
 def test_all_kun_models_fail_without_lower_tier_dispatch(router, monkeypatch):
@@ -188,12 +192,12 @@ def test_internal_code_expert_does_not_fall_back_to_yalin(router, monkeypatch):
 
 def test_empty_primary_response_uses_same_tier_backup(router, monkeypatch):
     _, rt = router
-    monkeypatch.setattr(rt.nvidia, "stream_chat", Mock(return_value=iter([])))
-    monkeypatch.setattr(rt.openrouter, "stream_chat", Mock(return_value=iter([("token", "Sentetik")])))
+    monkeypatch.setattr(rt.openrouter, "stream_chat", Mock(return_value=iter([])))
+    monkeypatch.setattr(rt.nvidia, "stream_chat", Mock(return_value=iter([("token", "Sentetik")])))
     events = list(rt.stream_smart(MESSAGES, tier="kun"))
     assert dict(events)["route_meta"]["tier"] == "kun"
     assert dict(events)["route_meta"]["failed_candidates"] == [
-        "nvidia/nvidia/nemotron-3-ultra-550b-a55b: boş model yanıtı"
+        "openrouter/nvidia/nemotron-3.5-super-vl:free: boş model yanıtı"
     ]
 
 
@@ -281,3 +285,12 @@ def test_auxiliary_routes_preserve_answer_diagnostics(router, monkeypatch):
     rt.complete_second_opinion(MESSAGES, tier="alaz", primary_provider="groq")
     assert rt.last_skipped_candidates == [{"provider": "synthetic", "reason": "prior"}]
     assert rt.last_route_meta == {"tier": "kun", "model": "synthetic"}
+
+
+@pytest.mark.parametrize("task", ["general", "code", "econ"])
+def test_kun_live_verified_primary_first(router, task):
+    _, rt = router
+    assert rt.plan_candidate_chain(MESSAGES, tier="kun", task_type=task) == [
+        ("openrouter", "nvidia/nemotron-3.5-super-vl:free"),
+        ("nvidia", "nvidia/nemotron-3-ultra-550b-a55b"),
+    ]
