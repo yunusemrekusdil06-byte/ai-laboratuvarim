@@ -1,0 +1,431 @@
+"""
+GÖKBÖRÜ AI — Blok F (Faz 22–24): Google OAuth2 Giriş, İzole Kullanıcı Oturumu ve Yönetici RBAC
+Dosya: gokboru/app/google_auth.py
+
+Sorumluluklar:
+1. Google OAuth2 yetkilendirme (/auth/google/login -> /auth/callback -> /auth/me -> /auth/logout)
+2. HMAC-SHA256 imzalı HttpOnly oturum çerezi (gokboru_session) ve CSRF state doğrulaması
+3. Google sub/e-posta bazlı otomatik izole kullanıcı profili oluşturma (Turso/SQLite)
+4. Yönetici RBAC koruması (Yalnızca yönetici hesabı Beta Raporu ve Öz-Geliştir'e erişebilir)
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from typing import Any, Dict, List, Optional, Tuple
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import JSONResponse, RedirectResponse
+
+try:
+    from app.google_apis_free import get_google_capabilities_status
+except ImportError:
+    from google_apis_free import get_google_capabilities_status  # type: ignore
+
+SESSION_COOKIE_NAME = "gokboru_session"
+STATE_COOKIE_NAME = "gokboru_oauth_state"
+SESSION_TTL_SECONDS = 7 * 24 * 3600
+STATE_TTL_SECONDS = 600
+
+GOOGLE_AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
+GOOGLE_USERINFO_ENDPOINT = "https://openidconnect.googleapis.com/v1/userinfo"
+
+BASE_OAUTH_SCOPES: Tuple[str, ...] = ("openid", "email", "profile")
+WORKSPACE_OAUTH_SCOPES: Tuple[str, ...] = (
+    "https://www.googleapis.com/auth/gmail.readonly",
+    "https://www.googleapis.com/auth/calendar.readonly",
+    "https://www.googleapis.com/auth/drive.readonly",
+    "https://www.googleapis.com/auth/tasks.readonly",
+    "https://www.googleapis.com/auth/documents.readonly",
+    "https://www.googleapis.com/auth/spreadsheets.readonly",
+    "https://www.googleapis.com/auth/presentations.readonly",
+)
+
+_EPHEMERAL_SECRET = secrets.token_hex(32)
+
+
+def _get_session_secret() -> bytes:
+    raw = (os.environ.get("GOKBORU_SESSION_SECRET") or "").strip()
+    return (raw or _EPHEMERAL_SECRET).encode("utf-8")
+
+
+def _get_oauth_config() -> Dict[str, str]:
+    client_id = (os.environ.get("GOOGLE_OAUTH_CLIENT_ID") or "").strip()
+    client_secret = (os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET") or "").strip()
+    redirect_uri = (
+        os.environ.get("GOOGLE_OAUTH_REDIRECT_URI")
+        or ("https://gokboru-ai.onrender.com/auth/callback" if os.environ.get("RENDER") else "http://localhost:8000/auth/callback")
+    ).strip()
+    return {
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "redirect_uri": redirect_uri,
+    }
+
+
+def _get_admin_emails() -> List[str]:
+    raw = (os.environ.get("GOKBORU_ADMIN_EMAILS") or "yunusemrekusdil06@gmail.com").strip()
+    return [e.strip().lower() for e in raw.split(",") if e.strip()]
+
+
+def is_oauth_configured() -> bool:
+    cfg = _get_oauth_config()
+    return bool(cfg["client_id"] and cfg["client_secret"])
+
+
+def _b64url_encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(token: str) -> bytes:
+    pad = "=" * (-len(token) % 4)
+    return base64.urlsafe_b64decode((token + pad).encode("ascii"))
+
+
+def sign_session_token(payload: Dict[str, Any], ttl_seconds: int = SESSION_TTL_SECONDS) -> str:
+    body = dict(payload)
+    now = int(time.time())
+    body.setdefault("iat", now)
+    body.setdefault("exp", now + ttl_seconds)
+    encoded = _b64url_encode(json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    sig = hmac.new(_get_session_secret(), encoded.encode("ascii"), hashlib.sha256).digest()
+    return f"{encoded}.{_b64url_encode(sig)}"
+
+
+def verify_session_token(token: str) -> Optional[Dict[str, Any]]:
+    if not token or "." not in token:
+        return None
+    try:
+        encoded, sig_b64 = token.split(".", 1)
+        expected_sig = hmac.new(_get_session_secret(), encoded.encode("ascii"), hashlib.sha256).digest()
+        provided_sig = _b64url_decode(sig_b64)
+        if not hmac.compare_digest(expected_sig, provided_sig):
+            return None
+        data = json.loads(_b64url_decode(encoded).decode("utf-8"))
+        if not isinstance(data, dict):
+            return None
+        if int(data.get("exp", 0)) < int(time.time()):
+            return None
+        return data
+    except Exception:
+        return None
+
+
+def get_session_from_request(request: Request) -> Optional[Dict[str, Any]]:
+    raw_cookie = request.cookies.get(SESSION_COOKIE_NAME, "")
+    return verify_session_token(raw_cookie)
+
+
+def resolve_effective_requester_profile(request: Request, fallback_profile_id: str) -> str:
+    """
+    İmzalı Google oturum çerezi varsa istemcinin query parametresiyle başka profil (ör. admin)
+    taklit etmesini engeller; oturumdaki doğrulanmış profile_id'yi zorlar.
+    """
+    sess = get_session_from_request(request)
+    if sess and sess.get("profile_id"):
+        return str(sess["profile_id"])
+    return fallback_profile_id
+
+
+def build_google_auth_url(
+    state: str,
+    include_workspace_scopes: bool = False,
+    redirect_uri_override: Optional[str] = None,
+) -> str:
+    cfg = _get_oauth_config()
+    if not cfg["client_id"]:
+        raise RuntimeError("GOOGLE_OAUTH_CLIENT_ID tanımlı değil.")
+    scopes = list(BASE_OAUTH_SCOPES)
+    if include_workspace_scopes:
+        scopes.extend(WORKSPACE_OAUTH_SCOPES)
+    params = {
+        "client_id": cfg["client_id"],
+        "redirect_uri": redirect_uri_override or cfg["redirect_uri"],
+        "response_type": "code",
+        "scope": " ".join(scopes),
+        "state": state,
+        "access_type": "offline",
+        "include_granted_scopes": "true",
+        "prompt": "select_account",
+    }
+    return f"{GOOGLE_AUTH_ENDPOINT}?{urllib.parse.urlencode(params)}"
+
+
+def exchange_code_for_tokens(code: str, redirect_uri: str, timeout_s: float = 10.0) -> Dict[str, Any]:
+    cfg = _get_oauth_config()
+    if not cfg["client_id"] or not cfg["client_secret"]:
+        raise RuntimeError("Google OAuth2 istemci bilgileri eksik.")
+    form_data = urllib.parse.urlencode({
+        "code": code,
+        "client_id": cfg["client_id"],
+        "client_secret": cfg["client_secret"],
+        "redirect_uri": redirect_uri,
+        "grant_type": "authorization_code",
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        GOOGLE_TOKEN_ENDPOINT,
+        data=form_data,
+        headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="ignore")[:200]
+        raise RuntimeError(f"Google token değişimi başarısız (HTTP {exc.code}): {detail}") from exc
+
+
+def fetch_google_userinfo(access_token: str, timeout_s: float = 8.0) -> Dict[str, Any]:
+    req = urllib.request.Request(
+        GOOGLE_USERINFO_ENDPOINT,
+        headers={"Authorization": f"Bearer {access_token}", "Accept": "application/json"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"Google profil bilgisi alınamadı (HTTP {exc.code}).") from exc
+
+
+def _ensure_oauth_table(database: Any) -> None:
+    with database._connect() as conn:  # type: ignore[attr-defined]
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS google_oauth_accounts (
+                google_sub TEXT PRIMARY KEY,
+                profile_id TEXT NOT NULL,
+                email TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                avatar_url TEXT DEFAULT '',
+                scopes TEXT DEFAULT '',
+                access_token TEXT DEFAULT '',
+                refresh_token TEXT DEFAULT '',
+                expires_at INTEGER DEFAULT 0,
+                updated_at INTEGER NOT NULL
+            )
+            """
+        )
+        conn.commit()
+
+
+def provision_google_user(
+    database: Any,
+    userinfo: Dict[str, Any],
+    tokens: Dict[str, Any],
+) -> Dict[str, Any]:
+    """
+    Doğrulanmış Google kullanıcısını izole bir Gökbörü profiline bağlar.
+    Yönetici e-postasıysa mevcut yönetici profiline ('yunus'), diğer kullanıcılarda
+    tamamen izole 'g_<hash>' profiline atar.
+    """
+    _ensure_oauth_table(database)
+    sub = str(userinfo.get("sub") or "").strip()
+    email = str(userinfo.get("email") or "").strip().lower()
+    if not sub or not email:
+        raise ValueError("Google hesabından geçerli kimlik (sub/email) alınamadı.")
+
+    name = str(userinfo.get("name") or email.split("@")[0]).strip()[:80]
+    avatar_url = str(userinfo.get("picture") or "").strip()
+    admin_emails = _get_admin_emails()
+    is_admin = email in admin_emails
+
+    if is_admin:
+        profiles = database.list_profiles()
+        admin_prof = next((p for p in profiles if p.get("is_admin")), None)
+        profile_id = str(admin_prof["id"]) if admin_prof else "yunus"
+    else:
+        profile_id = "g_" + hashlib.sha256(sub.encode("utf-8")).hexdigest()[:12]
+        existing = {p["id"] for p in database.list_profiles()}
+        if profile_id not in existing:
+            database.create_user(
+                name=name,
+                user_id=profile_id,
+                role="Gökbörü Kullanıcısı",
+                default_city="Türkiye",
+                is_admin=False,
+            )
+
+    now = int(time.time())
+    expires_in = int(tokens.get("expires_in") or 3600)
+    scopes = str(tokens.get("scope") or "")
+    access_token = str(tokens.get("access_token") or "")
+    refresh_token = str(tokens.get("refresh_token") or "")
+
+    with database._connect() as conn:  # type: ignore[attr-defined]
+        old = conn.execute(
+            "SELECT refresh_token FROM google_oauth_accounts WHERE google_sub = ?",
+            (sub,),
+        ).fetchone()
+        kept_refresh = refresh_token or (str(old[0]) if old and old[0] else "")
+        conn.execute(
+            """
+            INSERT INTO google_oauth_accounts
+                (google_sub, profile_id, email, display_name, avatar_url, scopes, access_token, refresh_token, expires_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(google_sub) DO UPDATE SET
+                profile_id = excluded.profile_id,
+                email = excluded.email,
+                display_name = excluded.display_name,
+                avatar_url = excluded.avatar_url,
+                scopes = excluded.scopes,
+                access_token = excluded.access_token,
+                refresh_token = ?,
+                expires_at = excluded.expires_at,
+                updated_at = excluded.updated_at
+            """,
+            (sub, profile_id, email, name, avatar_url, scopes, access_token, kept_refresh, now + expires_in, now, kept_refresh),
+        )
+        conn.commit()
+
+    return {
+        "sub": sub,
+        "profile_id": profile_id,
+        "email": email,
+        "name": name,
+        "avatar_url": avatar_url,
+        "is_admin": is_admin,
+        "workspace_connected": any(s in scopes for s in ("gmail.readonly", "drive.readonly", "calendar.readonly")),
+    }
+
+
+def get_stored_workspace_token(database: Any, profile_id: str) -> Optional[str]:
+    _ensure_oauth_table(database)
+    with database._connect() as conn:  # type: ignore[attr-defined]
+        row = conn.execute(
+            "SELECT access_token, expires_at FROM google_oauth_accounts WHERE profile_id = ? ORDER BY updated_at DESC LIMIT 1",
+            (profile_id,),
+        ).fetchone()
+    if not row or not row[0]:
+        return None
+    if int(row[1] or 0) < int(time.time()):
+        return None
+    return str(row[0])
+
+
+def build_google_auth_router(database: Any) -> APIRouter:
+    router = APIRouter(tags=["google-oauth-and-apis"])
+
+    @router.get("/auth/google/login")
+    def google_login_endpoint(
+        workspace: bool = Query(default=False),
+    ) -> RedirectResponse:
+        if not is_oauth_configured():
+            raise HTTPException(
+                status_code=503,
+                detail="Google OAuth2 henüz yapılandırılmadı (GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET eksik).",
+            )
+        state_val = sign_session_token({"nonce": secrets.token_urlsafe(16), "ws": bool(workspace)}, ttl_seconds=STATE_TTL_SECONDS)
+        auth_url = build_google_auth_url(state=state_val, include_workspace_scopes=workspace)
+        resp = RedirectResponse(url=auth_url, status_code=302)
+        resp.set_cookie(
+            key=STATE_COOKIE_NAME,
+            value=state_val,
+            httponly=True,
+            samesite="lax",
+            max_age=STATE_TTL_SECONDS,
+            secure=bool(os.environ.get("RENDER")),
+        )
+        return resp
+
+    @router.get("/auth/callback")
+    def google_callback_endpoint(
+        request: Request,
+        code: str = Query(default=""),
+        state: str = Query(default=""),
+        error: str = Query(default=""),
+    ) -> RedirectResponse:
+        if error:
+            raise HTTPException(status_code=400, detail=f"Google giriş iptal edildi: {error}")
+        if not code or not state:
+            raise HTTPException(status_code=400, detail="Eksik OAuth2 code veya state parametresi.")
+        cookie_state = request.cookies.get(STATE_COOKIE_NAME, "")
+        if not cookie_state or not hmac.compare_digest(cookie_state, state) or not verify_session_token(state):
+            raise HTTPException(status_code=400, detail="Geçersiz veya süresi dolmuş OAuth2 güvenlik durumu (state).")
+
+        cfg = _get_oauth_config()
+        try:
+            tokens = exchange_code_for_tokens(code=code, redirect_uri=cfg["redirect_uri"])
+            userinfo = fetch_google_userinfo(str(tokens.get("access_token") or ""))
+            user_ctx = provision_google_user(database, userinfo, tokens)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Google oturumu doğrulanamadı: {exc}") from exc
+
+        sess_token = sign_session_token(
+            {
+                "profile_id": user_ctx["profile_id"],
+                "email": user_ctx["email"],
+                "name": user_ctx["name"],
+                "avatar_url": user_ctx["avatar_url"],
+                "is_admin": user_ctx["is_admin"],
+                "workspace_connected": user_ctx["workspace_connected"],
+            }
+        )
+        resp = RedirectResponse(url="/", status_code=302)
+        resp.delete_cookie(STATE_COOKIE_NAME)
+        resp.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=sess_token,
+            httponly=True,
+            samesite="lax",
+            max_age=SESSION_TTL_SECONDS,
+            secure=bool(os.environ.get("RENDER")),
+        )
+        return resp
+
+    @router.get("/auth/me")
+    def auth_me_endpoint(request: Request) -> Dict[str, Any]:
+        cfg = _get_oauth_config()
+        sess = get_session_from_request(request)
+        if not sess:
+            return {
+                "authenticated": False,
+                "profile_id": None,
+                "email": None,
+                "name": None,
+                "avatar_url": None,
+                "is_admin": False,
+                "workspace_connected": False,
+                "oauth_configured": is_oauth_configured(),
+                "redirect_uri": cfg["redirect_uri"],
+            }
+        return {
+            "authenticated": True,
+            "profile_id": sess.get("profile_id"),
+            "email": sess.get("email"),
+            "name": sess.get("name"),
+            "avatar_url": sess.get("avatar_url"),
+            "is_admin": bool(sess.get("is_admin")),
+            "workspace_connected": bool(sess.get("workspace_connected")),
+            "oauth_configured": is_oauth_configured(),
+            "redirect_uri": cfg["redirect_uri"],
+        }
+
+    @router.post("/auth/logout")
+    def auth_logout_endpoint() -> JSONResponse:
+        resp = JSONResponse({"ok": True, "authenticated": False})
+        resp.delete_cookie(SESSION_COOKIE_NAME)
+        resp.delete_cookie(STATE_COOKIE_NAME)
+        return resp
+
+    @router.get("/api/google/status")
+    def google_status_endpoint(request: Request) -> Dict[str, Any]:
+        sess = get_session_from_request(request)
+        api_key = (os.environ.get("GOOGLE_CLOUD_API_KEY") or "").strip()
+        return get_google_capabilities_status(
+            api_key=api_key,
+            oauth_configured=is_oauth_configured(),
+            workspace_connected=bool(sess and sess.get("workspace_connected")),
+        )
+
+    return router

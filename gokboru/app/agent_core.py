@@ -147,6 +147,9 @@ MENTION_PLUGIN_MAP: Dict[str, Tuple[Optional[str], Optional[str], Optional[str]]
     "@web": (None, "web", None),
     "@akademik": (None, "academic", None),
     "@resmigazete": (None, "resmi_gazete", None),
+    "@gmail": (None, "google_workspace", None),
+    "@drive": (None, "google_workspace", None),
+    "@takvim": (None, "google_workspace", None),
 }
 
 _MENTION_TOKEN_RE = re.compile(r"(?:^|(?<=\s))(@[a-zA-ZçğıöşüÇĞİÖŞÜ0-9_]+)(?=\s|$|[.,!?;:])")

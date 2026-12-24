@@ -82,6 +82,7 @@ from app.voice_tts import (
     synthesize_tts_mp3_with_meta,
 )
 from app.rag_processor import process_uploaded_file
+from app.google_auth import build_google_auth_router, resolve_effective_requester_profile
 from app.telemetry_lab import (
     build_admin_report,
     ensure_admin,
@@ -373,6 +374,7 @@ def create_app(
     except ImportError:
         from faz5_routes import register_faz5_routes  # type: ignore
     register_faz5_routes(api)
+    api.include_router(build_google_auth_router(database))
 
     # -------------------------------------------------------------------------
     # ARAYÜZ, SAĞLIK, MODELLER, MANİFESTO VE PWA
@@ -574,9 +576,10 @@ def create_app(
 
     @api.get("/api/admin/telemetry/report")
     def get_admin_telemetry_report(
+        request: Request,
         requester_profile_id: str = Query(default=DEFAULT_PROFILE_ID),
     ) -> Dict[str, Any]:
-        req_pid = _resolve_profile(requester_profile_id)
+        req_pid = _resolve_profile(resolve_effective_requester_profile(request, requester_profile_id))
         try:
             return build_admin_report(database, requester_profile_id=req_pid)
         except PermissionError as exc:
@@ -1257,9 +1260,10 @@ def create_app(
 
     @api.get("/api/self-code")
     def list_self_code_files(
+        request: Request,
         requester_profile_id: str = Query(default=DEFAULT_PROFILE_ID),
     ) -> Dict[str, Any]:
-        req_pid = _resolve_profile(requester_profile_id)
+        req_pid = _resolve_profile(resolve_effective_requester_profile(request, requester_profile_id))
         try:
             ensure_admin(database, req_pid)
         except PermissionError as exc:
@@ -1269,9 +1273,10 @@ def create_app(
     @api.get("/api/self-code/{filename}")
     def get_self_code(
         filename: str,
+        request: Request,
         requester_profile_id: str = Query(default=DEFAULT_PROFILE_ID),
     ) -> Dict[str, str]:
-        req_pid = _resolve_profile(requester_profile_id)
+        req_pid = _resolve_profile(resolve_effective_requester_profile(request, requester_profile_id))
         try:
             ensure_admin(database, req_pid)
         except PermissionError as exc:
@@ -1282,8 +1287,8 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc))
 
     @api.post("/api/self-code/patch")
-    def patch_self_code(body: SelfPatchRequest) -> Dict[str, Any]:
-        req_pid = _resolve_profile(body.requester_profile_id)
+    def patch_self_code(body: SelfPatchRequest, request: Request) -> Dict[str, Any]:
+        req_pid = _resolve_profile(resolve_effective_requester_profile(request, body.requester_profile_id))
         try:
             ensure_admin(database, req_pid)
         except PermissionError as exc:

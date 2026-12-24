@@ -20,6 +20,9 @@
     { tag: '@web', icon: '🌐', label: 'Canlı Web', desc: 'Güncel internet araması ile doğrulanmış yanıt' },
     { tag: '@akademik', icon: '🎓', label: 'Akademik', desc: 'Gerçek DOI ve bilimsel makale taraması' },
     { tag: '@resmigazete', icon: '§', label: 'Resmî Gazete', desc: 'Güncel mevzuat ve Resmî Gazete taraması' },
+    { tag: '@gmail', icon: '✉', label: 'Gmail (OAuth2)', desc: 'Bağlı Google hesabındaki e-postaları ara (salt okunur)' },
+    { tag: '@drive', icon: '▣', label: 'Google Drive', desc: 'Bağlı Google Drive dosyalarını bul (salt okunur)' },
+    { tag: '@takvim', icon: '◷', label: 'Google Takvim', desc: 'Yaklaşan takvim etkinliklerini listele (salt okunur)' },
   ];
 
   let activeIndex = 0;
