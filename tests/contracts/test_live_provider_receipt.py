@@ -265,3 +265,52 @@ def test_diagnostic_rejects_arbitrary_payload():
     with pytest.raises(ValueError): m.validate_diagnostic(meta,0)
     with pytest.raises(ValueError): m.validate_diagnostic(dict(meta,finish="SYNTHETIC_PRIVATE"),1)
     with pytest.raises(ValueError): m.validate_diagnostic(dict(meta,message="SYNTHETIC_PRIVATE"),1)
+
+
+def test_patched_history_and_no_replay():
+    previous=kun_history()+[
+        {"id":8023202791,"body":m.KUN_MARK+"\nSTARTED"},
+        {"id":8023206106,"body":m.KUN_MARK+"\n"+m.KUN_PRIOR_RESULT},
+        {"id":8023354095,"body":m.KUN_DIAG_MARK+"\nSTARTED"},
+        {"id":8023355005,"body":m.KUN_DIAG_MARK+"\n"+m.DIAG_PRIOR_RESULT}]
+    with patch.object(m,"github",return_value=[previous]):
+        m.check_patched_unused()
+    with patch.object(m,"github",return_value=[previous+[{"body":m.PATCHED_MARK+"\nSTARTED"}]]):
+        with pytest.raises(ValueError): m.check_patched_unused()
+
+
+def test_patched_stage_rejects_unverified_blob(tmp_path):
+    stage_fixture(tmp_path)
+    with patch.object(m,"stage",return_value=CONFIG),patch.object(m,"command",return_value=subprocess.CompletedProcess([],0,b"fake")):
+        with pytest.raises(ValueError): m.stage_patched(tmp_path,tmp_path)
+    assert m.verified_blob("gokboru/app/providers.py",(tmp_path/"gokboru/app/providers.py").read_bytes())
+
+
+def test_patched_dry_run_and_metadata_only(tmp_path):
+    # The candidate source is a separately reviewed branch. When running
+    # from an isolated local source slice, use that exact local artifact.
+    candidate = ROOT.parent/"kun_stream_compatibility/gokboru/app/providers.py"
+    if not candidate.is_file():
+        result=m.command(["git","show",f"{m.PATCHED_COMMIT}:gokboru/app/providers.py"],cwd=ROOT)
+        assert result.returncode==0, "fetch review/kun-stream-compatibility before testing"
+        data=result.stdout
+    else:
+        data=candidate.read_bytes()
+    stage_fixture(tmp_path)
+    with patch.object(m,"stage",return_value=CONFIG),patch.object(m,"command",return_value=subprocess.CompletedProcess([],0,data)):
+        m.stage_patched(tmp_path,tmp_path)
+    m.kun_preflight(tmp_path,CONFIG,diagnostic=True)
+    harness = """
+import io, urllib.request
+class Response(io.BytesIO):
+    status=200
+class FakeOpener:
+    def open(self,req,timeout):
+        return Response(b'data: {"choices":[{"delta":{"content":"4"},"finish_reason":"stop"}]}\\ndata: {"choices":[{"delta":{"content":null},"finish_reason":"stop"}],"usage":{"completion_tokens":6}}\\ndata: [DONE]\\n')
+urllib.request.build_opener=lambda *a: FakeOpener()
+"""
+    env={"HOME":str(tmp_path),"PATH":m.os.defpath,"LANG":"C.UTF-8","OPENROUTER_API_KEY":"synthetic"}
+    r=m.command([sys.executable,"-I","-S","-B","-c",harness+m.KUN_DIAG_CODE,str(tmp_path),"--live"],cwd=tmp_path,env=env)
+    result=m.validate_kun_diagnostic(r.returncode,r.stdout,CONFIG)
+    assert result["status"]=="PASS"
+    assert result["diagnostic"]["done"]
