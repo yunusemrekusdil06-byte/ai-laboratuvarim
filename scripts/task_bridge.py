@@ -237,17 +237,9 @@ def run_task(number: int, digest: str) -> bool:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--issue", type=int, required=True)
-    parser.add_argument("--digest", required=True)
-    args = parser.parse_args()
-    try:
-        passed = run_task(args.issue, args.digest)
-    except (BridgeError, OSError, TypeError, KeyError, AttributeError):
-        print("TASK_ABORTED: check the issue receipt; no automatic retry")
-        return 2
-    print("TASK_PASS" if passed else "TASK_FAIL")
-    return 0 if passed else 1
+    """Retire the ungated CLI; keep legacy helpers for offline contracts."""
+    print("TASK_ABORTED: legacy CLI retired; use scripts.ledger_task_bridge")
+    return 2
 
 
 if __name__ == "__main__":
