@@ -1513,6 +1513,27 @@ class GokboruAgent:
                 all_sources.extend(evds_srcs)
             yield _mk_step("evds", "TCMB EVDS sorgulandı")
 
+        wants_fred = any(
+            k in evds_low
+            for k in ("fred", "fed ", "fed'", "federal reserve", "fomc", "abd faiz", "abd'nin", "abd enflasyon", "abd politika", "amerika faiz", "fedfunds", "cpiaucsl", "us treasury")
+        )
+        if wants_fred:
+            yield ("status", {"tool": "fred", "label": "FRED ABD makro verisi çekiliyor..."})
+            try:
+                try:
+                    from app.tools_sandbox import fetch_fred_live
+                except ImportError:
+                    from tools_sandbox import fetch_fred_live  # type: ignore
+                fred_txt, fred_srcs, _fred_meta = fetch_fred_live(clean_msg)
+            except Exception as _fr_exc:
+                fred_txt, fred_srcs = f"=== FRED CANLI VERİ (PRIMARY_FAIL) ===\nHata: {_fr_exc}", []
+            if fred_txt:
+                academic_context = (academic_context + "\n\n" + fred_txt).strip() if academic_context else fred_txt
+            if "fred" not in used_tools:
+                used_tools.append("fred")
+            all_sources.extend(fred_srcs)
+            yield _mk_step("fred", "FRED ABD verisi sorgulandı")
+
         resmi_gazete_context = ""
         if plan.use_resmi_gazete:
             yield ("status", {"tool": "resmi_gazete", "label": "Resmi Gazete taranıyor..."})

@@ -35,3 +35,27 @@ def test_google_tools_secret_scrubbing_and_url_safety():
     res = check_url_safety("http://192.168.1.1/login-bank-verify", api_key="")
     assert isinstance(res, dict)
     assert "safe" in res or "risk" in res or "summary" in res or bool(res)
+
+
+def test_evds_selects_multiple_series_when_both_rate_and_cpi_requested() -> None:
+    from gokboru.app.tools_sandbox import _select_evds_series
+
+    codes = [c for c, _ in _select_evds_series("Türkiye güncel politika faizi ve son TÜFE yıllık enflasyon verisini çek")]
+    assert "TP.APIFON4" in codes
+    assert "TP.FG.J0" in codes
+
+
+def test_fred_live_selects_series_and_reports_primary_fail_when_key_missing(monkeypatch) -> None:
+    from gokboru.app import providers
+    from gokboru.app.tools_sandbox import _select_fred_series, fetch_fred_live
+
+    codes = [c for c, _ in _select_fred_series("ABD politika faizi ve enflasyon verisi FRED")]
+    assert "FEDFUNDS" in codes
+    assert "CPIAUCSL" in codes
+
+    monkeypatch.setattr(providers, "load_all_env_keys", lambda: {})
+    txt, srcs, meta = fetch_fred_live("ABD politika faizi FRED")
+    assert meta["ok"] is False
+    assert meta["primary_fail"] is True
+    assert "PRIMARY_FAIL" in txt
+    assert srcs == []

@@ -571,27 +571,37 @@ plt.title("Test Grafigi")
     print("TÜM BÖLÜM v2.0-ADIM 2 (tools_sandbox.py) TESTLERİ BAŞARIYLA GEÇTİ (4/4)!")
 
 
-def fetch_evds_live(query: str, timeout_s: float = 8.0) -> Tuple[str, List[Dict[str, str]], Dict[str, Any]]:
-    """TCMB EVDS 3 / EVDS 2 canlı seri çekici (DD-MM-YYYY, path-segment, key başlığı).
+def _select_evds_series(query: str) -> List[Tuple[str, str]]:
+    """Sorguda geçen tüm ilgili TCMB EVDS serilerini (en fazla 3) seçer."""
+    low = (query or "").lower()
+    selected: List[Tuple[str, str]] = []
+    if any(k in low for k in ("faiz", "politika faizi", "hafta repo", "aofm")):
+        selected.append(("TP.APIFON4", "TCMB Politika Faizi / AOFM"))
+    if any(k in low for k in ("enflasyon", "tüfe", "tufe", "fiyat endeks")):
+        selected.append(("TP.FG.J0", "TÜFE Genel Endeksi (2003=100)"))
+    if any(k in low for k in ("dolar", "usd", "kur", "döviz", "doviz")):
+        selected.append(("TP.DK.USD.A.YTL", "TCMB USD/TRY Alış Kuru"))
+    if any(k in low for k in ("euro", "eur")):
+        selected.append(("TP.DK.EUR.A.YTL", "TCMB EUR/TRY Alış Kuru"))
+    if not selected:
+        selected.append(("TP.FG.J0", "TÜFE Genel Endeksi (2003=100)"))
+    return selected[:3]
 
-    Veri çekilemezse asla tahmini rakam uydurmaz; PRIMARY_FAIL bilgisini açıkça döndürür.
+
+def fetch_evds_live(query: str, timeout_s: float = 8.0) -> Tuple[str, List[Dict[str, str]], Dict[str, Any]]:
+    """TCMB EVDS 3 / EVDS 2 çoklu seri çekici (DD-MM-YYYY, path-segment, key başlığı).
+
+    Sorguda hem politika faizi hem TÜFE/kur istenirse tüm ilgili serileri çeker;
+    veri çekilemezse asla tahmini rakam uydurmaz ve PRIMARY_FAIL döndürür.
     """
     import json as _json
     import urllib.error as _uerr
     import urllib.request as _ureq
     from datetime import datetime as _dt, timedelta as _td
 
-    low = (query or "").lower()
-    if any(k in low for k in ("faiz", "politika faizi", "hafta repo")):
-        series_code, series_label = "TP.APIFON4", "TCMB Politika Faizi / AOFM"
-    elif any(k in low for k in ("dolar", "usd", "kur", "döviz", "doviz")):
-        series_code, series_label = "TP.DK.USD.A.YTL", "TCMB USD/TRY Alış Kuru"
-    elif any(k in low for k in ("euro", "eur")):
-        series_code, series_label = "TP.DK.EUR.A.YTL", "TCMB EUR/TRY Alış Kuru"
-    else:
-        series_code, series_label = "TP.FG.J0", "TÜFE Genel Endeksi (2003=100)"
+    series_targets = _select_evds_series(query)
+    primary_code, primary_label = series_targets[0]
 
-    env_key = ""
     try:
         from app.providers import load_all_env_keys
     except ImportError:
@@ -600,11 +610,12 @@ def fetch_evds_live(query: str, timeout_s: float = 8.0) -> Tuple[str, List[Dict[
     env_key = (keys.get("TCMB_EVDS_API_KEY") or keys.get("EVDS_API_KEY") or "").strip()
 
     now = _dt.now()
-    start_s = (now - _td(days=365)).strftime("%d-%m-%Y")
+    start_s = (now - _td(days=430)).strftime("%d-%m-%Y")
     end_s = now.strftime("%d-%m-%Y")
     meta: Dict[str, Any] = {
-        "series": series_code,
-        "label": series_label,
+        "series": primary_code,
+        "series_list": [c for c, _ in series_targets],
+        "label": primary_label,
         "http_status": 0,
         "ok": False,
         "primary_fail": True,
@@ -614,54 +625,214 @@ def fetch_evds_live(query: str, timeout_s: float = 8.0) -> Tuple[str, List[Dict[
         meta["error"] = "EVDS_API_KEY / TCMB_EVDS_API_KEY tanımlı değil"
         txt = (
             f"=== TCMB EVDS CANLI VERİ SONUCU (PRIMARY_FAIL) ===\n"
-            f"Seri: {series_code} ({series_label}) | Durum: {meta['error']}.\n"
+            f"Seri: {primary_code} ({primary_label}) | Durum: {meta['error']}.\n"
             "KURAL: Canlı EVDS verisi alınamadığı için tahmini enflasyon/faiz/kur rakamı ASLA uydurma; "
             "kullanıcıya TCMB EVDS erişim hatasını dürüstçe bildir."
         )
         return txt, [], meta
 
-    last_err = ""
-    for base in ("https://evds3.tcmb.gov.tr/igmevdsms-dis", "https://evds2.tcmb.gov.tr/service/evds"):
-        url = f"{base}/series={series_code}&startDate={start_s}&endDate={end_s}&type=json"
-        req = _ureq.Request(url, headers={"key": env_key, "User-Agent": "gokboru-evds/1.0"})
+    blocks: List[str] = []
+    srcs: List[Dict[str, str]] = []
+    errors: List[str] = []
+
+    for series_code, series_label in series_targets:
+        fetched = False
+        last_err = ""
+        for base in ("https://evds3.tcmb.gov.tr/igmevdsms-dis", "https://evds2.tcmb.gov.tr/service/evds"):
+            url = f"{base}/series={series_code}&startDate={start_s}&endDate={end_s}&type=json"
+            req = _ureq.Request(url, headers={"key": env_key, "User-Agent": "gokboru-evds/1.0"})
+            try:
+                with _ureq.urlopen(req, timeout=max(3.0, min(8.0, float(timeout_s)))) as r:
+                    meta["http_status"] = r.status
+                    raw = r.read().decode("utf-8", errors="replace").strip()
+                    if not raw:
+                        last_err = f"{base} boş yanıt döndü (HTTP {r.status})"
+                        continue
+                    data = _json.loads(raw)
+                    items = [it for it in (data.get("items") or []) if isinstance(it, dict)]
+                    col = series_code.replace(".", "_")
+                    valid_items = [
+                        it for it in items
+                        if str(it.get(col, it.get(series_code, "")) or "").strip() not in ("", "None", "null")
+                    ]
+                    if valid_items:
+                        tail = valid_items[-6:]
+                        rows = [f"- {it.get('Tarih', '?')}: {it.get(col, it.get(series_code, '—'))}" for it in tail]
+                        yoy_note = ""
+                        if series_code == "TP.FG.J0" and len(valid_items) >= 13:
+                            try:
+                                v_now = float(str(valid_items[-1].get(col, valid_items[-1].get(series_code))).replace(",", "."))
+                                v_prev = float(str(valid_items[-13].get(col, valid_items[-13].get(series_code))).replace(",", "."))
+                                if v_prev > 0:
+                                    yoy = ((v_now / v_prev) - 1.0) * 100.0
+                                    yoy_note = f"\n- Hesaplanan Yıllık TÜFE Değişimi ({valid_items[-1].get('Tarih', '?')} vs {valid_items[-13].get('Tarih', '?')}): %{yoy:.2f}"
+                            except Exception:
+                                pass
+                        blocks.append(
+                            f"=== TCMB EVDS CANLI VERİ ({series_code} — {series_label}) ===\n"
+                            f"Kaynak: {base} (HTTP {r.status}, {len(valid_items)} gözlem)\n"
+                            + "\n".join(rows)
+                            + yoy_note
+                        )
+                        srcs.append({"title": f"TCMB EVDS ({series_code} — {series_label})", "url": "https://evds2.tcmb.gov.tr/"})
+                        meta["endpoint"] = base
+                        meta["count"] = int(meta.get("count", 0)) + len(valid_items)
+                        fetched = True
+                        break
+                    last_err = f"{base} boş gözlem listesi döndü"
+            except _uerr.HTTPError as he:
+                meta["http_status"] = he.code
+                last_err = f"{base} HTTP {he.code}"
+            except Exception as exc:
+                last_err = f"{base} {type(exc).__name__}"
+        if not fetched:
+            errors.append(f"{series_code}: {last_err or 'alınamadı'}")
+
+    if blocks:
+        meta["ok"] = True
+        meta["primary_fail"] = False
+        if errors:
+            meta["partial_errors"] = errors
+        txt = (
+            "\n\n".join(blocks)
+            + "\nKURAL: Yalnızca yukarıdaki gerçek TCMB EVDS gözlemlerini kullan; başka rakam uydurma."
+        )
+        return txt, srcs, meta
+
+    meta["error"] = "; ".join(errors) or "EVDS verisi alınamadı"
+    txt = (
+        f"=== TCMB EVDS CANLI VERİ SONUCU (PRIMARY_FAIL) ===\n"
+        f"Seri: {primary_code} ({primary_label}) | Hata: {meta['error']}.\n"
+        "KURAL: Canlı EVDS verisi alınamadığı için tahmini enflasyon/faiz/kur rakamı ASLA uydurma; "
+        "kullanıcıya bu teknik hatayı (PRIMARY_FAIL) dürüstçe bildir."
+    )
+    return txt, [], meta
+
+
+def _select_fred_series(query: str) -> List[Tuple[str, str]]:
+    """Sorguda geçen ABD makroekonomik göstergeleri için FRED seri kodlarını seçer."""
+    low = (query or "").lower()
+    selected: List[Tuple[str, str]] = []
+    if any(k in low for k in ("faiz", "fed", "politika faizi", "federal funds", "fedfunds", "fomc")):
+        selected.append(("FEDFUNDS", "ABD Effective Federal Funds Rate (%)"))
+    if any(k in low for k in ("enflasyon", "tüfe", "tufe", "cpi")):
+        selected.append(("CPIAUCSL", "ABD Tüketici Fiyat Endeksi (CPI-U)"))
+    if any(k in low for k in ("işsizlik", "issizlik", "unemployment", "unrate")):
+        selected.append(("UNRATE", "ABD İşsizlik Oranı (%)"))
+    if any(k in low for k in ("tahvil", "10 yıllık", "10 yillik", "treasury", "dgs10")):
+        selected.append(("DGS10", "ABD 10 Yıllık Hazine Tahvili Faizi (%)"))
+    if any(k in low for k in ("gsyh", "gdp", "büyüme", "buyume")):
+        selected.append(("GDP", "ABD Nominal GSYH (Milyar USD)"))
+    if not selected:
+        selected.append(("FEDFUNDS", "ABD Effective Federal Funds Rate (%)"))
+    return selected[:3]
+
+
+def fetch_fred_live(query: str, timeout_s: float = 8.0) -> Tuple[str, List[Dict[str, str]], Dict[str, Any]]:
+    """St. Louis Fed (FRED) resmi API üzerinden canlı ABD makro veri çekici.
+
+    API anahtarını asla log, hata veya kaynak URL'sine sızdırmaz;
+    veri çekilemezse PRIMARY_FAIL döndürür ve tahmini sayı uydurmayı yasaklar.
+    """
+    import json as _json
+    import urllib.error as _uerr
+    import urllib.parse as _uparse
+    import urllib.request as _ureq
+
+    series_targets = _select_fred_series(query)
+    primary_code, primary_label = series_targets[0]
+
+    try:
+        from app.providers import load_all_env_keys
+    except ImportError:
+        from providers import load_all_env_keys  # type: ignore
+    keys = load_all_env_keys()
+    env_key = (keys.get("FRED_API_KEY") or "").strip()
+
+    meta: Dict[str, Any] = {
+        "series": primary_code,
+        "series_list": [c for c, _ in series_targets],
+        "label": primary_label,
+        "http_status": 0,
+        "ok": False,
+        "primary_fail": True,
+        "error": "",
+    }
+    if not env_key:
+        meta["error"] = "FRED_API_KEY tanımlı değil"
+        txt = (
+            f"=== FRED CANLI VERİ SONUCU (PRIMARY_FAIL) ===\n"
+            f"Seri: {primary_code} ({primary_label}) | Durum: {meta['error']}.\n"
+            "KURAL: Canlı FRED verisi alınamadığı için ABD faiz/enflasyon/GSYH rakamı ASLA uydurma."
+        )
+        return txt, [], meta
+
+    blocks: List[str] = []
+    srcs: List[Dict[str, str]] = []
+    errors: List[str] = []
+
+    for series_code, series_label in series_targets:
+        qs = _uparse.urlencode({
+            "series_id": series_code,
+            "api_key": env_key,
+            "file_type": "json",
+            "sort_order": "desc",
+            "limit": 13 if series_code == "CPIAUCSL" else 6,
+        })
+        url = f"https://api.stlouisfed.org/fred/series/observations?{qs}"
+        req = _ureq.Request(url, headers={"User-Agent": "gokboru-fred/1.0"})
         try:
             with _ureq.urlopen(req, timeout=max(3.0, min(8.0, float(timeout_s)))) as r:
                 meta["http_status"] = r.status
                 raw = r.read().decode("utf-8", errors="replace").strip()
-                if not raw:
-                    last_err = f"{base} boş yanıt döndü (HTTP {r.status})"
-                    continue
                 data = _json.loads(raw)
-                items = [it for it in (data.get("items") or []) if isinstance(it, dict)]
-                if items:
-                    tail = items[-6:]
-                    col = series_code.replace(".", "_")
-                    rows = [f"- {it.get('Tarih', '?')}: {it.get(col, it.get(series_code, '—'))}" for it in tail]
-                    meta["ok"] = True
-                    meta["primary_fail"] = False
-                    meta["endpoint"] = base
-                    meta["count"] = len(items)
-                    txt = (
-                        f"=== TCMB EVDS CANLI VERİ ({series_code} — {series_label}) ===\n"
-                        f"Kaynak: {base} (HTTP {r.status}, {len(items)} gözlem)\n"
+                obs = [
+                    o for o in (data.get("observations") or [])
+                    if isinstance(o, dict) and str(o.get("value", "")).strip() not in ("", ".")
+                ]
+                if obs:
+                    tail = list(reversed(obs[:6]))
+                    rows = [f"- {o.get('date', '?')}: {o.get('value', '—')}" for o in tail]
+                    yoy_note = ""
+                    if series_code == "CPIAUCSL" and len(obs) >= 13:
+                        try:
+                            v_now = float(obs[0]["value"])
+                            v_prev = float(obs[12]["value"])
+                            if v_prev > 0:
+                                yoy = ((v_now / v_prev) - 1.0) * 100.0
+                                yoy_note = f"\n- Hesaplanan ABD Yıllık CPI Enflasyonu ({obs[0].get('date')} vs {obs[12].get('date')}): %{yoy:.2f}"
+                        except Exception:
+                            pass
+                    blocks.append(
+                        f"=== FRED CANLI VERİ ({series_code} — {series_label}) ===\n"
+                        f"Kaynak: St. Louis Fed FRED (HTTP {r.status}, {len(obs)} gözlem)\n"
                         + "\n".join(rows)
-                        + "\nKURAL: Yalnızca yukarıdaki gerçek TCMB EVDS gözlemlerini kullan; başka rakam uydurma."
+                        + yoy_note
                     )
-                    srcs = [{"title": f"TCMB EVDS ({series_code} — {series_label})", "url": "https://evds2.tcmb.gov.tr/"}]
-                    return txt, srcs, meta
-                last_err = f"{base} boş gözlem listesi döndü"
+                    srcs.append({"title": f"FRED ({series_code} — {series_label})", "url": f"https://fred.stlouisfed.org/series/{series_code}"})
+                    meta["count"] = int(meta.get("count", 0)) + len(obs)
+                else:
+                    errors.append(f"{series_code}: boş gözlem listesi")
         except _uerr.HTTPError as he:
             meta["http_status"] = he.code
-            last_err = f"{base} HTTP {he.code}"
+            errors.append(f"{series_code}: HTTP {he.code}")
         except Exception as exc:
-            last_err = f"{base} {type(exc).__name__}"
+            errors.append(f"{series_code}: {type(exc).__name__}")
 
-    meta["error"] = last_err or "EVDS verisi alınamadı"
+    if blocks:
+        meta["ok"] = True
+        meta["primary_fail"] = False
+        txt = (
+            "\n\n".join(blocks)
+            + "\nKURAL: Yalnızca yukarıdaki gerçek FRED gözlemlerini kullan; başka rakam uydurma."
+        )
+        return txt, srcs, meta
+
+    meta["error"] = "; ".join(errors) or "FRED verisi alınamadı"
     txt = (
-        f"=== TCMB EVDS CANLI VERİ SONUCU (PRIMARY_FAIL) ===\n"
-        f"Seri: {series_code} ({series_label}) | Hata: {meta['error']}.\n"
-        "KURAL: Canlı EVDS verisi alınamadığı için tahmini enflasyon/faiz/kur rakamı ASLA uydurma; "
-        "kullanıcıya bu teknik hatayı (PRIMARY_FAIL) dürüstçe bildir."
+        f"=== FRED CANLI VERİ SONUCU (PRIMARY_FAIL) ===\n"
+        f"Seri: {primary_code} ({primary_label}) | Hata: {meta['error']}.\n"
+        "KURAL: Canlı FRED verisi alınamadığı için tahmini ABD verisi ASLA uydurma."
     )
     return txt, [], meta
 
