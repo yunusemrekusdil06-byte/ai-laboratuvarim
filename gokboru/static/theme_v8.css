@@ -144,3 +144,91 @@ form:focus-within,
   border-right-color: #38bdf8;
   animation: gbMicSpin 0.75s linear infinite;
 }
+
+/* =========================================================================
+   BLOK H (Faz 32–34): Tek Tık Seçim, Modern Kartlar, DeX & Mobil Duyarlılık
+   ========================================================================= */
+
+/* 300ms dokunma gecikmesini kaldır ve dokunmatik hedef alanını iyileştir */
+button,
+[role="button"],
+a {
+  touch-action: manipulation;
+}
+
+/* Sol kenar çubuğu tek-tık sohbet & defter satırları */
+.gb-chat-row {
+  position: relative;
+  cursor: pointer;
+  min-height: 38px;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+  border: 1px solid transparent;
+}
+
+.gb-chat-row.gb-chat-row-active {
+  background: rgba(56, 189, 248, 0.11) !important;
+  border-color: rgba(56, 189, 248, 0.28) !important;
+  box-shadow: inset 2px 0 0 var(--gb-gold);
+}
+
+.gb-chat-row:active {
+  transform: scale(0.992);
+}
+
+/* Modern Kişisel Hafıza & Not Defteri kartları */
+.gb-memory-card,
+.gb-note-card {
+  transition: border-color 160ms ease, background-color 160ms ease, transform 140ms ease;
+}
+
+.gb-memory-card:hover,
+.gb-note-card:hover {
+  border-color: rgba(56, 189, 248, 0.3) !important;
+  background: rgba(21, 25, 35, 0.96) !important;
+}
+
+/* Güvenli alan (çentik / alt çubuk / Samsung DeX pencere kenarı) */
+@supports (padding: env(safe-area-inset-bottom)) {
+  header {
+    padding-top: max(0.5rem, env(safe-area-inset-top));
+  }
+  #composerBox,
+  form#chatForm {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+}
+
+/* Dokunmatik ekranlarda (mobil & tablet) ilk dokunuş hover tuzağını tamamen kaldır */
+@media (hover: none), (pointer: coarse) {
+  .gb-chat-row .gb-row-action {
+    opacity: 0.85 !important;
+    min-width: 32px;
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #sidebar {
+    width: min(304px, 86vw);
+  }
+}
+
+/* Samsung DeX & geniş masaüstü (1280px+) dengeli okuma genişliği ve ince kaydırma çubuğu */
+@media (min-width: 1280px) {
+  #sidebar {
+    width: 292px;
+  }
+  #workspaceDrawer {
+    width: 440px;
+  }
+}
+
+@media (max-width: 640px) {
+  .markdown-body .katex-display {
+    padding: 0.45rem 0.6rem;
+    font-size: 0.94em;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}

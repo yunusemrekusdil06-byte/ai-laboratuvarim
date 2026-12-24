@@ -1259,15 +1259,26 @@
 
     function renderStreamingLightweight(mdText, plots = []) {
       const { textWithTokens, tokens } = stashInlineChartTokens(mdText, plots);
+      const uiPolish = window.GokboruUiPolish;
+      const extracted = uiPolish && typeof uiPolish.extractStreamingMathBlocks === 'function'
+        ? uiPolish.extractStreamingMathBlocks(textWithTokens)
+        : { processed: textWithTokens, mathItems: [] };
+      const renderMath = (htmlStr) => {
+        if (!extracted.mathItems.length) return htmlStr;
+        if (uiPolish && typeof uiPolish.renderStreamingMathTokens === 'function') {
+          return uiPolish.renderStreamingMathTokens(htmlStr, extracted.mathItems, window.katex);
+        }
+        return htmlStr;
+      };
       if (!window.marked) {
-        return restoreInlineChartTokens(escapeHtml(textWithTokens).replace(/\n/g, '<br>'), tokens);
+        return restoreInlineChartTokens(renderMath(escapeHtml(extracted.processed).replace(/\n/g, '<br>')), tokens);
       }
       try {
-        const html = marked.parse(textWithTokens);
+        const html = marked.parse(extracted.processed);
         const clean = window.DOMPurify ? DOMPurify.sanitize(html) : html;
-        return restoreInlineChartTokens(clean, tokens);
+        return restoreInlineChartTokens(renderMath(clean), tokens);
       } catch (_) {
-        return restoreInlineChartTokens(escapeHtml(textWithTokens).replace(/\n/g, '<br>'), tokens);
+        return restoreInlineChartTokens(renderMath(escapeHtml(extracted.processed).replace(/\n/g, '<br>')), tokens);
       }
     }
 
@@ -2090,17 +2101,17 @@
     // -------------------------------------------------------------------------
     function renderNotebooks() {
       const list = document.getElementById('notebookList');
-      let html = `<button onclick="selectNotebook(null)" class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-medium ${state.activeNotebookId === null ? 'bg-surfaceHover text-zinc-100' : 'text-zinc-400 hover:bg-surface'}"><span>⊞</span><span>Tümü</span></button>`;
+      let html = `<button type="button" onclick="selectNotebook(null)" class="gb-chat-row w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-medium ${state.activeNotebookId === null ? 'gb-chat-row-active text-zinc-100' : 'text-zinc-400 hover:bg-surface'}"><span>⊞</span><span>Tümü</span></button>`;
       state.notebooks.forEach(nb => {
         const isActive = state.activeNotebookId === nb.id;
         html += `
-          <div class="group flex items-center gap-1 rounded-xl px-2.5 py-1.5 ${isActive ? 'bg-surfaceHover text-zinc-100' : 'text-zinc-400 hover:bg-surface'}">
-            <button onclick="selectNotebook(${nb.id})" class="flex-1 flex items-center gap-1.5 text-left min-w-0 text-xs font-medium">
+          <div role="button" tabindex="0" data-notebook-row="${nb.id}" onclick="selectNotebook(${nb.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectNotebook(${nb.id});}" class="gb-chat-row group flex items-center gap-1 rounded-xl px-2.5 py-1.5 ${isActive ? 'gb-chat-row-active text-zinc-100' : 'text-zinc-400 hover:bg-surface'}">
+            <span class="flex-1 flex items-center gap-1.5 text-left min-w-0 text-xs font-medium">
               <span class="${isActive ? 'text-sky-400' : 'text-zinc-500'}">◈</span>
               <span class="truncate flex-1">${escapeHtml(nb.name)}</span>
               ${nb.is_shared ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300">Ortak</span>' : ''}
-            </button>
-            <button onclick="confirmDeleteNotebook(${nb.id})" class="opacity-60 lg:opacity-0 group-hover:opacity-100 p-1 text-zinc-500 hover:text-rose-400">×</button>
+            </span>
+            <button type="button" onclick="event.stopPropagation(); confirmDeleteNotebook(${nb.id})" title="Defteri Sil" class="gb-row-action opacity-60 lg:opacity-0 group-hover:opacity-100 p-1 text-zinc-500 hover:text-rose-400">×</button>
           </div>`;
       });
       list.innerHTML = html;
@@ -2131,15 +2142,16 @@
       }
       list.innerHTML = filtered.map(c => {
         const busy = state.activeStreams.has(c.id);
+        const isActive = state.activeChatId === c.id;
         return `
-          <div class="group flex items-center gap-1 rounded-xl px-2.5 py-1.5 ${state.activeChatId === c.id ? 'bg-surfaceHover text-zinc-100' : 'text-zinc-400 hover:bg-surface'}">
-            <button onclick="openChat(${c.id})" class="flex-1 flex items-center gap-1.5 text-left text-[12.5px] truncate min-w-0 py-0.5">
+          <div role="button" tabindex="0" data-chat-row="${c.id}" onclick="openChat(${c.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openChat(${c.id});}" class="gb-chat-row group flex items-center gap-1 rounded-xl px-2.5 py-1.5 ${isActive ? 'gb-chat-row-active text-zinc-100' : 'text-zinc-400 hover:bg-surface'}">
+            <span class="flex-1 flex items-center gap-1.5 text-left text-[12.5px] truncate min-w-0 py-0.5">
               ${busy ? '<span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse shrink-0" title="Yanıt yazılıyor"></span>' : ''}
               ${c.parent_chat_id ? '<span class="text-purple-400">⑂</span>' : ''}
               <span class="truncate">${escapeHtml(c.title)}</span>
-            </button>
-            <button onclick="togglePinChat(${c.id}, ${!c.is_pinned})" class="p-1 ${c.is_pinned ? 'text-sky-400' : 'text-zinc-500 opacity-60 lg:opacity-0 group-hover:opacity-100'}">★</button>
-            <button onclick="confirmDeleteChat(${c.id})" class="p-1 text-zinc-500 hover:text-rose-400 opacity-60 lg:opacity-0 group-hover:opacity-100">×</button>
+            </span>
+            <button type="button" onclick="event.stopPropagation(); togglePinChat(${c.id}, ${!c.is_pinned})" title="Sabitle" class="gb-row-action p-1 ${c.is_pinned ? 'text-sky-400' : 'text-zinc-500 opacity-60 lg:opacity-0 group-hover:opacity-100'}">★</button>
+            <button type="button" onclick="event.stopPropagation(); confirmDeleteChat(${c.id})" title="Sohbeti Sil" class="gb-row-action p-1 text-zinc-500 hover:text-rose-400 opacity-60 lg:opacity-0 group-hover:opacity-100">×</button>
           </div>`;
       }).join('');
     }
@@ -2163,11 +2175,14 @@
     async function openChat(chatId) {
       if (!state.backendOnline) return;
       if (typeof window.gbCancelAllVoiceTasks === 'function') window.gbCancelAllVoiceTasks();
+      const loadSeq = (state._chatLoadSeq = (state._chatLoadSeq || 0) + 1);
       try {
         state.activeChatId = chatId;
         state.editingMessageIdx = null;
+        renderChats();
+        toggleSidebar(false);
         const d = await apiFetch(`/api/chats/${chatId}/messages?profile_id=${encodeURIComponent(state.activeProfileId)}`);
-        if (state.activeChatId !== chatId) return;
+        if (state.activeChatId !== chatId || state._chatLoadSeq !== loadSeq) return;
         state.messages = d.messages || [];
         state.documents = d.documents || [];
 
@@ -2936,13 +2951,30 @@
           const nb = state.notebooks.find(n => n.id === state.activeNotebookId) || state.notebooks[0];
           let pages = [];
           if (nb) { const d = await apiFetch(`/api/notebooks/${nb.id}/pages`); pages = d.pages || []; }
+          state._workspaceNotePages = pages;
+          const nbLabel = nb ? escapeHtml(nb.name) : 'Defter seçilmedi';
           body.innerHTML = `
             <div class="rounded-2xl bg-surface border border-sky-400/25 p-3.5 space-y-2">
-              <div class="text-xs font-semibold text-sky-300">2 Kişilik Türkçe Podcast</div>
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-xs font-semibold text-sky-300">2 Kişilik Türkçe Podcast</div>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-obsidian/80 text-zinc-400 border border-white/[0.07] truncate max-w-[160px]">${nbLabel}</span>
+              </div>
               <button id="genPodcastBtn" onclick="generatePodcastNow(${nb ? nb.id : 'null'})" class="w-full py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-obsidian text-xs font-semibold">Podcast Üret &amp; Dinle (.mp3)</button>
               <div id="podcastPlayerBox" class="hidden pt-1"></div>
             </div>
-            <div class="space-y-2">` + (pages.length ? pages.map(p => `<div class="rounded-2xl bg-surface border border-white/[0.07] p-3"><div class="text-xs font-semibold text-zinc-100 mb-1">${escapeHtml(p.title)}</div><div class="text-xs text-zinc-300">${renderMarkdownSafe(p.content)}</div></div>`).join('') : `<div class="text-xs text-zinc-500 text-center py-4">Not sayfası yok.</div>`) + `</div>`;
+            <div class="rounded-2xl bg-surface border border-white/[0.08] p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-zinc-100">+ Hızlı Not Sayfası</span>
+                <span class="text-[10px] text-zinc-400">${pages.length} sayfa</span>
+              </div>
+              <input id="quickNoteTitle" type="text" placeholder="Not başlığı (ör. Makro İktisat Özeti)" class="w-full bg-obsidian border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-zinc-100" />
+              <textarea id="quickNoteContent" rows="3" placeholder="Markdown veya LaTeX destekli not içeriği..." class="w-full bg-obsidian border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-zinc-100"></textarea>
+              <div class="flex items-center justify-between gap-2">
+                <input id="workspaceNoteSearch" type="text" placeholder="Notlarda ara..." oninput="filterWorkspaceNotes()" class="flex-1 bg-obsidian border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-zinc-200" />
+                <button type="button" onclick="submitQuickNotePage(${nb ? nb.id : 'null'})" class="px-3.5 py-1.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-obsidian text-xs font-semibold shrink-0">Kaydet</button>
+              </div>
+            </div>
+            <div id="workspaceNotesList" class="space-y-2.5">` + renderWorkspaceNotesHtml(pages) + `</div>`;
         } else if (state.workspaceTab === 'brier') {
           const d = await apiFetch(`/api/predictions?profile_id=${encodeURIComponent(state.activeProfileId)}`);
           const st = d.stats || {}; const preds = d.predictions || [];
@@ -3271,10 +3303,93 @@
       } catch (err) { showToast(err.message, 'error'); }
     }
 
+    function renderWorkspaceNotesHtml(pages) {
+      if (!pages || !pages.length) {
+        return `<div class="text-xs text-zinc-500 text-center py-5">Bu defterde henüz not sayfası yok.</div>`;
+      }
+      return pages.map(p => {
+        const words = String(p.content || '').trim().split(/\s+/).filter(Boolean).length;
+        return `
+          <div class="gb-note-card rounded-2xl bg-surface border border-white/[0.08] p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-semibold text-zinc-100 truncate">${escapeHtml(p.title)}</div>
+              <span class="text-[10px] font-mono text-zinc-400 shrink-0">${words} kelime</span>
+            </div>
+            <div class="markdown-body text-xs text-zinc-300 leading-relaxed">${renderMarkdownSafe(p.content)}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function filterWorkspaceNotes() {
+      const box = document.getElementById('workspaceNotesList');
+      if (!box) return;
+      const q = (document.getElementById('workspaceNoteSearch')?.value || '').trim().toLocaleLowerCase('tr');
+      const all = state._workspaceNotePages || [];
+      const filtered = !q ? all : all.filter(p =>
+        (p.title || '').toLocaleLowerCase('tr').includes(q) ||
+        (p.content || '').toLocaleLowerCase('tr').includes(q)
+      );
+      box.innerHTML = renderWorkspaceNotesHtml(filtered);
+    }
+
+    async function submitQuickNotePage(notebookId) {
+      const nbId = notebookId || state.activeNotebookId || (state.notebooks[0] && state.notebooks[0].id);
+      if (!nbId) { showToast('Önce sol menüden bir not defteri oluşturun.', 'error'); return; }
+      const titleEl = document.getElementById('quickNoteTitle');
+      const contentEl = document.getElementById('quickNoteContent');
+      const title = (titleEl?.value || '').trim();
+      const content = (contentEl?.value || '').trim();
+      if (!title || !content) { showToast('Not başlığı ve içeriği gerekli.', 'error'); return; }
+      try {
+        await apiFetch(`/api/notebooks/${nbId}/pages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, content, profile_id: state.activeProfileId }),
+        });
+        if (titleEl) titleEl.value = '';
+        if (contentEl) contentEl.value = '';
+        showToast('Not sayfası kaydedildi.', 'success');
+        await renderWorkspaceTab();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    function setMemoryCategoryFilter(cat) {
+      state.memoryCategoryFilter = cat || 'all';
+      renderMemoriesList();
+    }
+
+    async function toggleMemoryStatusQuick(id, currentStatus) {
+      const nextStatus = currentStatus === 'resolved' ? 'active' : 'resolved';
+      try {
+        await apiFetch(`/api/memories/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: nextStatus, profile_id: state.activeProfileId }),
+        });
+        await loadMemories();
+        showToast(nextStatus === 'resolved' ? 'Hafıza kaydı tamamlandı.' : 'Hafıza kaydı yeniden aktifleştirildi.', 'success');
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
     function renderMemoriesList() {
       const c = document.getElementById('memoriesListContainer'); if (!c) return;
-      if (!state.memories.length) { c.innerHTML = `<div class="py-6 text-center text-xs text-zinc-500">Bu profilde henüz kayıt yok.</div>`; return; }
-      c.innerHTML = state.memories.map(m => {
+      const activeCat = state.memoryCategoryFilter || 'all';
+      const cats = [
+        { id: 'all', label: 'Tümü' },
+        { id: 'course', label: 'Ders' },
+        { id: 'project', label: 'Proje' },
+        { id: 'decision', label: 'Karar' },
+        { id: 'claim', label: 'İddia' },
+        { id: 'preference', label: 'Tercih' },
+        { id: 'general', label: 'Genel' },
+      ];
+      const pillsHtml = `<div id="memoryCategoryPills" class="flex items-center gap-1.5 overflow-x-auto pb-1 mb-1">` + cats.map(cat => {
+        const sel = activeCat === cat.id;
+        return `<button type="button" onclick="setMemoryCategoryFilter('${cat.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap border ${sel ? 'bg-sky-400/20 text-sky-200 border-sky-400/40' : 'bg-obsidian/70 text-zinc-400 border-white/[0.08] hover:text-zinc-200'}">${cat.label}</button>`;
+      }).join('') + `</div>`;
+      const filteredMems = activeCat === 'all' ? state.memories : state.memories.filter(m => String(m.category || 'general').toLowerCase() === activeCat);
+      if (!filteredMems.length) { c.innerHTML = pillsHtml + `<div class="py-6 text-center text-xs text-zinc-500">Bu kategoride henüz kayıt yok.</div>`; return; }
+      c.innerHTML = pillsHtml + filteredMems.map(m => {
         if (state.editingMemoryId === m.id) {
           return `
             <div class="bg-surface border border-sky-400/45 rounded-2xl p-3.5 space-y-2.5">
@@ -3302,19 +3417,24 @@
               </div>
             </div>`;
         }
+        const uiPolish = window.GokboruUiPolish;
+        const meta = uiPolish ? uiPolish.getMemoryCategoryMeta(m.category) : { label: m.category, icon: '◈', cls: 'bg-sky-400/10 text-sky-300 border-sky-400/20' };
+        const dots = uiPolish ? uiPolish.renderImportanceDots(m.importance) : `<span class="text-[10px] text-zinc-500">Önem ${m.importance}/5</span>`;
+        const isDone = m.status === 'resolved';
         return `
-          <div class="bg-surface border border-white/[0.07] rounded-2xl p-3 flex justify-between gap-2">
+          <div class="gb-memory-card bg-surface border border-white/[0.08] rounded-2xl p-3.5 flex justify-between gap-2.5 ${isDone ? 'opacity-75' : ''}">
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="px-2 py-0.5 rounded-full text-[10px] bg-sky-400/10 text-sky-300 border border-sky-400/20">${escapeHtml(m.category)}</span>
-                <span class="text-xs font-semibold text-zinc-100">${escapeHtml(m.topic)}</span>
-                <span class="text-[10px] text-zinc-500">Önem ${m.importance}/5</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-medium border ${meta.cls}">${meta.icon} ${escapeHtml(meta.label)}</span>
+                <span class="text-xs font-semibold text-zinc-100 ${isDone ? 'line-through text-zinc-400' : ''}">${escapeHtml(m.topic)}</span>
+                ${dots}
               </div>
-              <div class="text-xs text-zinc-300 mt-1 leading-relaxed">${escapeHtml(m.content)}</div>
+              <div class="text-xs text-zinc-300 mt-1.5 leading-relaxed">${escapeHtml(m.content)}</div>
             </div>
             <div class="flex items-start gap-1 shrink-0">
-              <button onclick="startEditMemory(${m.id})" title="Düzenle" class="px-1.5 py-0.5 rounded-lg hover:bg-surfaceHover text-zinc-400 hover:text-sky-300 text-xs">✎</button>
-              <button onclick="confirmDeleteMemory(${m.id})" title="Sil" class="px-1.5 py-0.5 rounded-lg hover:bg-surfaceHover text-zinc-500 hover:text-rose-400 text-xs">×</button>
+              <button type="button" onclick="toggleMemoryStatusQuick(${m.id}, '${escapeHtml(m.status || 'active')}')" title="${isDone ? 'Aktifleştir' : 'Tamamlandı İşaretle'}" class="px-1.5 py-0.5 rounded-lg hover:bg-surfaceHover ${isDone ? 'text-emerald-400' : 'text-zinc-400 hover:text-emerald-300'} text-xs">✓</button>
+              <button type="button" onclick="startEditMemory(${m.id})" title="Düzenle" class="px-1.5 py-0.5 rounded-lg hover:bg-surfaceHover text-zinc-400 hover:text-sky-300 text-xs">✎</button>
+              <button type="button" onclick="confirmDeleteMemory(${m.id})" title="Sil" class="px-1.5 py-0.5 rounded-lg hover:bg-surfaceHover text-zinc-500 hover:text-rose-400 text-xs">×</button>
             </div>
           </div>`;
       }).join('');
@@ -3349,6 +3469,7 @@
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
   <script src="/static/gb_utils.js?v=1"></script>
+  <script src="/static/ui_polish.js?v=1"></script>
   <script src="/static/code_canvas.js?v=1"></script>
   <script src="/static/mention_plugins.js?v=1"></script>
   <script src="/static/google_auth_ui.js?v=1"></script>
