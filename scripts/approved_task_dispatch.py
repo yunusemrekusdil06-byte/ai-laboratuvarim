@@ -21,9 +21,9 @@ def dispatch_once(ledger, nonce: str, snapshot: dict, *, clock: Callable[[], int
     """Run one approved synthetic task through an injected worker boundary.
 
     The durable ledger reserves before the worker is called and validates the
-    only accepted response afterward. The worker receives only a model ID and
-    the synthetic JSON task; it never receives a repository path or GitHub
-    credentials. Any worker error is terminal and is not retried.
+    only accepted response afterward. The callback arguments contain only a
+    model ID and synthetic JSON task. This wrapper does not sandbox the callback
+    or prove that a child process stopped; a production adapter must do that.
     """
     started_at = clock()
     job = ledger.reserve(nonce, snapshot, now=started_at, actual_base=actual_base)
@@ -35,10 +35,9 @@ def dispatch_once(ledger, nonce: str, snapshot: dict, *, clock: Callable[[], int
     try:
         response = worker(job["model"], task_payload)
     except Exception:
-        # The worker returned control, so its invocation is over. Persist a
-        # terminal failure without exposing provider text or retrying it.
-        ledger.accept(nonce, None, now=clock())
-        return "failed"
+        # An exception does not prove a spawned child stopped. Keep the durable
+        # reservation so no second worker can start until recovery proves exit.
+        return "reserved"
 
     accepted = ledger.accept(nonce, response, now=clock())
     return "passed" if accepted else "failed"
