@@ -18,7 +18,7 @@ import pytest
 ROUTES = {
     "yalin": ("groq", "qwen/qwen3.8-27b"),
     "alaz": ("groq", "openai/gpt-oss-120b"),
-    "kun": ("nvidia", "nvidia/nemotron-3-ultra-550b-a55b"),
+    "kun": ("openrouter", "nvidia/nemotron-3.5-super-vl:free"),
 }
 HOSTS = {"api.groq.com": "groq", "integrate.api.nvidia.com": "nvidia",
          "generativelanguage.googleapis.com": "gemini", "openrouter.ai": "openrouter"}
@@ -74,7 +74,7 @@ def run(pipeline, tier, scenario, profile="synthetic"):
             raise AssertionError("Unexpected transport")
         model = data.get("model") or urlsplit(req.full_url).path.split("/models/")[-1].split(":")[0]
         calls.append((pid, model))
-        if scenario == "fallback" and pid == "groq":
+        if (scenario == "fallback" and pid == "groq") or (scenario == "kun_fallback" and pid == "openrouter"):
             raise urllib.error.HTTPError(req.full_url, 429, "synthetic", {}, None)
         if pid == "gemini":
             chunk = {"candidates": [{"content": {"parts": [{"text": ANSWER}]},
@@ -84,7 +84,11 @@ def run(pipeline, tier, scenario, profile="synthetic"):
             if scenario != "interrupted":
                 choice["finish_reason"] = "stop"
             chunk = {"choices": [choice]}
-        return io.BytesIO(("data: " + json.dumps(chunk) + "\n\n").encode())
+        wire = "data: " + json.dumps(chunk) + "\n\n"
+        if scenario == "kun_terminal_metadata":
+            wire += "data: " + json.dumps({"choices": [{"index": 0, "delta": {"content": None}, "finish_reason": "stop"}],
+                                           "usage": {"completion_tokens": 6}}) + "\n\ndata: [DONE]\n\n"
+        return io.BytesIO(wire.encode())
 
     body = main.ChatMessageRequest(message="Merhaba", profile_id=profile,
                                    tier=tier, auto_extract_memory=False)
@@ -142,3 +146,24 @@ def test_foreign_profile_cannot_read_or_write_chat(pipeline):
     assert events[-1]["type"] == "error"
     assert not any(e["type"] == "done" for e in events)
     assert telemetry[0]["event_type"] == "stream_error"
+
+
+def test_kun_post_stop_metadata_commits_answer(pipeline):
+    events, rows, calls, telemetry = run(pipeline, "kun", "kun_terminal_metadata")
+    assert calls == [ROUTES["kun"]]
+    assert [e["type"] for e in events].count("done") == 1
+    assert events[-1]["type"] == "done"
+    assert rows[1]["content"] == events[-1]["payload"]["final_content"] == ANSWER
+    assert rows[1]["meta"]["raw_model"] == "/".join(ROUTES["kun"])
+    assert telemetry[0]["event_type"] == "turn_ok"
+
+
+def test_kun_primary_quota_uses_only_same_tier_backup(pipeline):
+    events, rows, calls, telemetry = run(pipeline, "kun", "kun_fallback")
+    backup = ("nvidia", "nvidia/nemotron-3-ultra-550b-a55b")
+    assert calls == [ROUTES["kun"], backup]
+    assert events[-1]["type"] == "done"
+    assert rows[1]["meta"]["raw_model"] == events[-1]["payload"]["raw_model"] == "/".join(backup)
+    assert events[-1]["payload"]["tier"] == "kun"
+    assert rows[1]["content"] == ANSWER
+    assert any(t["event_type"] == "provider_fallback" for t in telemetry)
