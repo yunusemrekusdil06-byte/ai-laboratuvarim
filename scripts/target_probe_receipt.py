@@ -16,11 +16,16 @@ import subprocess
 import sys
 import tempfile
 
-BASE = "b5d918ba25d6b2cdb7cffa8b7c8ffa6747b69cd9"
+BASE = "dc7d942680c8fba0a92a6d06f1c3b2f8b13e5517"
 ENDPOINT = "repos/yunusemrekusdil06-byte/ai-laboratuvarim/issues/38/comments"
+SANDBOX_STATUSES = {"CANARY_PASS_ONLY", "NOT_VERIFIED", "UNAVAILABLE",
+    "KERNEL_DENIED", "CLI_OPTION_UNSUPPORTED", "NODE_UNAVAILABLE",
+    "PROFILE_CONFIG_REJECTED", "INPUT_UNREADABLE", "OUTSIDE_READ_ALLOWED",
+    "SYMLINK_READ_ALLOWED", "INPUT_WRITE_ALLOWED", "FILE_CREATE_ALLOWED",
+    "NETWORK_ALLOWED", "PROBE_TIMEOUT"}
 SPECS = {
     "sandbox": ("scripts/codex_isolation.py",
-                "d506b0a325f4fc34510dfc0d0a3b493c482cafbf8803e072e1712f4df1f6087e"),
+                "f19597b5cc085d0e92011d47e788eb041a1d1fce8c80ed22f0fac28f6b13b04a"),
     "process": ("scripts/codex_process_probe.py",
                 "1760f9d5ef3f64cb3ecb5f0c296b62cbfc1615df351434082a306899115bd633"),
 }
@@ -46,7 +51,7 @@ def parse(name, code, output):
     except UnicodeError:
         return invalid
     if name == "sandbox":
-        if len(lines) != 1 or lines[0] not in {"CANARY_PASS_ONLY", "NOT_VERIFIED", "UNAVAILABLE"}:
+        if len(lines) != 1 or lines[0] not in SANDBOX_STATUSES:
             return invalid
         if (code == 0) != (lines[0] == "CANARY_PASS_ONLY"):
             return invalid
@@ -87,7 +92,7 @@ def probe(name):
 
 
 def collect():
-    return {"version": 1, "base": BASE,
+    return {"version": 2, "base": BASE,
             "sandbox": probe("sandbox"), "process": probe("process"),
             "live_model_authorized": False}
 
@@ -95,7 +100,7 @@ def collect():
 def valid_report(report):
     if (not isinstance(report, dict) or set(report) != {"version", "base", "sandbox",
             "process", "live_model_authorized"} or type(report["version"]) is not int
-            or report["version"] != 1 or report["base"] != BASE
+            or report["version"] != 2 or report["base"] != BASE
             or report["live_model_authorized"] is not False):
         return False
     for name in SPECS:
@@ -128,7 +133,7 @@ def valid_report(report):
 def post(report):
     if not valid_report(report):
         raise ValueError("invalid receipt schema")
-    body = "GOKBORU_TARGET_PROBE_V1\n" + json.dumps(report, sort_keys=True, separators=(",", ":"))
+    body = "GOKBORU_TARGET_PROBE_V2\n" + json.dumps(report, sort_keys=True, separators=(",", ":"))
     # Authentication is only for trusted gh posting, not inherited by diagnostics.
     env = {k: os.environ[k] for k in ("PATH", "HOME", "USER", "LOGNAME", "LANG",
            "GH_CONFIG_DIR", "GITHUB_TOKEN", "SSL_CERT_FILE", "SSL_CERT_DIR")
