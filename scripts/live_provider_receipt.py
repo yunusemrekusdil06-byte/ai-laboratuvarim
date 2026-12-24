@@ -17,10 +17,13 @@ import tempfile
 
 BASE = "326d600c675b564d9d8d9d36158f27e81174bf27"
 ENDPOINT = "repos/yunusemrekusdil06-byte/ai-laboratuvarim/issues/22/comments"
-MARK = "GOKBORU_PROVIDER_ACCEPTANCE_V1 " + BASE
+OLD_MARK = "GOKBORU_PROVIDER_ACCEPTANCE_V1 " + BASE
+MARK = "GOKBORU_PROVIDER_ACCEPTANCE_V2 " + BASE
 SPECS = {
     "scripts/provider_acceptance.py": "8e0d484251ec9d5a78067978fa86f4adc76ae9219754a912887fc1ef8eb47e53",
     "gokboru/app/providers.py": "05a65a27d26ca9dd87cef76369eb87a7c64fdb821757caf35edbb72bd74608ce",
+    "gokboru/app/voice_tts.py": "8abc8a7ce40847de9637f64bb7db2e97cc5951cbc319f41374afa22f65a53827",
+    "gokboru/app/turkish_quality.py": "e436b707ed71350169b0ece70a91f72f598d92b1f49cf823939e7a7e438e94f4",
     "gokboru/config/models.json": "7bf62fd0589f04cc1d86bd5887aff1aefc1afc67e120961caea85611ffe13f61",
 }
 TIERS = ("yalin", "alaz", "kun")
@@ -96,6 +99,30 @@ def validate(code, raw, config):
         raise ValueError("exit mismatch")
     return {"status": "PASS" if passed else "NOT_ACCEPTED", "report": report}
 
+def preflight(folder, config):
+    # Exercise the actual staged entry point, with fake keys, no real cwd,
+    # no inherited secrets, no site packages and no --live option.
+    env = {"HOME": str(folder), "PATH": os.defpath, "LANG": "C.UTF-8",
+           "GROQ_API_KEY": "synthetic", "GEMINI_API_KEY": "synthetic",
+           "NVIDIA_API_KEY": "synthetic"}
+    r = command([sys.executable, "-I", "-S", "-B", str(folder / "scripts/provider_acceptance.py")],
+                env=env, cwd=folder, timeout=20)
+    report = json.loads(r.stdout)
+    if (r.returncode != 0 or not isinstance(report, dict)
+        or set(report) != {"mode", "max_output_tokens_per_request", "requests", "tiers"}
+        or report["mode"] != "dry_run" or report["max_output_tokens_per_request"] != 128
+        or not integer(report["requests"], 0, 0)
+        or not isinstance(report["tiers"], list) or len(report["tiers"]) != 3):
+        raise ValueError("preflight failed")
+    for tier, row in zip(TIERS, report["tiers"]):
+        if (not isinstance(row, dict)
+            or set(row) != {"tier", "status", "requests", "provider", "model"}
+            or row["tier"] != tier or row["status"] != "configured_not_tested"
+            or not integer(row["requests"], 0, 0)
+            or [row["provider"], row["model"]] not in config["tiers"][tier]["model_pool"]):
+            raise ValueError("preflight tier failed")
+
+
 def provider_env(folder):
     home = folder / "home"
     home.mkdir()
@@ -116,6 +143,7 @@ def check_unused():
     pages = github([ENDPOINT, "--paginate", "--slurp"])
     if not isinstance(pages, list):
         raise ValueError("invalid history")
+    previous = []
     for page in pages:
         if not isinstance(page, list):
             raise ValueError("invalid page")
@@ -124,6 +152,10 @@ def check_unused():
                 raise ValueError("invalid comment")
             if comment["body"].startswith(MARK):
                 raise ValueError("prior attempt; no retry")
+            if comment["body"].startswith(OLD_MARK):
+                previous.append(comment["body"])
+    if previous != [OLD_MARK + "\nSTARTED", OLD_MARK + '\n{"status":"NOT_VERIFIED"}']:
+        raise ValueError("unexpected prior history")
 
 def post(body):
     receipt = github(["--method", "POST", ENDPOINT, "-f", "body=" + body])
@@ -132,7 +164,7 @@ def post(body):
 
 def reserve():
     # Persistent local attempt marker, not a distributed lock. No retries.
-    path = Path(tempfile.gettempdir()) / f"gokboru-provider-{os.getuid()}-{BASE}.attempt"
+    path = Path(tempfile.gettempdir()) / f"gokboru-provider-{os.getuid()}-{BASE}-v2.attempt"
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "wb") as file:
         if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
@@ -142,7 +174,7 @@ def reserve():
         os.fsync(file.fileno())
 
 def main():
-    if sys.argv[1:] != ["--live"]:
+    if sys.argv[1:] != ["--live-v2"]:
         print("LIVE_NOT_AUTHORIZED")
         return 2
     try:
@@ -153,13 +185,19 @@ def main():
         with tempfile.TemporaryDirectory(prefix="gokboru-provider-") as temp:
             folder = Path(temp)
             config = stage(root, folder)
+            check_unused()
+            try:
+                preflight(folder, config)
+            except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
+                post(MARK + "\nPREFLIGHT_FAILED_NO_REQUEST")
+                print("PREFLIGHT_FAILED_NO_REQUEST")
+                return 2
             env = provider_env(folder)
             reserve()
-            check_unused()
             post(MARK + "\nSTARTED")
             result = FAILURE
             try:
-                r = command([sys.executable, "-I", "-B", str(folder / "scripts/provider_acceptance.py"), "--live"],
+                r = command([sys.executable, "-I", "-S", "-B", str(folder / "scripts/provider_acceptance.py"), "--live"],
                             env=env, cwd=root, timeout=90)
                 result = validate(r.returncode, r.stdout, config)
             except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
