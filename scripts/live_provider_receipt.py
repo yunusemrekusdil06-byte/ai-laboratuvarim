@@ -53,7 +53,7 @@ def stage(root, folder):
 def integer(value, low, high):
     return type(value) is int and low <= value <= high
 
-def validate(code, raw, config):
+def validate(code, raw, config, tiers=TIERS):
     if code not in (0, 1) or len(raw) > 8192:
         raise ValueError("invalid result")
     report = json.loads(raw)
@@ -62,10 +62,10 @@ def validate(code, raw, config):
     if (not isinstance(report, dict)
         or set(report) != {"mode", "max_output_tokens_per_request", "requests", "tiers"}
         or report["mode"] != "live" or report["max_output_tokens_per_request"] != 128
-        or not integer(report["requests"], 0, 3)
-        or not isinstance(report["tiers"], list) or len(report["tiers"]) != 3):
+        or not integer(report["requests"], 0, len(tiers))
+        or not isinstance(report["tiers"], list) or len(report["tiers"]) != len(tiers)):
         raise ValueError("invalid report")
-    for tier, row in zip(TIERS, report["tiers"]):
+    for tier, row in zip(tiers, report["tiers"]):
         if not isinstance(row, dict) or row.get("tier") != tier or not integer(row.get("requests"), 0, 1):
             raise ValueError("invalid tier")
         status = row.get("status")
@@ -162,9 +162,9 @@ def post(body):
     if not isinstance(receipt, dict) or not integer(receipt.get("id"), 1, 10**18) or receipt.get("body") != body:
         raise ValueError("receipt unverified")
 
-def reserve():
+def reserve(label="v2"):
     # Persistent local attempt marker, not a distributed lock. No retries.
-    path = Path(tempfile.gettempdir()) / f"gokboru-provider-{os.getuid()}-{BASE}-v2.attempt"
+    path = Path(tempfile.gettempdir()) / f"gokboru-provider-{os.getuid()}-{BASE}-{label}.attempt"
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "wb") as file:
         if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
@@ -173,7 +173,109 @@ def reserve():
         file.flush()
         os.fsync(file.fileno())
 
+KUN_MARK = "GOKBORU_KUN_ALTERNATE_V1 " + BASE
+KUN_PAIR = ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+# Exact previous target acceptance receipt; do not repeat successful tiers.
+V2_RESULT = '{"report":{"max_output_tokens_per_request":128,"mode":"live","requests":3,"tiers":[{"elapsed_ms":219,"model":"qwen/qwen3.8-27b","provider":"groq","requests":1,"status":"pass","tier":"yalin"},{"elapsed_ms":338,"model":"openai/gpt-oss-120b","provider":"groq","requests":1,"status":"pass","tier":"alaz"},{"elapsed_ms":202,"http_status":404,"model":"nvidia/nemotron-3-ultra-550b-a55b","provider":"nvidia","requests":1,"status":"provider_error","tier":"kun"}]},"status":"NOT_ACCEPTED"}'
+# Reuse the pinned transport guard. Only the pre-existing Kün backup and its
+# own provider credentials are eligible; no automatic model substitution.
+KUN_CODE = """
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]) / "scripts"))
+import provider_acceptance as p
+p.TIERS = ("kun",)
+keys = p.load_all_env_keys(extra_env_paths=[Path.cwd() / "gokboru" / ".env"])
+router = p.ModelRouter({"OPENROUTER_API_KEY": keys.get("OPENROUTER_API_KEY", "")})
+expected = ("openrouter", "nvidia/nemotron-3.5-super-vl:free")
+chain = router.plan_candidate_chain(p.MESSAGES, tier="kun", task_type="general")
+if chain and chain != [expected]:
+    raise SystemExit(2)
+live = sys.argv[2:] == ["--live"]
+report = p.run(router, live=live)
+print(json.dumps(report, sort_keys=True))
+raise SystemExit(int(live and report["tiers"][0]["status"] != "pass"))
+"""
+
+def check_kun_unused():
+    pages = github([ENDPOINT, "--paginate", "--slurp"])
+    if not isinstance(pages, list):
+        raise ValueError("invalid history")
+    previous = []
+    for page in pages:
+        if not isinstance(page, list):
+            raise ValueError("invalid page")
+        for comment in page:
+            if not isinstance(comment, dict) or not isinstance(comment.get("body"), str):
+                raise ValueError("invalid comment")
+            body = comment["body"]
+            if body.startswith(KUN_MARK):
+                raise ValueError("prior Kün attempt; no retry")
+            if body.startswith(MARK):
+                previous.append((comment.get("id"), body))
+    if previous != [(8023032086, MARK + "\nSTARTED"),
+                    (8023032763, MARK + "\n" + V2_RESULT)]:
+        raise ValueError("unexpected V2 history")
+
+def kun_command(folder, root, env, live=False):
+    return command([sys.executable, "-I", "-S", "-B", "-c", KUN_CODE, str(folder)]
+                   + (["--live"] if live else []), cwd=root, env=env, timeout=45 if live else 20)
+
+def kun_preflight(folder, config):
+    env = {"HOME": str(folder), "PATH": os.defpath, "LANG": "C.UTF-8",
+           "OPENROUTER_API_KEY": "synthetic"}
+    r = kun_command(folder, folder, env)
+    expected = {"mode": "dry_run", "max_output_tokens_per_request": 128,
+                "requests": 0, "tiers": [{"tier": "kun", "status": "configured_not_tested",
+                "requests": 0, "provider": KUN_PAIR[0], "model": KUN_PAIR[1]}]}
+    if (r.returncode or json.loads(r.stdout) != expected
+        or KUN_PAIR not in config["tiers"]["kun"]["model_pool"]):
+        raise ValueError("Kün preflight failed")
+
+def validate_kun(code, raw, config):
+    result = validate(code, raw, config, tiers=("kun",))
+    if "report" in result:
+        row = result["report"]["tiers"][0]
+        if row["status"] != "not_configured" and [row.get("provider"), row.get("model")] != KUN_PAIR:
+            raise ValueError("Kün candidate mismatch")
+    return result
+
+def main_kun():
+    try:
+        root = Path.cwd().resolve()
+        r = command(["git", "rev-parse", "--show-toplevel"], cwd=root)
+        if r.returncode or Path(r.stdout.decode().strip()).resolve() != root:
+            raise ValueError("run from repository root")
+        with tempfile.TemporaryDirectory(prefix="gokboru-kun-") as temp:
+            folder = Path(temp)
+            config = stage(root, folder)
+            check_kun_unused()
+            try:
+                kun_preflight(folder, config)
+            except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
+                post(KUN_MARK + "\nPREFLIGHT_FAILED_NO_REQUEST")
+                print("PREFLIGHT_FAILED_NO_REQUEST")
+                return 2
+            env = provider_env(folder)
+            env = {k:v for k,v in env.items() if not KEY.fullmatch(k) or k.startswith("OPENROUTER_API_KEY")}
+            reserve("kun-alternate-v1")
+            post(KUN_MARK + "\nSTARTED")
+            result = FAILURE
+            try:
+                r = kun_command(folder, root, env, live=True)
+                result = validate_kun(r.returncode, r.stdout, config)
+            except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
+                pass
+            post(KUN_MARK + "\n" + json.dumps(result, sort_keys=True, separators=(",", ":")))
+            print("RECEIPT_POSTED")
+            return 0 if result["status"] == "PASS" else 1
+    except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
+        print("NOT_VERIFIED_NO_AUTOMATIC_RETRY")
+        return 2
+
 def main():
+    if sys.argv[1:] == ["--kun-alternate"]:
+        return main_kun()
     if sys.argv[1:] != ["--live-v2"]:
         print("LIVE_NOT_AUTHORIZED")
         return 2
