@@ -383,8 +383,43 @@ def validate_kun(code, raw, config):
             raise ValueError("Kün candidate mismatch")
     return result
 
-def main_kun(diagnostic=False):
-    marker = KUN_DIAG_MARK if diagnostic else KUN_MARK
+PATCHED_COMMIT = "0c7c23abfad92c1f2a324de05575c6151f46002f"
+PATCHED_HASH = "a4638f69fbb335a84b69ed5bd6b0c501561fbe8a96b8794bf16eb11cd30b9708"
+PATCHED_MARK = "GOKBORU_KUN_PATCHED_V1 " + PATCHED_COMMIT
+DIAG_PRIOR_RESULT = '{"diagnostic":{"content_seen":true,"done":false,"eof":false,"finish":"stop","http_status":200,"invalid_frame":false,"reasoning_seen":true,"sse_error":false,"stage":"stream_started"},"report":{"max_output_tokens_per_request":128,"mode":"live","requests":1,"tiers":[{"elapsed_ms":1358,"http_status":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"openrouter","requests":1,"status":"provider_error","tier":"kun"}]},"status":"NOT_ACCEPTED"}'
+
+def check_patched_unused():
+    pages = github([ENDPOINT, "--paginate", "--slurp"])
+    if not isinstance(pages, list):
+        raise ValueError("invalid history")
+    history = []
+    for page in pages:
+        if not isinstance(page, list):
+            raise ValueError("invalid page")
+        for comment in page:
+            if not isinstance(comment, dict) or not isinstance(comment.get("body"), str):
+                raise ValueError("invalid comment")
+            body = comment["body"]
+            if body.startswith(PATCHED_MARK):
+                raise ValueError("patched candidate already attempted")
+            if any(body.startswith(mark) for mark in (MARK,KUN_MARK,KUN_DIAG_MARK)):
+                history.append((comment.get("id"),body))
+    if history != [(8023032086,MARK+"\nSTARTED"),(8023032763,MARK+"\n"+V2_RESULT),
+                   (8023202791,KUN_MARK+"\nSTARTED"),(8023206106,KUN_MARK+"\n"+KUN_PRIOR_RESULT),
+                   (8023354095,KUN_DIAG_MARK+"\nSTARTED"),(8023355005,KUN_DIAG_MARK+"\n"+DIAG_PRIOR_RESULT)]:
+        raise ValueError("unexpected prior receipt")
+
+def stage_patched(root, folder):
+    config = stage(root,folder)
+    path = "gokboru/app/providers.py"
+    r = command(["git","--no-optional-locks","show",f"{PATCHED_COMMIT}:{path}"],cwd=root)
+    if r.returncode or len(r.stdout)>200000 or hashlib.sha256(r.stdout).hexdigest()!=PATCHED_HASH:
+        raise ValueError("patched provider blob mismatch")
+    (folder/path).write_bytes(r.stdout)
+    return config
+
+def main_kun(diagnostic=False, patched=False):
+    marker = PATCHED_MARK if patched else KUN_DIAG_MARK if diagnostic else KUN_MARK
     try:
         root = Path.cwd().resolve()
         r = command(["git", "rev-parse", "--show-toplevel"], cwd=root)
@@ -392,8 +427,8 @@ def main_kun(diagnostic=False):
             raise ValueError("run from repository root")
         with tempfile.TemporaryDirectory(prefix="gokboru-kun-") as temp:
             folder = Path(temp)
-            config = stage(root, folder)
-            (check_kun_diagnostic_unused if diagnostic else check_kun_unused)()
+            config = (stage_patched if patched else stage)(root, folder)
+            (check_patched_unused if patched else check_kun_diagnostic_unused if diagnostic else check_kun_unused)()
             try:
                 if diagnostic:
                     kun_preflight(folder, config, diagnostic=True)
@@ -405,7 +440,7 @@ def main_kun(diagnostic=False):
                 return 2
             env = provider_env(folder)
             env = {k:v for k,v in env.items() if not KEY.fullmatch(k) or k.startswith("OPENROUTER_API_KEY")}
-            reserve("kun-diagnostic-v1" if diagnostic else "kun-alternate-v1")
+            reserve("kun-patched-v1" if patched else "kun-diagnostic-v1" if diagnostic else "kun-alternate-v1")
             post(marker + "\nSTARTED")
             result = FAILURE
             try:
@@ -422,6 +457,8 @@ def main_kun(diagnostic=False):
         return 2
 
 def main():
+    if sys.argv[1:] == ["--kun-patched"]:
+        return main_kun(diagnostic=True, patched=True)
     if sys.argv[1:] == ["--kun-diagnose"]:
         return main_kun(diagnostic=True)
     if sys.argv[1:] == ["--kun-alternate"]:
