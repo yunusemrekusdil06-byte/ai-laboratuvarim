@@ -1,0 +1,54 @@
+name: Gokboru Autonomous Quality Gate
+
+on:
+  pull_request:
+    branches:
+      - main
+      - rescue/v1-clean
+      - review/**
+  push:
+    branches:
+      - auto/**
+      - review/**
+      - jules/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gokboru-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mechanical-gate:
+    name: AST Guard, DB Guard & Contract Tests
+    runs-on: ubuntu-latest
+    env:
+      GOKBORU_TEST_MODE: "1"
+      GOKBORU_DB_GUARD: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install minimal test runner
+        run: python -m pip install --upgrade pip pytest
+
+      - name: Verify zero secrets or production DB tracked in Git
+        run: |
+          TRACKED=$(git ls-files .env gokboru/.env gokboru/gokboru.db gokboru/gokboru.db-wal gokboru/gokboru.db-shm)
+          if [ -n "$TRACKED" ]; then
+            echo "SECURITY FAIL: Sensitive or production DB files tracked: $TRACKED"
+            exit 1
+          fi
+          echo "SECURITY OK: No .env or production DB tracked."
+
+      - name: Run AST Guard (syntax, assert True, skip/xfail, symlink protection)
+        run: python scripts/ast_guard.py
+
+      - name: Run Contract Tests (isolated, zero production DB access)
+        run: python -m pytest tests/contracts/ -v --tb=short

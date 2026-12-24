@@ -1,0 +1,58 @@
+name: "[TASK BRIDGE] Otonom Mühendislik Görevi"
+description: "Gemini, ChatGPT (Codex) ve Google Jules arasında ortak, izole görev sözleşmesi."
+title: "[TASK BRIDGE] "
+labels: ["autonomous-task"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Bu form, Gökbörü AI otonom geliştirme köprüsündeki tüm ajanlar (Gemini, ChatGPT, Google Jules) için tek standart görev sözleşmesidir.
+        **Kırmızı Çizgiler:** `main` ve `rescue/v1-clean` dallarına doğrudan push veya otomatik merge YASAKTIR. `.env` ve üretim `gokboru.db` dosyalarına dokunulmaz.
+
+  - type: dropdown
+    id: worker
+    attributes:
+      label: "Atanan İşçi Katmanı"
+      options:
+        - "Google Jules (Asenkron — Ücretsiz Katman)"
+        - "Gemini Pro (Geçici Baş Mühendis)"
+        - "ChatGPT / Codex (29 Aralık Sonrası)"
+    validations:
+      required: true
+
+  - type: input
+    id: base_branch
+    attributes:
+      label: "Taban Dal ve Hedef İnceleme Dalı"
+      placeholder: "Taban: rescue/v1-clean -> PR dalı: review/gorev-adi"
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: "Görev Kapsamı (En Fazla 1–2 Özellik)"
+      placeholder: "Ne yapılacak? Kısa, ölçülebilir ve tek faz kapsamında açıklayın."
+    validations:
+      required: true
+
+  - type: textarea
+    id: allowed_files
+    attributes:
+      label: "İzin Verilen Dosyalar ve Dokunulmayacaklar"
+      placeholder: |
+        İzinli: gokboru/app/... , tests/contracts/...
+        Dokunulmayacak: .env, gokboru/gokboru.db, main dalı
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "Zorunlu Mekanik Kabul Testleri"
+      value: |
+        - `python scripts/ast_guard.py` -> çıkış kodu 0
+        - `python -m pytest tests/contracts/ -v --tb=short` -> 0 hata, 0 skip
+        - `git status -s` temiz; `.env` veya `gokboru.db` değişikliği yok
+    validations:
+      required: true
