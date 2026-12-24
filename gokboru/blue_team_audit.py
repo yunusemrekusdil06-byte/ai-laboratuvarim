@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import py_compile
 import re
 import sqlite3
@@ -160,11 +161,21 @@ def check_git_and_security(rep: AuditReport) -> None:
         rep.warn(f"Git güvenlik taraması çalıştırılamadı: {exc}")
 
 
+def resolve_audit_db_path() -> Path:
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from app.db_guard import resolve_safe_db_path
+
+    chosen = resolve_safe_db_path(DB_PATH)
+    return Path(chosen)
+
+
 def check_database_hygiene(rep: AuditReport) -> None:
-    if not DB_PATH.is_file():
-        rep.warn("gokboru.db henüz oluşmamış.")
+    target_db = resolve_audit_db_path()
+    if not target_db.is_file():
+        rep.warn(f"DB henüz oluşmamış ({target_db.name}).")
         return
-    conn = sqlite3.connect(str(DB_PATH))
+    conn = sqlite3.connect(f"file:{target_db}?mode=ro", uri=True)
     bad_mems = conn.execute(
         """
         SELECT id, topic FROM memories
