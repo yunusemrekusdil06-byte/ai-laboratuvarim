@@ -164,7 +164,7 @@ def _call_gemini_vision_json(
 ) -> Tuple[Optional[Dict[str, Any]], str]:
     url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"gemini-3-flash-preview:generateContent?key={api_key}"
+        "gemini-3-flash-preview:generateContent"
     )
     payload = {
         "systemInstruction": {"parts": [{"text": "Yalnızca geçerli JSON nesnesi döndür."}]},
@@ -183,7 +183,7 @@ def _call_gemini_vision_json(
     req = urllib.request.Request(
         url,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json", "User-Agent": "GokboruAI/8.1"},
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key, "User-Agent": "GokboruAI/8.1"},
         method="POST",
     )
     try:

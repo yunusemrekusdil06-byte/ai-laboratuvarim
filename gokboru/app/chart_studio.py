@@ -453,11 +453,15 @@ def _call_gemini_generate(
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     last_err = ""
     for key in api_keys[:1]:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent?key={key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent"
         req = urllib.request.Request(
             url,
             data=body,
-            headers={"Content-Type": "application/json", "User-Agent": "GokboruAI/8.1"},
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": key,
+                "User-Agent": "GokboruAI/8.1",
+            },
             method="POST",
         )
         try:

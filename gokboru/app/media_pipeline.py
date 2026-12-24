@@ -211,8 +211,8 @@ class GeminiMediaAnalyzer:
                 api_key = self.key_ring.acquire()
                 if not api_key:
                     break
-                url = f"{GEMINI_API_BASE}/v1beta/models/{model_name}:generateContent?key={urllib.parse.quote(api_key)}"
-                status, _, raw = self.transport("POST", url, {"Content-Type": "application/json"}, payload, timeout)
+                url = f"{GEMINI_API_BASE}/v1beta/models/{model_name}:generateContent"
+                status, _, raw = self.transport("POST", url, {"Content-Type": "application/json", "x-goog-api-key": api_key}, payload, timeout)
                 if status == 200:
                     try:
                         txt = self._extract_text(json.loads(raw.decode("utf-8", errors="replace")))
@@ -268,10 +268,11 @@ class GeminiMediaAnalyzer:
             return "", "", ["GEMINI_API_KEY tanımlı olmadığı için Gemini Files API kullanılamadı."]
 
         video_bytes = path.read_bytes()
-        start_url = f"{GEMINI_API_BASE}/upload/v1beta/files?key={urllib.parse.quote(api_key)}"
+        start_url = f"{GEMINI_API_BASE}/upload/v1beta/files"
         st_code, st_hdrs, st_raw = self.transport(
             "POST", start_url,
             {
+                "x-goog-api-key": api_key,
                 "X-Goog-Upload-Protocol": "resumable",
                 "X-Goog-Upload-Command": "start",
                 "X-Goog-Upload-Header-Content-Length": str(len(video_bytes)),
@@ -305,7 +306,7 @@ class GeminiMediaAnalyzer:
                     time.sleep(poll_interval)
                 polls += 1
                 p_code, _, p_raw = self.transport(
-                    "GET", f"{GEMINI_API_BASE}/v1beta/{file_name}?key={urllib.parse.quote(api_key)}", {}, None, 20.0
+                    "GET", f"{GEMINI_API_BASE}/v1beta/{file_name}", {"x-goog-api-key": api_key}, None, 20.0
                 )
                 if p_code != 200:
                     warnings.append(f"Video durum sorgusu HTTP {p_code} döndü.")
@@ -329,7 +330,7 @@ class GeminiMediaAnalyzer:
         finally:
             if file_name:
                 try:
-                    self.transport("DELETE", f"{GEMINI_API_BASE}/v1beta/{file_name}?key={urllib.parse.quote(api_key)}", {}, None, 15.0)
+                    self.transport("DELETE", f"{GEMINI_API_BASE}/v1beta/{file_name}", {"x-goog-api-key": api_key}, None, 15.0)
                 except Exception:
                     pass
 

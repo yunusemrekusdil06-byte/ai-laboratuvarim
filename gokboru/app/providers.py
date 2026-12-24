@@ -352,11 +352,24 @@ class ApiKeyPool:
             return sum(1 for k in self._keys if self._cooldown_until.get(k, 0.0) <= now)
 
 
+HTTP_ERROR_LABELS: Dict[int, str] = {
+    401: "kimlik doğrulama hatası",
+    403: "erişim/yetki hatası",
+    429: "hız/kota sınırı",
+    503: "geçici hizmet sorunu/aşırı yük",
+}
+
+
+def classify_http_error(status_code: int) -> str:
+    return HTTP_ERROR_LABELS.get(int(status_code or 0), f"HTTP {status_code} hatası")
+
+
 class ProviderError(RuntimeError):
     def __init__(self, message: str, status_code: int = 0, retryable_key: bool = False) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.retryable_key = retryable_key
+        self.error_category = classify_http_error(status_code) if status_code else "genel hata" 
 
 
 class BaseProvider:
@@ -556,14 +569,15 @@ class GeminiProvider(BaseProvider):
                     think_mode=t_mode,
                 )
                 body_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-                url = (
-                    f"{self.BASE_URL}/{urllib.parse.quote(model)}:streamGenerateContent"
-                    f"?alt=sse&key={urllib.parse.quote(api_key)}"
-                )
+                url = f"{self.BASE_URL}/{urllib.parse.quote(model)}:streamGenerateContent?alt=sse"
                 req = urllib.request.Request(
                     url,
                     data=body_bytes,
-                    headers={"Content-Type": "application/json", "User-Agent": "GokboruAI/5.2"},
+                    headers={
+                        "Content-Type": "application/json",
+                        "x-goog-api-key": api_key,
+                        "User-Agent": "GokboruAI/5.2",
+                    },
                     method="POST",
                 )
                 emitted_any_token = False
@@ -620,13 +634,14 @@ class GeminiProvider(BaseProvider):
                         pass
                     if exc.code == 400 and "thinking" in err_body.lower() and t_mode != "none":
                         continue
+                    cat = classify_http_error(exc.code)
                     is_quota = exc.code in (429, 503) or "RESOURCE_EXHAUSTED" in err_body
                     if is_quota:
                         self.key_pool.mark_rate_limited(api_key)
-                        last_err = ProviderError(f"Gemini HTTP {exc.code}: {err_body}", exc.code, retryable_key=True)
+                        last_err = ProviderError(f"Gemini HTTP {exc.code} ({cat}): {err_body}", exc.code, retryable_key=True)
                         if not emitted_any_token:
                             break
-                    raise ProviderError(f"Gemini HTTP {exc.code}: {err_body}", exc.code) from exc
+                    raise ProviderError(f"Gemini HTTP {exc.code} ({cat}): {err_body}", exc.code) from exc
                 except Exception as exc:
                     last_err = exc
                     if emitted_any_token:
