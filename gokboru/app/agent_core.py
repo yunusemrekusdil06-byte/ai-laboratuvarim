@@ -716,6 +716,7 @@ def build_system_prompt(
     self_code_denied: bool = False,
     newly_saved_norm: Optional[str] = None,
     notebook_notes_context: str = "",
+    task_type: str = "general",
     now: Optional[datetime] = None,
 ) -> str:
     greeting_name = str(profile_meta.get("greeting_name", "Yunus Bey"))
@@ -758,10 +759,19 @@ def build_system_prompt(
         "vardır; kullanıcı çizim istediğinde sunucu bu motoru otomatik çalıştırır ve sonucunu sana sistem bağlamında verir. "
         "Bu yüzden ASLA 'grafik aracım yok' veya 'kalite kapısını uydurdum' deme; yalnızca yanıt metnine ham araç çağrısı JSON'ı yazma. "
         "Bu turda grafik üretildiyse [[GRAFIK_1]] (çokluysa [[GRAFIK_2]]) işaretini ASLA yanıtın en başına veya en sonuna atma; önce konuyu/başlığı aç, ardından grafiği ilgili başlığın tam arasına yerleştir ve altında derinlemesine yorumla; üretilmediyse veya hata/red kaydı varsa bunu dürüstçe aktar.\n"
+        "5. KOD KALİTESİ VE EKSİKSİZ ÜRETİM SÖZLEŞMESİ: Kullanıcı yazılım, betik, API veya uygulama kodu istediğinde "
+        "her zaman dil etiketi açık (```python, ```javascript, ```html, ```sql vb.) eksiksiz, doğrudan çalıştırılabilir ve üretime hazır kod yaz. "
+        "Kullanıcı açıkça taslak istemedikçe ASLA `# ... devamı`, `// TODO: burayı doldur`, `pass  # geri kalanı benzer` gibi kesintili yer tutucu bırakma; "
+        "hata yönetimi, sınır durum kontrolleri ve kısa kurulum/kullanım notunu temiz Türkçe ile özetle (uzun kod blokları arayüzde otomatik daraltılabilir Canvas kartına alınır).\n"
         + TURKISH_QUALITY_CONSTITUTION
     )
 
     parts = [constitution]
+    if task_type == "code":
+        parts.append(
+            "AKTİF GÖREV KİPİ — YAZILIM MÜHENDİSLİĞİ: Tam, çalışır, kopyalanıp doğrudan test edilebilir kod üret; "
+            "eksik import, yarım fonksiyon veya yer tutucu yorum bırakma; mimari kararları ve kritik uç durumları kısaca açıkla."
+        )
 
     if system_manifest.strip():
         parts.append(system_manifest.strip())
@@ -1742,6 +1752,7 @@ class GokboruAgent:
             python_context=python_context,
             self_code_context=self_code_context,
             self_code_denied=plan.self_code_denied,
+            task_type=plan.task_type,
             newly_saved_norm=newly_saved_norm,
             notebook_notes_context=notebook_notes_context,
             now=now,

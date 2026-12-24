@@ -172,16 +172,29 @@ def extract_pdf_pages(file_bytes: bytes) -> List[Tuple[str, str]]:
     """
     PDF ikili verisinden sayfa bazlı ('Sayfa 1', metin) listesi çıkarır.
     Önce PyMuPDF (fitz), yoksa pypdf kullanır.
+    Bozuk, boş veya parola korumalı PDF'lerde anlaşılır Türkçe RuntimeError üretir.
     """
+    if not file_bytes or len(file_bytes) < 8 or not file_bytes.lstrip()[:5].startswith(b"%PDF"):
+        raise RuntimeError("Geçersiz veya bozuk PDF dosyası: geçerli PDF başlığı bulunamadı.")
+
     try:
         import fitz  # type: ignore
 
         pages: List[Tuple[str, str]] = []
-        with fitz.open(stream=file_bytes, filetype="pdf") as doc:
-            for idx, page in enumerate(doc, start=1):
-                page_text = (page.get_text("text") or "").strip()
-                if page_text:
-                    pages.append((f"Sayfa {idx}", page_text))
+        try:
+            with fitz.open(stream=file_bytes, filetype="pdf") as doc:
+                if getattr(doc, "needs_pass", False):
+                    raise RuntimeError("PDF dosyası parola korumalı olduğu için okunamıyor.")
+                if len(doc) == 0:
+                    raise RuntimeError("PDF dosyası boş (0 sayfa).")
+                for idx, page in enumerate(doc, start=1):
+                    page_text = (page.get_text("text") or "").strip()
+                    if page_text:
+                        pages.append((f"Sayfa {idx}", page_text))
+        except RuntimeError:
+            raise
+        except Exception as exc:
+            raise RuntimeError(f"Bozuk veya okunamayan PDF dosyası: {exc}") from exc
         return pages
     except ImportError:
         pass
@@ -190,13 +203,22 @@ def extract_pdf_pages(file_bytes: bytes) -> List[Tuple[str, str]]:
         from io import BytesIO
         from pypdf import PdfReader  # type: ignore
 
-        reader = PdfReader(BytesIO(file_bytes))
-        pages = []
-        for idx, page in enumerate(reader.pages, start=1):
-            page_text = (page.extract_text() or "").strip()
-            if page_text:
-                pages.append((f"Sayfa {idx}", page_text))
-        return pages
+        try:
+            reader = PdfReader(BytesIO(file_bytes))
+            if getattr(reader, "is_encrypted", False):
+                raise RuntimeError("PDF dosyası parola korumalı olduğu için okunamıyor.")
+            if len(reader.pages) == 0:
+                raise RuntimeError("PDF dosyası boş (0 sayfa).")
+            pages = []
+            for idx, page in enumerate(reader.pages, start=1):
+                page_text = (page.extract_text() or "").strip()
+                if page_text:
+                    pages.append((f"Sayfa {idx}", page_text))
+            return pages
+        except RuntimeError:
+            raise
+        except Exception as exc:
+            raise RuntimeError(f"Bozuk veya okunamayan PDF dosyası: {exc}") from exc
     except ImportError as exc:
         raise RuntimeError(
             "PDF okumak için 'pymupdf' veya 'pypdf' kütüphanesi kurulu olmalıdır."
@@ -230,10 +252,14 @@ def process_uploaded_file(
         return "pdf", "\n\n".join(full_parts), chunks
 
     # Kod veya düz metin dosyası
+    if not file_bytes:
+        raise ValueError("Yüklenen dosya boş.")
     try:
         decoded = file_bytes.decode("utf-8")
     except UnicodeDecodeError:
         decoded = file_bytes.decode("latin-1", errors="replace")
+    if not decoded.strip():
+        raise ValueError("Yüklenen dosya okunabilir metin içermiyor.")
 
     if ext in CODE_EXTENSIONS:
         code_chunks = chunk_code_lines(decoded, max_chars=max_chars)

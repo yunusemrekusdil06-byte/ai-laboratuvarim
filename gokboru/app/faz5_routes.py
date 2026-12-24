@@ -186,6 +186,44 @@ def process_pdf_slash_command(
     }
 
 
+
+
+def _validate_pdf_attachment(dest: Path, orig_name: str) -> None:
+    """Yüklenen ek PDF dosyasının gerçekten açılabilir, şifresiz ve en az 1 sayfalı olduğunu doğrular."""
+    try:
+        import fitz as _fitz  # type: ignore
+
+        try:
+            with _fitz.open(str(dest)) as _chk_doc:
+                if getattr(_chk_doc, "needs_pass", False):
+                    raise HTTPException(status_code=400, detail=f"Parola korumalı PDF eki birleştirilemez: {orig_name}")
+                if len(_chk_doc) == 0:
+                    raise HTTPException(status_code=400, detail=f"Boş PDF eki (0 sayfa): {orig_name}")
+            return
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Bozuk veya okunamayan PDF eki ({orig_name}): {exc}") from exc
+    except ImportError:
+        pass
+
+    try:
+        from pypdf import PdfReader as _PdfReader  # type: ignore
+
+        try:
+            reader = _PdfReader(str(dest))
+            if getattr(reader, "is_encrypted", False):
+                raise HTTPException(status_code=400, detail=f"Parola korumalı PDF eki birleştirilemez: {orig_name}")
+            if len(reader.pages) == 0:
+                raise HTTPException(status_code=400, detail=f"Boş PDF eki (0 sayfa): {orig_name}")
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Bozuk veya okunamayan PDF eki ({orig_name}): {exc}") from exc
+    except ImportError:
+        pass
+
+
 def build_faz5_router(
     reports_dir: Optional[Union[str, Path]] = None,
     media_dir: Optional[Union[str, Path]] = None,
@@ -277,6 +315,8 @@ def build_faz5_router(
 
                 if written < 8 or not first_chunk.startswith(b"%PDF"):
                     raise HTTPException(status_code=400, detail=f"Geçerli bir PDF dosyası değil: {orig_name}")
+
+                _validate_pdf_attachment(dest, orig_name)
 
                 append_specs.append({"path": str(dest), "label": Path(orig_name).stem})
 

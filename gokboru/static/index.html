@@ -1319,6 +1319,10 @@
       });
 
       wrapper.querySelectorAll('pre').forEach(pre => {
+        if (window.GokboruCodeCanvas && typeof window.GokboruCodeCanvas.enhanceCodeBlock === 'function') {
+          window.GokboruCodeCanvas.enhanceCodeBlock(pre);
+          return;
+        }
         const codeEl = pre.querySelector('code');
         const codeText = codeEl ? codeEl.textContent : pre.textContent;
         const container = document.createElement('div');
@@ -3346,6 +3350,7 @@
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
   <script src="/static/gb_utils.js?v=1"></script>
+  <script src="/static/code_canvas.js?v=1"></script>
   <script src="/static/pdf_studio.js?v=14"></script>
   <script src="/static/live_charts.js?v=13"></script>
   <script src="/static/workspace_reports.js?v=12"></script>
