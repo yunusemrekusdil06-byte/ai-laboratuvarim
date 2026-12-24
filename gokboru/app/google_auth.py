@@ -59,10 +59,11 @@ def _get_session_secret() -> bytes:
 
 
 def _get_oauth_config() -> Dict[str, str]:
-    client_id = (os.environ.get("GOOGLE_OAUTH_CLIENT_ID") or "").strip()
-    client_secret = (os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET") or "").strip()
+    client_id = (os.environ.get("GOOGLE_OAUTH_CLIENT_ID") or os.environ.get("GOOGLE_CLIENT_ID") or "").strip()
+    client_secret = (os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET") or os.environ.get("GOOGLE_CLIENT_SECRET") or "").strip()
     redirect_uri = (
         os.environ.get("GOOGLE_OAUTH_REDIRECT_URI")
+        or os.environ.get("GOOGLE_REDIRECT_URI")
         or ("https://gokboru-ai.onrender.com/auth/callback" if os.environ.get("RENDER") else "http://localhost:8000/auth/callback")
     ).strip()
     return {

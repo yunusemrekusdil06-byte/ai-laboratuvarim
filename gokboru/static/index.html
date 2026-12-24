@@ -103,7 +103,7 @@
 <body class="bg-obsidian text-zinc-100 font-sans antialiased h-[100dvh] w-full overflow-hidden selection:bg-sky-400/30 selection:text-sky-100">
 
   <!-- Açılış Ekranı -->
-  <div id="splashScreen" onclick="dismissSplash()"
+  <div id="splashScreen" style="z-index:9999;background:#080a0f;" onclick="dismissSplash()"
     class="fixed inset-0 z-[100] bg-obsidian flex flex-col items-center justify-center cursor-pointer transition-opacity duration-500">
     <canvas id="splashMatrixCanvas" class="absolute inset-0 w-full h-full opacity-50 pointer-events-none"></canvas>
     <div class="relative z-10 flex flex-col items-center text-center px-6 space-y-4">
@@ -595,7 +595,7 @@
       <div class="px-5 pt-2.5 flex items-center gap-2 border-b border-white/[0.07] overflow-x-auto shrink-0">
         <button id="tabBtnProfile" onclick="switchSettingsTab('profile')" class="px-3.5 py-2 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap">Çekirdek Profil</button>
         <button id="tabBtnMemories" onclick="switchSettingsTab('memories')" class="px-3.5 py-2 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap">Öğrenilen Hafıza</button>
-        <button id="tabBtnLessons" onclick="switchSettingsTab('lessons')" class="hidden px-3.5 py-2 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap" aria-hidden="true"></button>
+        <button id="tabBtnLessons" style="display:none" onclick="switchSettingsTab('lessons')" class="hidden" aria-hidden="true"></button>
         <button id="tabBtnSecurity" onclick="switchSettingsTab('security')" class="px-3.5 py-2 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap">Hesap &amp; PIN</button>
         <button id="tabBtnBackup" onclick="switchSettingsTab('backup')" class="px-3.5 py-2 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap">Yedekle &amp; Aktar</button>
       </div>
@@ -3333,8 +3333,22 @@
     }
 
     async function submitQuickNotePage(notebookId) {
-      const nbId = notebookId || state.activeNotebookId || (state.notebooks[0] && state.notebooks[0].id);
-      if (!nbId) { showToast('Önce sol menüden bir not defteri oluşturun.', 'error'); return; }
+      let nbId = notebookId || state.activeNotebookId || (state.notebooks[0] && state.notebooks[0].id);
+      if (!nbId) {
+        try {
+          const created = await apiFetch('/api/notebooks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: 'Genel Notlar', description: 'Otomatik oluşturulan not defteri', is_shared: false, profile_id: state.activeProfileId }),
+          });
+          nbId = created && created.id;
+          if (nbId) {
+            state.activeNotebookId = nbId;
+            await loadNotebooks();
+          }
+        } catch (err) { showToast(err.message || 'Not defteri oluşturulamadı.', 'error'); return; }
+      }
+      if (!nbId) { showToast('Not defteri oluşturulamadı.', 'error'); return; }
       const titleEl = document.getElementById('quickNoteTitle');
       const contentEl = document.getElementById('quickNoteContent');
       const title = (titleEl?.value || '').trim();

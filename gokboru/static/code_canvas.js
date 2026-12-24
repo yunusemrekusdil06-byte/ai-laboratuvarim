@@ -126,14 +126,16 @@
 
     modal = document.createElement('div');
     modal.id = MODAL_ID;
-    modal.className = 'hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5';
+    modal.className = 'hidden fixed inset-0 flex items-center justify-center p-2 sm:p-5 gb-code-canvas-modal';
+    modal.style.zIndex = '9998';
+    modal.style.backgroundColor = 'rgba(2, 6, 14, 0.86)';
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-label', 'Gökbörü Kod Canvas Görüntüleyici');
 
     modal.innerHTML = `
-      <div class="w-full max-w-5xl h-[88vh] bg-[#0B0F17] border border-white/15 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-zinc-100">
-        <div class="px-4 py-3 bg-[#111726] border-b border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div id="gbCodeCanvasDialog" style="height:88vh;background:#0b0f17;border:1px solid rgba(255,255,255,0.16);" class="w-full max-w-5xl rounded-2xl shadow-2xl flex flex-col overflow-hidden text-zinc-100">
+        <div style="background:#111726;" class="px-4 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div class="flex items-center gap-2.5 min-w-0">
             <span id="gbCodeCanvasLangBadge" class="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/30 text-sky-300 font-mono text-[11px] uppercase font-semibold">KOD</span>
             <span id="gbCodeCanvasTitle" class="text-xs font-mono text-zinc-200 truncate">gokboru_kod.txt</span>
@@ -146,8 +148,8 @@
             <button type="button" id="gbCodeCanvasCloseBtn" class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-red-500/20 border border-white/10 text-xs text-zinc-300 hover:text-red-200 transition-colors" title="Kapat (Esc)">✕</button>
           </div>
         </div>
-        <div id="gbCodeCanvasBody" class="flex-1 overflow-auto bg-[#06090F] font-mono text-xs leading-6 flex">
-          <div id="gbCodeCanvasGutter" class="select-none text-right pr-3 pl-3 py-4 text-zinc-600 bg-[#0A0E17] border-r border-white/[0.07] shrink-0"></div>
+        <div id="gbCodeCanvasBody" style="background:#06090f;" class="flex-1 overflow-auto font-mono text-xs leading-6 flex">
+          <div id="gbCodeCanvasGutter" style="background:#0a0e17;" class="select-none text-right pr-3 pl-3 py-4 text-zinc-600 border-r border-white/[0.07] shrink-0"></div>
           <pre id="gbCodeCanvasPre" class="flex-1 m-0 p-4 text-zinc-100 whitespace-pre overflow-x-auto"><code id="gbCodeCanvasCode"></code></pre>
         </div>
       </div>
@@ -253,7 +255,7 @@
     container.setAttribute('data-gb-code-collapsed', shouldCollapse ? '1' : '0');
 
     const header = document.createElement('div');
-    header.className = 'flex items-center justify-between gap-2 px-3.5 py-2 bg-[#101521] border-b border-white/[0.07] gb-no-select select-none';
+    header.className = 'flex items-center justify-between gap-2 px-3.5 py-2 gb-code-header border-b border-white/[0.07] gb-no-select select-none';
 
     const leftGroup = document.createElement('div');
     leftGroup.className = 'flex items-center gap-2 min-w-0';
@@ -300,7 +302,8 @@
     header.appendChild(btnGroup);
 
     const bodyWrap = document.createElement('div');
-    bodyWrap.className = shouldCollapse ? 'relative max-h-[116px] overflow-hidden' : 'relative';
+    bodyWrap.className = shouldCollapse ? 'relative overflow-hidden gb-code-collapsed' : 'relative';
+    if (shouldCollapse) bodyWrap.style.maxHeight = '116px';
     bodyWrap.setAttribute('data-gb-code-body', '1');
 
     pre.className = 'p-3.5 overflow-x-auto text-xs font-mono leading-6 text-zinc-200 m-0';
@@ -309,7 +312,7 @@
 
     if (shouldCollapse) {
       const fade = document.createElement('div');
-      fade.className = 'pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#06080c] via-[#06080c]/85 to-transparent';
+      fade.className = 'pointer-events-none absolute inset-x-0 bottom-0 h-12 gb-code-fade';
       fade.setAttribute('data-gb-code-fade', '1');
       bodyWrap.appendChild(fade);
     }
@@ -319,7 +322,7 @@
 
     if (shouldCollapse) {
       const footer = document.createElement('div');
-      footer.className = 'px-3.5 py-1.5 bg-[#0B0F18] border-t border-white/[0.06] flex items-center justify-between text-[11px] text-zinc-400 gb-no-select select-none';
+      footer.className = 'px-3.5 py-1.5 gb-code-footer border-t border-white/[0.06] flex items-center justify-between text-[11px] text-zinc-400 gb-no-select select-none';
       footer.setAttribute('data-gb-code-footer', '1');
 
       const hint = document.createElement('span');
@@ -361,7 +364,7 @@
         toggleBtn.textContent = 'Daralt';
       } else {
         card.setAttribute('data-gb-code-collapsed', '1');
-        if (body) body.className = 'relative max-h-[116px] overflow-hidden';
+        if (body) body.className = 'relative gb-code-collapsed overflow-hidden';
         if (fade) fade.classList.remove('hidden');
         toggleBtn.textContent = 'Genişlet';
       }

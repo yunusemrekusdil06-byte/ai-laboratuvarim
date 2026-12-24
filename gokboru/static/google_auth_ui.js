@@ -68,6 +68,11 @@
       btn.className = 'w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-sky-500/20 border border-white/[0.1] hover:border-sky-400/35 text-[11px] font-medium text-zinc-100 transition-colors';
       btn.textContent = 'G • Google ile Giriş Yap';
       host.appendChild(btn);
+    } else {
+      const hint = document.createElement('div');
+      hint.className = 'w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/[0.08] text-[10.5px] text-zinc-400';
+      hint.textContent = 'G • Google Girişi (Kurulum Bekliyor)';
+      host.appendChild(hint);
     }
   }
 

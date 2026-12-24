@@ -232,3 +232,51 @@ a {
     -webkit-overflow-scrolling: touch;
   }
 }
+
+/* =========================================================================
+   CANLI DENETİM DÜZELTMELERİ: Opak @ Menüsü, Kod Canvas & Çekmece Cilası
+   ========================================================================= */
+#gokboruMentionPluginMenu,
+.gb-mention-menu {
+  background: #0d121d !important;
+  border: 1px solid rgba(56, 189, 248, 0.36) !important;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.9) !important;
+  z-index: 9999 !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+#gokboruMentionPluginMenu button {
+  background: transparent;
+}
+
+#gokboruMentionPluginMenu button:hover,
+#gokboruMentionPluginMenu button[aria-selected="true"] {
+  background: rgba(56, 189, 248, 0.18) !important;
+}
+
+#gbCodeCanvasModal,
+.gb-code-canvas-modal {
+  background: rgba(2, 6, 14, 0.88) !important;
+  z-index: 9998 !important;
+  backdrop-filter: blur(10px);
+}
+
+.gb-code-collapsed {
+  max-height: 116px !important;
+  overflow: hidden !important;
+}
+
+#workspaceDrawer .flex.items-center.gap-1\.5 {
+  flex-wrap: wrap;
+}
+
+/* Kalıcı Semantik Bileşen Sınıfları (Zero Missing Static Tailwind Gate) */
+.gb-code-header { background: #101521 !important; }
+.gb-code-footer { background: #0b0f18 !important; }
+.gb-code-fade { background: linear-gradient(to top, #06080c 0%, rgba(6, 8, 12, 0.85) 55%, transparent 100%) !important; }
+.max-w-\[80\%\] { max-width: 80%; }
+.max-w-\[82\%\] { max-width: 82%; }
+.max-w-\[88\%\] { max-width: 88%; }
+.max-w-\[90\%\] { max-width: 90%; }
+.max-w-\[calc\(100vw-2rem\)\] { max-width: calc(100vw - 2rem); }

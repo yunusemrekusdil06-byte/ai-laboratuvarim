@@ -38,7 +38,13 @@
     if (menu) return menu;
     menu = document.createElement('div');
     menu.id = MENU_ID;
-    menu.className = 'hidden fixed z-[65] w-72 sm:w-80 max-h-72 overflow-y-auto rounded-2xl bg-[#101522] border border-sky-400/25 shadow-2xl p-1.5 text-zinc-100';
+    menu.className = 'hidden fixed rounded-2xl p-1.5 text-zinc-100 gb-mention-menu';
+    menu.style.zIndex = '9999';
+    menu.style.backgroundColor = '#0d121d';
+    menu.style.border = '1px solid rgba(56, 189, 248, 0.35)';
+    menu.style.boxShadow = '0 22px 54px rgba(0, 0, 0, 0.88)';
+    menu.style.maxHeight = '288px';
+    menu.style.overflowY = 'auto';
     menu.setAttribute('role', 'listbox');
     menu.setAttribute('aria-label', 'Gökbörü @ Eklentileri');
     document.body.appendChild(menu);
@@ -86,7 +92,7 @@
     menu.innerHTML = '';
 
     const hdr = document.createElement('div');
-    hdr.className = 'px-2.5 py-1 text-[10px] font-mono uppercase tracking-[0.16em] text-sky-300/80 border-b border-white/[0.06] mb-1';
+    hdr.className = 'px-2.5 py-1 text-[10px] font-mono uppercase tracking-widest text-sky-300/80 border-b border-white/[0.06] mb-1';
     hdr.textContent = '@ Eklenti ve Modlar';
     menu.appendChild(hdr);
 
@@ -129,9 +135,17 @@
       btn.appendChild(iconSpan);
       btn.appendChild(textWrap);
 
-      btn.addEventListener('mousedown', (ev) => {
+      const pickItem = (ev) => {
         ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
         insertPlugin(item.tag);
+      };
+      btn.addEventListener('pointerdown', pickItem);
+      btn.addEventListener('mousedown', pickItem);
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
       });
       menu.appendChild(btn);
     });

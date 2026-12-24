@@ -102,6 +102,11 @@ def detect_econ_template(
         low,
     ):
         return "welfare_tax"
+    if re.search(
+        r"(?:\bcournot\b|\bkurno\b|\bnash\b|\bne[şs]\s+deng|tepki\s+e[ğg]ri|\bd[üu]opol\b|oyun\s+teorisi\s+deng)",
+        low,
+    ):
+        return "cournot_nash"
     return None
 
 
@@ -206,6 +211,11 @@ def extract_template_params(template_id: str, user_message: str) -> Dict[str, An
         styles = extract_custom_style_directives(user_message)
         k_val = _num_after(user_message, r"(?:k\s*=|e[ğg]rilik)", 2.4, 1.3, 5.0)
         return {"k": k_val, "gini_color": styles.get("gini_color", "#6366F1")}
+    if template_id == "cournot_nash":
+        a_val = _num_after(user_message, r"(?:\ba\s*=|talep\s+kesi[şs]im)", 120.0, 40.0, 500.0)
+        b_val = _num_after(user_message, r"(?:\bb\s*=|e[ğg]im)", 2.0, 0.5, 10.0)
+        c_val = _num_after(user_message, r"(?:\bc\s*=|mc\s*=|marjinal\s+maliyet)", 30.0, 0.0, a_val * 0.7)
+        return {"a": a_val, "b": b_val, "c": c_val}
     raise ValueError(f"Bilinmeyen şablon: {template_id}")
 
 
@@ -430,6 +440,37 @@ def verify_template_with_sympy(template_id: str, params: Dict[str, Any]) -> Dict
         if not (0.0 < gini < 1.0):
             raise AssertionError("Lorenz/Gini SymPy integral doğrulaması başarısız!")
         return {"verified": True, "gini": round(gini, 4), "k": round(float(k), 2)}
+
+    if template_id == "cournot_nash":
+        q1, q2 = sp.symbols("q1 q2", positive=True)
+        a_v, b_v, c_v = sp.Float(params["a"]), sp.Float(params["b"]), sp.Float(params["c"])
+        P = a_v - b_v * (q1 + q2)
+        pi1 = (P - c_v) * q1
+        pi2 = (P - c_v) * q2
+        foc1 = sp.diff(pi1, q1)
+        foc2 = sp.diff(pi2, q2)
+        soc1 = float(sp.diff(pi1, q1, 2))
+        soc2 = float(sp.diff(pi2, q2, 2))
+        sol = sp.solve([foc1, foc2], (q1, q2), dict=True)
+        if not sol:
+            raise AssertionError("Cournot-Nash SymPy çözümü bulunamadı!")
+        q1_s = float(sol[0][q1])
+        q2_s = float(sol[0][q2])
+        p_s = float(P.subs({q1: q1_s, q2: q2_s}))
+        pi_s = float(pi1.subs({q1: q1_s, q2: q2_s}))
+        q_monop = float((a_v - c_v) / (2.0 * b_v))
+        q_comp = float((a_v - c_v) / b_v)
+        if not (q1_s > 0 and q2_s > 0 and p_s > float(c_v) and soc1 < 0 and soc2 < 0 and q_monop < q_comp):
+            raise AssertionError("Cournot-Nash SymPy kâr maksimizasyonu/stabilite doğrulaması başarısız!")
+        return {
+            "verified": True,
+            "q1_star": round(q1_s, 2),
+            "q2_star": round(q2_s, 2),
+            "P_star": round(p_s, 2),
+            "pi_star": round(pi_s, 2),
+            "q_monop": round(q_monop, 2),
+            "q_comp": round(q_comp, 2),
+        }
 
     raise ValueError(f"Bilinmeyen şablon: {template_id}")
 
@@ -796,6 +837,42 @@ def build_template_matplotlib_code(template_id: str, params: Dict[str, Any], pro
             "ax.set_title('Lorenz Eğrisi ve Gini Gelir Eşitsizliği Katsayısı', fontsize=13.0, fontweight='bold', color='#0F172A', pad=12)\n"
             "ax.legend(loc='upper left', frameon=True, facecolor='#F8FAFC', edgecolor='#CBD5E1', fontsize=8.8)\n"
             f"print('KATMAN-1 SYMPY DOĞRULANDI: Lorenz & Gini | k={k_val}, Gini={gini_val}')\n"
+        )
+
+    if template_id == "cournot_nash":
+        a_v, b_v, c_v = params["a"], params["b"], params["c"]
+        q1_s, q2_s = proof["q1_star"], proof["q2_star"]
+        p_s, pi_s = proof["P_star"], proof["pi_star"]
+        q_m, q_c = proof["q_monop"], proof["q_comp"]
+        return (
+            "import numpy as np\nimport matplotlib.pyplot as plt\n"
+            "plt.rcParams.update({'font.family': 'DejaVu Sans', 'axes.edgecolor': '#334155', 'axes.linewidth': 1.15})\n"
+            "fig, ax = plt.subplots(figsize=(7.8, 6.2), dpi=180, facecolor='#FFFFFF')\n"
+            "ax.set_facecolor('#FFFFFF')\n"
+            "ax.spines['top'].set_visible(False)\nax.spines['right'].set_visible(False)\n"
+            "ax.grid(True, linestyle=':', linewidth=0.65, color='#CBD5E1', alpha=0.85)\n"
+            f"q_m, q_c = {q_m}, {q_c}\n"
+            f"q1_s, q2_s = {q1_s}, {q2_s}\n"
+            "q1_for_r1 = np.linspace(0.0, q_m, 250)\n"
+            "q2_r1 = np.maximum(0.0, 2.0 * (q_m - q1_for_r1))\n"
+            "q1_for_r2 = np.linspace(0.0, q_c, 250)\n"
+            "q2_r2 = np.maximum(0.0, q_m - 0.5 * q1_for_r2)\n"
+            "ax.plot(q1_for_r1, q2_r1, color='#2563EB', lw=2.8, label=f'Firma 1 Tepki Eğrisi R₁(Q₂): Q₁ = {q_m:.1f} − 0.5 Q₂')\n"
+            "ax.plot(q1_for_r2, q2_r2, color='#DC2626', lw=2.8, label=f'Firma 2 Tepki Eğrisi R₂(Q₁): Q₂ = {q_m:.1f} − 0.5 Q₁')\n"
+            "ax.plot([q1_s, q1_s], [0, q2_s], linestyle='--', color='#64748B', lw=1.2)\n"
+            "ax.plot([0, q1_s], [q2_s, q2_s], linestyle='--', color='#64748B', lw=1.2)\n"
+            "ax.scatter([q1_s], [q2_s], color='#059669', s=95, zorder=6, edgecolor='#FFFFFF', linewidth=1.6, label=f'Cournot-Nash Dengesi E*({q1_s:.1f}, {q2_s:.1f})')\n"
+            f"ax.annotate('Nash Dengesi E*\\nQ₁* = {q1_s:.1f}, Q₂* = {q2_s:.1f}\\nP* = {p_s:.1f} | π* = {pi_s:.0f}', xy=(q1_s, q2_s), xytext=(q_c * 0.52, q_c * 0.56), fontsize=9.5, fontweight='bold', color='#0F172A', bbox=dict(boxstyle='round,pad=0.4', facecolor='#F0FDF4', edgecolor='#059669', lw=1.2, alpha=0.96), arrowprops=dict(arrowstyle='->', color='#059669', lw=1.5, connectionstyle='arc3,rad=-0.12'))\n"
+            "ax.text(q_m, -q_c * 0.045, f'{q_m:.1f}', ha='center', va='top', fontsize=8.5, color='#2563EB', fontweight='bold')\n"
+            "ax.text(q_c, -q_c * 0.045, f'{q_c:.1f}', ha='center', va='top', fontsize=8.5, color='#DC2626', fontweight='bold')\n"
+            "ax.text(-q_c * 0.03, q_m, f'{q_m:.1f}', ha='right', va='center', fontsize=8.5, color='#DC2626', fontweight='bold')\n"
+            "ax.text(-q_c * 0.03, q_c, f'{q_c:.1f}', ha='right', va='center', fontsize=8.5, color='#2563EB', fontweight='bold')\n"
+            "ax.set_xlim(0, q_c * 1.12)\nax.set_ylim(0, q_c * 1.12)\n"
+            "ax.set_xlabel('Firma 1 Üretim Miktarı (Q₁)', fontsize=11.5, fontweight='bold', color='#1E293B', labelpad=12)\n"
+            "ax.set_ylabel('Firma 2 Üretim Miktarı (Q₂)', fontsize=11.5, fontweight='bold', color='#1E293B', labelpad=12)\n"
+            f"ax.set_title('Cournot Düopolü — Tepki Eğrileri ve Nash Dengesi (P={a_v:.0f}−{b_v:.0f}Q, MC={c_v:.0f})', fontsize=12.0, fontweight='bold', color='#0F172A', pad=12)\n"
+            "ax.legend(loc='upper right', frameon=True, facecolor='#F8FAFC', edgecolor='#CBD5E1', fontsize=8.5)\n"
+            f"print('KATMAN-1 SYMPY DOĞRULANDI: Cournot-Nash | Q1*={q1_s}, Q2*={q2_s}, P*={p_s}, pi*={pi_s}')\n"
         )
 
     raise ValueError(f"Bilinmeyen şablon: {template_id}")
