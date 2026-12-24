@@ -406,19 +406,23 @@ def transcribe_audio_hybrid(
     errors: List[str] = []
     result: Dict[str, str] = {}
 
-    # 1) ElevenLabs Scribe v2 (sert <=8.0 sn)
+    # 1) ElevenLabs Scribe v2 (çoklu anahtar dönüşümlü, sert <=8.0 sn)
     if el_list:
-        rem = total_deadline - time.perf_counter()
-        if rem >= 1.0:
+        for el_key in el_list:
+            rem = total_deadline - time.perf_counter()
+            if rem < 1.0:
+                break
             try:
                 result = stt_elevenlabs.transcribe(
                     audio_bytes=audio_bytes,
                     filename=safe_fn,
                     mime_type=clean_mime,
-                    api_key=el_list[0],
+                    api_key=el_key,
                     language=language,
                     timeout_s=min(_PROVIDER_TIMEOUT_S, rem),
                 )
+                if result:
+                    break
             except Exception as exc:
                 errors.append(f"elevenlabs: {exc}")
 

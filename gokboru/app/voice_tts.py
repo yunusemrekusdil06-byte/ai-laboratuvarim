@@ -151,6 +151,8 @@ def _get_tts_env() -> Dict[str, str]:
     for k in (
         "CARTESIA_API_KEY",
         "ELEVENLABS_API_KEY",
+        "GEMINI_API_KEY",
+        "GROQ_API_KEY",
         "CARTESIA_VOICE_ALMILLA",
         "CARTESIA_VOICE_BORA",
         "ELEVENLABS_VOICE_ALMILLA",
@@ -158,9 +160,17 @@ def _get_tts_env() -> Dict[str, str]:
     ):
         if not merged.get(k) and os.environ.get(k):
             merged[k] = os.environ[k]
-    el_raw = (merged.get("ELEVENLABS_API_KEY") or "").strip()
-    if el_raw.lower().startswith("sk_") and not el_raw.startswith("sk_"):
-        merged["ELEVENLABS_API_KEY"] = "sk_" + el_raw[3:]
+    for secret_k in ("ELEVENLABS_API_KEY", "CARTESIA_API_KEY"):
+        raw_val = (merged.get(secret_k) or "").strip()
+        if raw_val:
+            parts = []
+            for item in raw_val.split(","):
+                tok = item.strip()
+                if tok.lower().startswith("sk_") and not tok.startswith("sk_"):
+                    tok = "sk_" + tok[3:]
+                if tok:
+                    parts.append(tok)
+            merged[secret_k] = ",".join(parts)
     return merged
 
 
@@ -360,9 +370,10 @@ def split_tts_stream_chunks(clean_text: str, first_max: int = 135, next_max: int
 
 
 def _is_auth_or_quota_http_error(code: int, detail: str) -> bool:
-    if code in (401, 402, 403):
+    if code in (401, 402, 403, 429):
         return True
-    if code == 400 and ("invalid_api_key" in detail or "authentication_error" in detail):
+    low = (detail or "").lower()
+    if code == 400 and ("invalid_api_key" in low or "authentication_error" in low or "quota" in low):
         return True
     return False
 
@@ -597,11 +608,12 @@ async def stream_tts_mp3_with_meta(text: str, voice_key: str = "almila") -> Tupl
     first_stream_it: Optional[AsyncIterator[bytes]] = None
     first_pkt: bytes = b""
 
-    for eng_id, cd_key, req_obj in (
-        (f"cartesia/{CARTESIA_MODEL_ID}", "cartesia", _build_cartesia_request(first_chunk_text, spec, env, model_id=CARTESIA_MODEL_ID)),
-        (f"cartesia/{CARTESIA_FALLBACK_MODEL_ID}", "cartesia", _build_cartesia_request(first_chunk_text, spec, env, model_id=CARTESIA_FALLBACK_MODEL_ID)),
-        (f"elevenlabs/{ELEVENLABS_MODEL_ID}", "elevenlabs", _build_elevenlabs_request(first_chunk_text, spec, env)),
+    for eng_id, cd_key, req_builder in (
+        (f"cartesia/{CARTESIA_MODEL_ID}", "cartesia", lambda: _build_cartesia_request(first_chunk_text, spec, env, model_id=CARTESIA_MODEL_ID)),
+        (f"cartesia/{CARTESIA_FALLBACK_MODEL_ID}", "cartesia", lambda: _build_cartesia_request(first_chunk_text, spec, env, model_id=CARTESIA_FALLBACK_MODEL_ID)),
+        (f"elevenlabs/{ELEVENLABS_MODEL_ID}", "elevenlabs", lambda: _build_elevenlabs_request(first_chunk_text, spec, env)),
     ):
+        req_obj = req_builder()
         if req_obj is None:
             continue
         ait = _stream_http_request_mp3(req_obj, eng_id, cd_key).__aiter__()
