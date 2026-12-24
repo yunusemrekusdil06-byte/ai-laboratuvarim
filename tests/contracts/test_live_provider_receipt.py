@@ -192,3 +192,76 @@ urllib.request.build_opener = lambda *args: FakeOpener()
     result=m.validate_kun(r.returncode,r.stdout,CONFIG)
     assert result["status"] == ("PASS" if configured else "NOT_ACCEPTED")
     assert result["report"]["requests"] == int(configured)
+
+
+def test_diagnostic_staged_dry_run(tmp_path):
+    stage_fixture(tmp_path)
+    m.kun_preflight(tmp_path, CONFIG, diagnostic=True)
+
+
+@pytest.mark.parametrize("case,stage,finish,status,success", [
+    ("length","stream_started","length",200,False),
+    ("error","stream_started","none",200,False),
+    ("incomplete","stream_started","none",200,False),
+    ("invalid","stream_started","none",200,False),
+    ("timeout","open_timeout","none",None,False),
+    ("429","http_error","none",429,False),
+    ("pass","stream_started","stop",200,True),
+])
+def test_actual_diagnostic_classification(tmp_path,case,stage,finish,status,success):
+    stage_fixture(tmp_path)
+    harness = """
+import io, json, urllib.request, urllib.error
+case = """+repr(case)+"""
+class Response(io.BytesIO):
+    status = 200
+class FakeOpener:
+    def open(self, req, timeout):
+        payload = json.loads(req.data)
+        assert payload["model"] == "nvidia/nemotron-3.5-super-vl:free"
+        assert payload["max_tokens"] == 128
+        if case == "timeout":
+            raise urllib.error.URLError(TimeoutError("SYNTHETIC_PRIVATE"))
+        if case == "429":
+            raise urllib.error.HTTPError(req.full_url,429,"SYNTHETIC_PRIVATE",{},io.BytesIO(b"SYNTHETIC_PRIVATE"))
+        chunks = {
+            "length": b'data: {"choices":[{"delta":{"reasoning":"SYNTHETIC_PRIVATE"},"finish_reason":"length"}]}\\n',
+            "error": b'data: {"error":{"message":"SYNTHETIC_PRIVATE"}}\\n',
+            "incomplete": b'data: {"choices":[{"delta":{"content":"4"}}]}\\n',
+            "invalid": b'data: SYNTHETIC_PRIVATE\\n',
+            "pass": b'data: {"choices":[{"delta":{"content":"4"},"finish_reason":"stop"}]}\\n',
+        }
+        return Response(chunks[case])
+urllib.request.build_opener = lambda *args: FakeOpener()
+"""
+    env={"HOME":str(tmp_path),"PATH":m.os.defpath,"LANG":"C.UTF-8","OPENROUTER_API_KEY":"SYNTHETIC_PRIVATE"}
+    r=m.command([sys.executable,"-I","-S","-B","-c",harness+m.KUN_DIAG_CODE,str(tmp_path),"--live"],cwd=tmp_path,env=env)
+    result=m.validate_kun_diagnostic(r.returncode,r.stdout,CONFIG)
+    meta=result["diagnostic"]
+    assert (meta["stage"],meta["finish"],meta["http_status"]) == (stage,finish,status)
+    assert result["report"]["requests"]==1
+    assert (result["status"]=="PASS") is success
+    assert b"SYNTHETIC_PRIVATE" not in r.stdout
+    if case=="error": assert meta["sse_error"]
+    if case=="invalid": assert meta["invalid_frame"]
+    if case=="incomplete": assert meta["eof"] and meta["content_seen"]
+    if case=="length": assert not meta["eof"]
+
+
+def test_diagnostic_history_and_no_replay():
+    previous=kun_history()+[
+        {"id":8023202791,"body":m.KUN_MARK+"\nSTARTED"},
+        {"id":8023206106,"body":m.KUN_MARK+"\n"+m.KUN_PRIOR_RESULT}]
+    with patch.object(m,"github",return_value=[previous]):
+        m.check_kun_diagnostic_unused()
+    for records in [previous[:-1],previous+[{"body":m.KUN_DIAG_MARK+"\nSTARTED"}]]:
+        with patch.object(m,"github",return_value=[records]):
+            with pytest.raises(ValueError): m.check_kun_diagnostic_unused()
+
+
+def test_diagnostic_rejects_arbitrary_payload():
+    meta=dict(stage="stream_started",http_status=200,finish="stop",**{k:False for k in m.DIAG_BOOL})
+    assert m.validate_diagnostic(meta,1)==meta
+    with pytest.raises(ValueError): m.validate_diagnostic(meta,0)
+    with pytest.raises(ValueError): m.validate_diagnostic(dict(meta,finish="SYNTHETIC_PRIVATE"),1)
+    with pytest.raises(ValueError): m.validate_diagnostic(dict(meta,message="SYNTHETIC_PRIVATE"),1)
