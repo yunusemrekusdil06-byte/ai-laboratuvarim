@@ -41,3 +41,15 @@ until live acceptance and integrated smoke results exist.
 
 Do not merge main or rescue/v1-clean. Stop the target Codespace when no
 longer needed; this host did not start it and its current state is unknown.
+
+## Application recheck (no app code changes)
+
+`review/chat-pipeline-acceptance` head 326d600c675b564d9d8d9d36158f27e81174bf27
+is 25 commits ahead of provider-acceptance; all 17 changed-file blobs match
+the existing isolated local copy. Test session ran with cleared environment,
+temporary HOME, and no production credentials. Initial full suite: 378 pass,
+22 fail (Node not found in deliberately restricted PATH), one Starlette warning,
+exit 1. Re-run the 22 affected UI tests with explicit Node v24.24.0 bin path:
+22 pass, exit 0. Thus 400 distinct cases passed across two runs; not a single
+400-pass exit-0 run. No live model/API acceptance, no CI or exact full-tree
+checkout equivalence claimed. Issue #22 remained open without results.
