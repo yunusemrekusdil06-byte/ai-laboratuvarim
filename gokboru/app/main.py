@@ -27,6 +27,7 @@ import json
 import queue
 import threading
 import sqlite3
+import os
 import sys
 import time
 import uuid
@@ -65,7 +66,7 @@ from app.db import (
     VALID_MEMORY_STATUSES,
     validate_profile_id,
 )
-from app.db_guard import resolve_safe_db_path
+from app.db_guard import is_test_or_audit_context, resolve_safe_db_path
 from app.manifest_builder import PLATFORM_VERSION, build_manifest_dict
 from app.providers import (
     ModelRouter,
@@ -1516,7 +1517,11 @@ def create_app(
     return api
 
 
-app = create_app()
+app = (
+    create_app(db=DatabaseManager(":memory:"))
+    if (is_test_or_audit_context() and not os.environ.get("GOKBORU_DB_PATH"))
+    else create_app()
+)
 
 
 # =============================================================================

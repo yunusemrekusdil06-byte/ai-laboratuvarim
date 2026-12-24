@@ -1,6 +1,6 @@
 # GÖKBÖRÜ AI — Mühendislik Veri Defteri (Tek Sayfalık Yaşayan Özet)
 
-**Son Güncelleme:** 2026-12-20T00:44:46+03:00 | **Toplam Kayıt:** 24
+**Son Güncelleme:** 2026-12-20T00:44:46+03:00 | **Toplam Kayıt:** 25
 
 > Her yeni faza ve her yeni projeye (ör. EconChess) başlarken bu sayfa okunur; aynı hatalar tekrarlanmaz.
 
@@ -30,6 +30,7 @@
 22. **[Faz 1]** Test, CI ve denetim baglamlarinda uretim gokboru.db/WAL/SHM yollarina erisim db_guard.py ile mekanik olarak engellenir; Python 3.11+ uyumu icin f-string ifadelerinde ters egik cizgi kullanilmaz.
 23. **[Otonom Mimari v1.0]** Tum otonom isciler (Jules/Gemini/ChatGPT) yalnizca [TASK BRIDGE] Issue sozlesmesiyle izole inceleme dalina PR acar; gokboru-gate.yml (ast_guard + db_guard + pytest) yesil olmadan merge edilmez.
 24. **[Faz 2]** blue_team_audit.py izole denetim modunda GOKBORU_DB_PATH + db_guard zorunlu kılar ve SQLite'i salt-okunur (mode=ro) acar; canli 8001 denetimi uretim DB'sine dokunmadan kosar.
+25. **[Faz 3-7 Sprint]** Tum Gemini cagrilari yalnizca x-goog-api-key basligi kullanir (401/403/429/503 ayri); scripts/wal_guard.py eksik DB'yi sahte basari saymaz; ses/hafiza/SymPy/JS/API sozlesme testleri CI'da zorunludur.
 
 ## 2. Olay ve Hata Günlüğü
 
