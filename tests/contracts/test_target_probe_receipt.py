@@ -15,6 +15,11 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(r.parse("process", 0,
             b"exit: PID_CANARY_PASS_ONLY\ntimeout: PID_CANARY_PASS_ONLY\n")["exit"], 0)
 
+    def test_detailed_failures_are_sanitized_and_cannot_pass(self):
+        for status in r.SANDBOX_STATUSES - {"CANARY_PASS_ONLY"}:
+            self.assertEqual(r.parse("sandbox", 1, status.encode())["status"], status)
+            self.assertEqual(r.parse("sandbox", 0, status.encode())["status"], "INVALID_RESULT")
+
     def test_untrusted_output_is_not_forwarded(self):
         for code, data in [(0, b"NOT_VERIFIED"), (1, b"CANARY_PASS_ONLY"),
                            (0, b"CANARY_PASS_ONLY\nsecret"), (1, b"x"*513)]:
@@ -47,7 +52,7 @@ class ReceiptTests(unittest.TestCase):
             run.assert_not_called()
 
     def test_receipt_checked(self):
-        report = {"version": 1, "base": r.BASE, "live_model_authorized": False,
+        report = {"version": 2, "base": r.BASE, "live_model_authorized": False,
                   "sandbox": {"status": "NOT_RUN", "exit": None},
                   "process": {"status": "NOT_RUN", "exit": None}}
         def fake(args, **kwargs):
