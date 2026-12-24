@@ -20,7 +20,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from scripts import quota_probe
+from scripts import quota_probe, codex_isolation
 from scripts.approved_task_dispatch import dispatch_once
 from scripts.gemini_handoff import canonical, digest, strict_object, MAX_BODY
 from scripts.task_bridge import BridgeError, CODEX_ENV, REPO, gh_api
@@ -107,6 +107,8 @@ def bounded_answer(path):
 
 
 def codex_worker(model, payload):
+    if not codex_isolation.live_worker_allowed():
+        raise BridgeError("live isolation not accepted")
     if model != MODEL:
         raise BridgeError("model forbidden")
     task = strict_object(payload)
@@ -170,6 +172,8 @@ def run(number, approval, state_dir):
         # Receipt precedes any dispatch, including quota-blocked jobs.
         post("STARTED")
         try:
+            if not codex_isolation.live_worker_allowed():
+                raise BridgeError("live isolation not accepted")
             snapshot = fresh_openai()
             base = clean_head()
         except (OSError, ValueError, TypeError, KeyError, TimeoutError, subprocess.SubprocessError, BridgeError):
