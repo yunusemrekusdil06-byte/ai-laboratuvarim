@@ -14,7 +14,8 @@ def run_once(ledger, nonce, snapshot, *, now, actual_base):
     """
     job = ledger.reserve(nonce, snapshot, now=now, actual_base=actual_base)
     if job is None:
-        return ledger.state(nonce) or "missing"
+        state = ledger.state(nonce)
+        return "already_passed" if state == "passed" else (state or "missing")
 
     task = job["task"]
     response = canonical({
