@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+description: "Gökbörü AI otonom mühendislik köprüsü ve dal yönetim protokolü."
+---
 # GÖKBÖRÜ AI — Otonom Mühendislik Köprüsü Protokolü (v1.0)
 
 **Amaç:** Yunus Bey sınav haftasındayken veya Codespaces kapalıyken dahi Gökbörü AI (`yunusemrekusdil06-byte/ai-laboratuvarim`) deposunda sıfır ek ücretle, güvenli ve mekanik denetimli otonom geliştirme yürütmek.
