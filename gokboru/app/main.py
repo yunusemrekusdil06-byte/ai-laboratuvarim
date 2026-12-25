@@ -1603,6 +1603,9 @@ def create_app(
         )
         return {"id": job_id, "status": "queued"}
 
+    from gokboru.app.v2_wiring_router import router as _v2_wiring_router
+    api.include_router(_v2_wiring_router)
+
     return api
 
 

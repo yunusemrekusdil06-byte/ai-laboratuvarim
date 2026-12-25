@@ -1,0 +1,265 @@
+/* Gökbörü AI — Flagship UI Polish v2 (gokboru/static/flagship_ui_v2.css)
+ * Gemini / Claude / ChatGPT düzeyinde sakin, yüksek kontrastlı, ferah ve sıfır-taşmalı arayüz.
+ * %100 Yerel Vanilla CSS — harici CDN/font yok.
+ */
+
+/* 1. Sakin Obsidyen Zemin ve Zarif Kenar Çubuğu Hiyerarşisi */
+body {
+  background: radial-gradient(1200px 640px at 58% 18%, rgba(56, 189, 248, 0.06), transparent 62%),
+              #090d16 !important;
+  color: #f1f5f9;
+  font-variant-numeric: tabular-nums;
+  overflow-x: clip;
+}
+
+#sidebar {
+  background-color: #0c111c !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.065) !important;
+}
+
+/* Gürültülü parlak camgöbeği çerçeveleri sakin, seçkin yüzeylere çek */
+#sidebar button,
+#sidebar a {
+  border-color: rgba(255, 255, 255, 0.07) !important;
+  background-color: rgba(255, 255, 255, 0.025) !important;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
+}
+
+#sidebar button:hover,
+#sidebar a:hover {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+}
+
+#sidebar button[aria-current="page"],
+#sidebar .active-notebook-pill {
+  background-color: rgba(56, 189, 248, 0.11) !important;
+  border-color: rgba(56, 189, 248, 0.34) !important;
+}
+
+/* 2. Üst Çubuk (Minimal, Sakin, Yüksek Kontrast) */
+header {
+  background-color: rgba(9, 13, 22, 0.78) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+/* 3. Mobil & Masaüstü Mesaj Kutusu (Kesilme & Hayalet Scrollbar Düzeltmesi) */
+#composerBox {
+  background: rgba(17, 24, 39, 0.92) !important;
+  border: 1px solid rgba(148, 163, 184, 0.18) !important;
+  border-radius: 26px !important;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  padding: 6px 8px !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease !important;
+}
+
+#composerBox:focus-within {
+  border-color: rgba(56, 189, 248, 0.55) !important;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.52), 0 0 0 3px rgba(56, 189, 248, 0.12) !important;
+}
+
+#composerNormalRow {
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+#messageInput {
+  min-height: 44px !important;
+  max-height: 180px !important;
+  padding: 10px 6px !important;
+  line-height: 1.45 !important;
+  font-size: 15px !important;
+  overflow-y: hidden !important;
+  color: #f8fafc !important;
+}
+
+#messageInput::placeholder {
+  color: #94a3b8 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+#uploadBtn,
+#micBtn,
+#sendBtn {
+  min-width: 44px !important;
+  min-height: 44px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 999px !important;
+}
+
+#sendBtn {
+  background: linear-gradient(135deg, #38bdf8, #0284c7) !important;
+  color: #04131f !important;
+  box-shadow: 0 4px 16px rgba(56, 189, 248, 0.28) !important;
+}
+
+/* 4. Boş Durum Karşılama Kahramanı & Hızlı Başlangıç Kartları (Gemini/Claude Dengesi) */
+.gb-hero-v2 {
+  min-height: calc(100dvh - 230px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px 32px 16px;
+  max-width: 780px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.gb-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+.gb-hero-title {
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+  background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  margin: 0 0 10px 0;
+}
+
+.gb-hero-sub {
+  font-size: 14.5px;
+  color: #94a3b8;
+  max-width: 520px;
+  line-height: 1.55;
+  margin: 0 0 28px 0;
+}
+
+.gb-starter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  max-width: 680px;
+}
+
+.gb-starter-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(17, 24, 39, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  color: #f1f5f9;
+  cursor: pointer;
+  min-height: 44px;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.gb-starter-card:hover {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(56, 189, 248, 0.42);
+  transform: translateY(-1px);
+}
+
+.gb-starter-card-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.gb-starter-card-desc {
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 1.4;
+}
+
+/* 5. Blok II Yayın Kalitesinde Vektörel Grafik & Sürgü Kartı */
+.gb-chart-v2-card {
+  background: #0f1624;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 18px;
+  padding: 16px;
+  margin: 14px 0;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.gb-chart-v2-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.gb-chart-v2-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.gb-chart-v2-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+/* 6. Komut Paleti Modalı (Ctrl/Cmd+K) */
+.gb-cmd-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(6px);
+  z-index: 90;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px 16px 16px;
+}
+
+.gb-cmd-dialog {
+  width: 100%;
+  max-width: 520px;
+  background: #111827;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 18px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  .gb-hero-v2 {
+    min-height: calc(100dvh - 200px);
+    padding: 16px 12px 24px 12px;
+  }
+  .gb-starter-grid {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .gb-starter-card {
+    padding: 12px 14px;
+  }
+  #messageInput {
+    font-size: 14.5px !important;
+  }
+}
