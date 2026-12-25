@@ -38,7 +38,7 @@ def test_faz74_canvas_sandbox_guard_and_csp():
     assert validate_iframe_sandbox("allow-scripts allow-top-navigation") is False
     assert validate_iframe_sandbox("") is False
 
-    clean_html = "&lt;div id=&#39;app&#39;&gt;&lt;h1&gt;IS-LM Simülatörü&lt;/h1&gt;&lt;script&gt;const x = 1 + 2;&lt;/script&gt;&lt;/div&gt;"
+    clean_html = "<div id='app'><h1>IS-LM Simülatörü</h1><script>const x = 1 + 2;</script></div>"
     assert audit_canvas_html(clean_html).safe is True
 
     malicious_html = (
@@ -55,7 +55,7 @@ def test_faz74_canvas_sandbox_guard_and_csp():
     )
     assert STRICT_CANVAS_CSP in wrapped
     assert "https://cdn.example" not in wrapped
-    assert "&lt;title&gt;İktisat &lt;Test&gt;&lt;/title&gt;" in wrapped
+    assert "<title>İktisat &lt;Test&gt;</title>" in wrapped
 
 
 # ---------------------------------------------------------------------------
@@ -190,5 +190,5 @@ def test_faz78_extended_30_edge_regression_suite():
     assert is_safe_math_expression("__import__('os').system('id')") is False
 
     # 29–30: Canvas güvenlik taraması (2 senaryo)
-    assert audit_canvas_html("&lt;script&gt;localStorage.getItem('token')&lt;/script&gt;").safe is False
-    assert audit_canvas_html("&lt;a href=&#39;javascript:alert(1)&#39;&gt;tıkla&lt;/a&gt;").safe is False
+    assert audit_canvas_html("<script>localStorage.getItem('token')</script>").safe is False
+    assert audit_canvas_html("<a href='javascript:alert(1)'>tıkla</a>").safe is False

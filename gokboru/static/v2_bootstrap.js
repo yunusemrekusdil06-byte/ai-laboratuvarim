@@ -6,88 +6,88 @@
  * - Akıllı mesaj kutusu yüksekliği ve mobil placeholder koruması
  */
 (function (root) {
-  &quot;use strict&quot;;
+  "use strict";
 
   var STARTERS = [
     {
-      title: &quot;IS-LM &amp; Arz-Talep Grafiği&quot;,
-      desc: &quot;Sürgülerle canlı oynanabilen vektörel iktisat grafiği çiz&quot;,
-      prompt: &quot;IS-LM eğrisini çiz ve para politikası şokunun faiz dengesine etkisini göster.&quot;,
+      title: "IS-LM & Arz-Talep Grafiği",
+      desc: "Sürgülerle canlı oynanabilen vektörel iktisat grafiği çiz",
+      prompt: "IS-LM eğrisini çiz ve para politikası şokunun faiz dengesine etkisini göster.",
     },
     {
-      title: &quot;Akademik Literatür Tara&quot;,
-      desc: &quot;OpenAlex ve doğrulanmış atıflarla konu sentezi yap&quot;,
-      prompt: &quot;Enflasyon beklentileri ve merkez bankası kredibilitesi üzerine güncel akademik bulguları özetle.&quot;,
+      title: "Akademik Literatür Tara",
+      desc: "OpenAlex ve doğrulanmış atıflarla konu sentezi yap",
+      prompt: "Enflasyon beklentileri ve merkez bankası kredibilitesi üzerine güncel akademik bulguları özetle.",
     },
     {
-      title: &quot;Makro Veri &amp; Reel Analiz&quot;,
-      desc: &quot;TCMB, TÜİK ve Fisher denklemiyle nominal-reel ayrımı yap&quot;,
-      prompt: &quot;TCMB politika faizi ve TÜFE enflasyonu üzerinden kesin Fisher reel faiz hesabını yorumla.&quot;,
+      title: "Makro Veri & Reel Analiz",
+      desc: "TCMB, TÜİK ve Fisher denklemiyle nominal-reel ayrımı yap",
+      prompt: "TCMB politika faizi ve TÜFE enflasyonu üzerinden kesin Fisher reel faiz hesabını yorumla.",
     },
     {
-      title: &quot;Kod &amp; Sistem Mimarisi&quot;,
-      desc: &quot;Güvenli, test edilmiş Python/JS kodu ve akış şeması üret&quot;,
-      prompt: &quot;FastAPI için kayan pencere hız sınırlayıcı yaz ve çalışma akışını şemayla göster.&quot;,
+      title: "Kod & Sistem Mimarisi",
+      desc: "Güvenli, test edilmiş Python/JS kodu ve akış şeması üret",
+      prompt: "FastAPI için kayan pencere hız sınırlayıcı yaz ve çalışma akışını şemayla göster.",
     },
   ];
 
   function applyMobilePlaceholder() {
-    var inp = document.getElementById(&quot;messageInput&quot;);
+    var inp = document.getElementById("messageInput");
     if (!inp) return;
-    if (window.innerWidth &lt;= 480) {
-      inp.setAttribute(&quot;placeholder&quot;, &quot;GÖKBÖRÜ&#39;ye sor...&quot;);
+    if (window.innerWidth <= 480) {
+      inp.setAttribute("placeholder", "GÖKBÖRÜ'ye sor...");
     } else {
-      inp.setAttribute(&quot;placeholder&quot;, &quot;GÖKBÖRÜ&#39;ye sor ya da detaylı analiz iste...&quot;);
+      inp.setAttribute("placeholder", "GÖKBÖRÜ'ye sor ya da detaylı analiz iste...");
     }
   }
 
   function enhanceWelcomeHero() {
-    var inner = document.getElementById(&quot;messagesInner&quot;);
+    var inner = document.getElementById("messagesInner");
     if (!inner) return;
-    var h1 = inner.querySelector(&quot;h1&quot;);
-    if (!h1 || inner.querySelector(&quot;.gb-hero-v2&quot;)) return;
-    if (inner.querySelector(&quot;.msg-row, [data-msg-id]&quot;)) return;
+    var h1 = inner.querySelector("h1");
+    if (!h1 || inner.querySelector(".gb-hero-v2")) return;
+    if (inner.querySelector(".msg-row, [data-msg-id]")) return;
 
-    var greetingText = (h1.textContent || &quot;İyi günler&quot;).trim();
-    var wrap = document.createElement(&quot;div&quot;);
-    wrap.className = &quot;gb-hero-v2 gb-no-select&quot;;
+    var greetingText = (h1.textContent || "İyi günler").trim();
+    var wrap = document.createElement("div");
+    wrap.className = "gb-hero-v2 gb-no-select";
 
-    var badge = document.createElement(&quot;div&quot;);
-    badge.className = &quot;gb-hero-badge&quot;;
-    badge.textContent = &quot;GÖKBÖRÜ AI • ANALİTİK ZEKA&quot;;
+    var badge = document.createElement("div");
+    badge.className = "gb-hero-badge";
+    badge.textContent = "GÖKBÖRÜ AI • ANALİTİK ZEKA";
 
-    var title = document.createElement(&quot;h1&quot;);
-    title.className = &quot;gb-hero-title&quot;;
+    var title = document.createElement("h1");
+    title.className = "gb-hero-title";
     title.textContent = greetingText;
 
-    var sub = document.createElement(&quot;p&quot;);
-    sub.className = &quot;gb-hero-sub&quot;;
-    sub.textContent = &quot;İktisat, akademik araştırma, etkileşimli vektörel grafik ve güvenli kod analizi için hazır.&quot;;
+    var sub = document.createElement("p");
+    sub.className = "gb-hero-sub";
+    sub.textContent = "İktisat, akademik araştırma, etkileşimli vektörel grafik ve güvenli kod analizi için hazır.";
 
-    var grid = document.createElement(&quot;div&quot;);
-    grid.className = &quot;gb-starter-grid&quot;;
+    var grid = document.createElement("div");
+    grid.className = "gb-starter-grid";
 
     STARTERS.forEach(function (item) {
-      var btn = document.createElement(&quot;button&quot;);
-      btn.type = &quot;button&quot;;
-      btn.className = &quot;gb-starter-card&quot;;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "gb-starter-card";
 
-      var t = document.createElement(&quot;span&quot;);
-      t.className = &quot;gb-starter-card-title&quot;;
+      var t = document.createElement("span");
+      t.className = "gb-starter-card-title";
       t.textContent = item.title;
 
-      var d = document.createElement(&quot;span&quot;);
-      d.className = &quot;gb-starter-card-desc&quot;;
+      var d = document.createElement("span");
+      d.className = "gb-starter-card-desc";
       d.textContent = item.desc;
 
       btn.appendChild(t);
       btn.appendChild(d);
-      btn.addEventListener(&quot;click&quot;, function () {
-        var inp = document.getElementById(&quot;messageInput&quot;);
+      btn.addEventListener("click", function () {
+        var inp = document.getElementById("messageInput");
         if (!inp) return;
         inp.value = item.prompt;
         inp.focus();
-        inp.dispatchEvent(new Event(&quot;input&quot;, { bubbles: true }));
+        inp.dispatchEvent(new Event("input", { bubbles: true }));
       });
       grid.appendChild(btn);
     });
@@ -97,92 +97,92 @@
     wrap.appendChild(sub);
     wrap.appendChild(grid);
 
-    inner.textContent = &quot;&quot;;
+    inner.textContent = "";
     inner.appendChild(wrap);
   }
 
   function wireComposerAutoHeight() {
-    var inp = document.getElementById(&quot;messageInput&quot;);
+    var inp = document.getElementById("messageInput");
     if (!inp || !root.GokboruComposerV2) return;
-    inp.addEventListener(&quot;input&quot;, function () {
-      inp.style.height = &quot;auto&quot;;
+    inp.addEventListener("input", function () {
+      inp.style.height = "auto";
       var h = root.GokboruComposerV2.computeTextareaHeight(inp.scrollHeight, 44, 180);
-      inp.style.height = h + &quot;px&quot;;
-      inp.style.overflowY = h &gt;= 180 ? &quot;auto&quot; : &quot;hidden&quot;;
+      inp.style.height = h + "px";
+      inp.style.overflowY = h >= 180 ? "auto" : "hidden";
     });
   }
 
   function wireCommandPalette() {
     if (!root.GokboruWorkspaceUIV2) return;
-    document.addEventListener(&quot;keydown&quot;, function (ev) {
+    document.addEventListener("keydown", function (ev) {
       var action = root.GokboruWorkspaceUIV2.resolveShortcut({
         key: ev.key,
         ctrlKey: ev.ctrlKey,
         metaKey: ev.metaKey,
         shiftKey: ev.shiftKey,
-        targetTag: ev.target &amp;&amp; ev.target.tagName ? ev.target.tagName : &quot;&quot;,
-        isContentEditable: Boolean(ev.target &amp;&amp; ev.target.isContentEditable),
+        targetTag: ev.target && ev.target.tagName ? ev.target.tagName : "",
+        isContentEditable: Boolean(ev.target && ev.target.isContentEditable),
       });
-      if (action === &quot;toggle_command_palette&quot;) {
+      if (action === "toggle_command_palette") {
         ev.preventDefault();
-        var existing = document.getElementById(&quot;gbCmdPaletteV2&quot;);
+        var existing = document.getElementById("gbCmdPaletteV2");
         if (existing) {
           existing.remove();
           return;
         }
-        var bd = document.createElement(&quot;div&quot;);
-        bd.id = &quot;gbCmdPaletteV2&quot;;
-        bd.className = &quot;gb-cmd-backdrop&quot;;
-        bd.addEventListener(&quot;click&quot;, function (e) {
+        var bd = document.createElement("div");
+        bd.id = "gbCmdPaletteV2";
+        bd.className = "gb-cmd-backdrop";
+        bd.addEventListener("click", function (e) {
           if (e.target === bd) bd.remove();
         });
-        var dlg = document.createElement(&quot;div&quot;);
-        dlg.className = &quot;gb-cmd-dialog&quot;;
-        dlg.setAttribute(&quot;role&quot;, &quot;dialog&quot;);
-        dlg.setAttribute(&quot;aria-label&quot;, &quot;Hızlı Komut Paleti&quot;);
+        var dlg = document.createElement("div");
+        dlg.className = "gb-cmd-dialog";
+        dlg.setAttribute("role", "dialog");
+        dlg.setAttribute("aria-label", "Hızlı Komut Paleti");
 
-        var search = document.createElement(&quot;input&quot;);
-        search.type = &quot;text&quot;;
-        search.placeholder = &quot;Komut ara... (ör. grafik, yeni sohbet, rapor)&quot;;
+        var search = document.createElement("input");
+        search.type = "text";
+        search.placeholder = "Komut ara... (ör. grafik, yeni sohbet, rapor)";
         search.style.cssText =
-          &quot;width:100%;padding:14px 16px;background:transparent;border:none;border-bottom:1px solid rgba(148,163,184,0.18);color:#f8fafc;font-size:14px;outline:none;&quot;;
-        var listEl = document.createElement(&quot;div&quot;);
-        listEl.style.cssText = &quot;padding:8px;max-height:280px;overflow-y:auto;&quot;;
+          "width:100%;padding:14px 16px;background:transparent;border:none;border-bottom:1px solid rgba(148,163,184,0.18);color:#f8fafc;font-size:14px;outline:none;";
+        var listEl = document.createElement("div");
+        listEl.style.cssText = "padding:8px;max-height:280px;overflow-y:auto;";
 
         var cmds = STARTERS.map(function (s, idx) {
-          return { id: &quot;starter-&quot; + idx, label: s.title, keywords: s.desc, prompt: s.prompt };
+          return { id: "starter-" + idx, label: s.title, keywords: s.desc, prompt: s.prompt };
         });
 
         function renderList(q) {
-          listEl.textContent = &quot;&quot;;
+          listEl.textContent = "";
           var filtered = root.GokboruWorkspaceUIV2.filterCommands(q, cmds);
           filtered.forEach(function (c) {
-            var itemBtn = document.createElement(&quot;button&quot;);
-            itemBtn.type = &quot;button&quot;;
+            var itemBtn = document.createElement("button");
+            itemBtn.type = "button";
             itemBtn.style.cssText =
-              &quot;width:100%;text-align:left;padding:10px 12px;border-radius:10px;background:transparent;border:none;color:#f1f5f9;cursor:pointer;display:block;font-size:13.5px;&quot;;
-            itemBtn.textContent = c.label + &quot; — &quot; + c.keywords;
-            itemBtn.addEventListener(&quot;click&quot;, function () {
+              "width:100%;text-align:left;padding:10px 12px;border-radius:10px;background:transparent;border:none;color:#f1f5f9;cursor:pointer;display:block;font-size:13.5px;";
+            itemBtn.textContent = c.label + " — " + c.keywords;
+            itemBtn.addEventListener("click", function () {
               bd.remove();
-              var inp = document.getElementById(&quot;messageInput&quot;);
+              var inp = document.getElementById("messageInput");
               if (inp) {
                 inp.value = c.prompt;
                 inp.focus();
-                inp.dispatchEvent(new Event(&quot;input&quot;, { bubbles: true }));
+                inp.dispatchEvent(new Event("input", { bubbles: true }));
               }
             });
             listEl.appendChild(itemBtn);
           });
         }
-        search.addEventListener(&quot;input&quot;, function () { renderList(search.value); });
+        search.addEventListener("input", function () { renderList(search.value); });
         dlg.appendChild(search);
         dlg.appendChild(listEl);
         bd.appendChild(dlg);
         document.body.appendChild(bd);
-        renderList(&quot;&quot;);
+        renderList("");
         search.focus();
-      } else if (action === &quot;close_active_overlay&quot;) {
-        var openPal = document.getElementById(&quot;gbCmdPaletteV2&quot;);
+      } else if (action === "close_active_overlay") {
+        var openPal = document.getElementById("gbCmdPaletteV2");
         if (openPal) openPal.remove();
       }
     });
@@ -190,26 +190,26 @@
 
   function boot() {
     applyMobilePlaceholder();
-    window.addEventListener(&quot;resize&quot;, applyMobilePlaceholder);
-    if (root.GokboruComposerV2 &amp;&amp; root.GokboruComposerV2.bindVisualViewportKeyboardOffset) {
+    window.addEventListener("resize", applyMobilePlaceholder);
+    if (root.GokboruComposerV2 && root.GokboruComposerV2.bindVisualViewportKeyboardOffset) {
       root.GokboruComposerV2.bindVisualViewportKeyboardOffset(document, window);
     }
     wireComposerAutoHeight();
     wireCommandPalette();
     enhanceWelcomeHero();
 
-    var inner = document.getElementById(&quot;messagesInner&quot;);
-    if (inner &amp;&amp; typeof MutationObserver !== &quot;undefined&quot;) {
+    var inner = document.getElementById("messagesInner");
+    if (inner && typeof MutationObserver !== "undefined") {
       var obs = new MutationObserver(function () { enhanceWelcomeHero(); });
       obs.observe(inner, { childList: true });
     }
   }
 
-  if (document.readyState === &quot;loading&quot;) {
-    document.addEventListener(&quot;DOMContentLoaded&quot;, boot);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
   } else {
     boot();
   }
 
   root.GokboruV2Bootstrap = { boot: boot, enhanceWelcomeHero: enhanceWelcomeHero };
-})(typeof globalThis !== &quot;undefined&quot; ? globalThis : this);
+})(typeof globalThis !== "undefined" ? globalThis : this);

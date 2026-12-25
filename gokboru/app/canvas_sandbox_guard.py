@@ -87,7 +87,7 @@ def wrap_safe_canvas_document(raw_html: str, title: str = "Gökbörü Canvas") -
     cleaned = _BASE_TAG_RE.sub("", cleaned)
     cleaned = _META_CSP_RE.sub("", cleaned)
 
-    csp_meta = f'&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;{STRICT_CANVAS_CSP}&quot;&gt;'
+    csp_meta = f'<meta http-equiv="Content-Security-Policy" content="{STRICT_CANVAS_CSP}">'
     safe_title = html_lib.escape((title or "Gökbörü Canvas").strip()[:80])
 
     if re.search(r"<\s*head\b[^>]*>", cleaned, re.IGNORECASE):

@@ -12,9 +12,9 @@ import re
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence
 
-_SCRIPT_TAG_RE = re.compile(r"<script\b[^>]*>.*?&lt;/script&gt;", re.IGNORECASE | re.DOTALL)
+_SCRIPT_TAG_RE = re.compile(r"<script\b[^>]*>.*?</script>", re.IGNORECASE | re.DOTALL)
 _EVENT_ATTR_RE = re.compile(r"\s+on[a-z]+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>]+)", re.IGNORECASE)
-_FOREIGN_OBJ_RE = re.compile(r"<foreignObject\b[^>]*>.*?&lt;/foreignObject&gt;", re.IGNORECASE | re.DOTALL)
+_FOREIGN_OBJ_RE = re.compile(r"<foreignObject\b[^>]*>.*?</foreignObject>", re.IGNORECASE | re.DOTALL)
 _JS_HREF_RE = re.compile(r"(?:xlink:)?href\s*=\s*[\"']\s*javascript:[^\"']*[\"']", re.IGNORECASE)
 
 
@@ -28,7 +28,7 @@ class SanitizedPdfChart:
 
 
 def sanitize_client_svg(raw_svg: str) -> str:
-    """İstemciden gelen SVG'den &lt;script&gt;, on*=, javascript: ve &lt;foreignObject&gt; temizler."""
+    """İstemciden gelen SVG'den <script>, on*=, javascript: ve <foreignObject> temizler."""
     txt = (raw_svg or "").strip()
     if "<svg" not in txt.lower():
         return ""
