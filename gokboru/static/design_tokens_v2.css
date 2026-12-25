@@ -1,0 +1,142 @@
+/* Blok V Kritik Mobil/UX Tasarım Tokenları & İskeleti (Faz 81, 82, 83)
+ * %100 Yerel Vanilla CSS — Harici CDN/Font yok, 100dvh, safe-area-inset, WCAG AA, 44px dokunma hedefi.
+ */
+
+:root {
+  /* Faz 81: Koyu Tema (Varsayılan — WCAG AA >= 4.5:1) */
+  --gb-bg-base: #0b0f17;
+  --gb-bg-surface: #121826;
+  --gb-bg-elevated: #1a2234;
+  --gb-border-subtle: #2b354b;
+  --gb-text-primary: #f1f5f9;
+  --gb-text-secondary: #cbd5e1;
+  --gb-text-muted: #94a3b8;
+  --gb-accent-primary: #38bdf8;
+  --gb-accent-strong: #0284c7;
+  --gb-accent-text: #04131f;
+  --gb-status-ok: #34d399;
+  --gb-status-warn: #fbbf24;
+  --gb-status-err: #f87171;
+
+  /* Sistem Yerel Tipografi (Sıfır Harici CDN) */
+  --gb-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --gb-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --gb-font-size-body: clamp(0.9375rem, 0.9rem + 0.2vw, 1rem);
+  --gb-line-height-body: 1.6;
+
+  /* Faz 82 & 83: Akışkan Boşluk, 100dvh & 44px Dokunma Hedefi */
+  --gb-touch-min: 44px;
+  --gb-radius-sm: 8px;
+  --gb-radius-md: 12px;
+  --gb-radius-lg: 16px;
+  --gb-safe-top: env(safe-area-inset-top, 0px);
+  --gb-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --gb-safe-left: env(safe-area-inset-left, 0px);
+  --gb-safe-right: env(safe-area-inset-right, 0px);
+  --gb-keyboard-offset: 0px;
+}
+
+[data-theme="light"] {
+  --gb-bg-base: #f8fafc;
+  --gb-bg-surface: #ffffff;
+  --gb-bg-elevated: #f1f5f9;
+  --gb-border-subtle: #cbd5e1;
+  --gb-text-primary: #0f172a;
+  --gb-text-secondary: #334155;
+  --gb-text-muted: #475569;
+  --gb-accent-primary: #0369a1;
+  --gb-accent-strong: #075985;
+  --gb-accent-text: #ffffff;
+  --gb-status-ok: #047857;
+  --gb-status-warn: #b45309;
+  --gb-status-err: #b91c1c;
+}
+
+/* Faz 82: 100dvh Mobil İskelet ve Sıfır Yatay Taşma */
+.gb-app-shell-v2 {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-height: 100dvh;
+  width: 100%;
+  overflow-x: clip;
+  background-color: var(--gb-bg-base);
+  color: var(--gb-text-primary);
+  font-family: var(--gb-font-sans);
+  font-size: var(--gb-font-size-body);
+  line-height: var(--gb-line-height-body);
+  padding-top: var(--gb-safe-top);
+  padding-left: var(--gb-safe-left);
+  padding-right: var(--gb-safe-right);
+}
+
+.gb-numeric-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.gb-composer-dock-v2 {
+  position: sticky;
+  bottom: var(--gb-keyboard-offset);
+  background-color: var(--gb-bg-surface);
+  border-top: 1px solid var(--gb-border-subtle);
+  padding: 10px 12px calc(10px + var(--gb-safe-bottom)) 12px;
+  z-index: 20;
+}
+
+/* Faz 83: 44px Dokunma Hedefi & Klavye Odak Halkası */
+.gb-touch-target {
+  min-width: var(--gb-touch-min);
+  min-height: var(--gb-touch-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--gb-radius-sm);
+  cursor: pointer;
+}
+
+.gb-touch-target:focus-visible,
+.gb-app-shell-v2 button:focus-visible,
+.gb-app-shell-v2 textarea:focus-visible,
+.gb-app-shell-v2 a:focus-visible {
+  outline: 2px solid var(--gb-accent-primary);
+  outline-offset: 2px;
+}
+
+/* Faz 94: Mobil Tablo & Grafik Yatay Kaydırma Koruması */
+.gb-scroll-x-guard {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--gb-radius-md);
+}
+
+.gb-jump-bottom-pill {
+  position: sticky;
+  bottom: 12px;
+  margin-inline: auto;
+  min-height: var(--gb-touch-min);
+  padding: 0 16px;
+  border-radius: 999px;
+  background-color: var(--gb-accent-primary);
+  color: var(--gb-accent-text);
+  border: none;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .gb-desktop-only {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gb-app-shell-v2 *,
+  .gb-app-shell-v2 *::before,
+  .gb-app-shell-v2 *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
