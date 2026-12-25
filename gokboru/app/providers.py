@@ -25,8 +25,20 @@ import urllib.request
 
 try:
     from app.http_client import open_pooled_stream
+    from app.quota_guard import GLOBAL_CIRCUIT_BREAKER, GLOBAL_QUOTA_GUARD
+    from app.router_welfare import (
+        estimate_prompt_tokens,
+        rank_candidates_by_welfare,
+        resolve_effective_tier,
+    )
 except ImportError:
     from http_client import open_pooled_stream  # type: ignore
+    from quota_guard import GLOBAL_CIRCUIT_BREAKER, GLOBAL_QUOTA_GUARD  # type: ignore
+    from router_welfare import (  # type: ignore
+        estimate_prompt_tokens,
+        rank_candidates_by_welfare,
+        resolve_effective_tier,
+    )
 import uuid
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -165,9 +177,9 @@ DEFAULT_MODEL_CHAINS: Dict[str, Dict[str, List[str]]] = {
         "kun": ["openai/gpt-oss-120b"],
     },
     "openrouter": {
-        "yalin": ["openrouter/free"],
-        "alaz": ["openrouter/free"],
-        "kun": ["openrouter/free"],
+        "yalin": ["z-ai/glm-5.3:free", "nvidia/nemotron-3.5-super-vl:free"],
+        "alaz": ["z-ai/glm-5.3:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-super-vl:free"],
+        "kun": ["nvidia/nemotron-3-ultra-550b-a55b:free", "z-ai/glm-5.3:free", "nvidia/nemotron-3.5-super-vl:free"],
     },
     "bilge": {
         "yalin": ["bilge-gemma3-9b-it", "bilge-gemma3-27b-it", "bilge-27b"],
@@ -1135,8 +1147,21 @@ class ModelRouter:
         if not chain:
             raise RuntimeError("Aktif yapay zekâ sağlayıcısı bulunamadı. Lütfen .env anahtarlarını kontrol edin.")
 
+        est_tokens = estimate_prompt_tokens(messages, max_output_tokens=max_tokens)
+        welfare_ranked, welfare_skipped = rank_candidates_by_welfare(
+            chain,
+            requested_tier=resolved_tier,
+            task_type=task_type,
+            est_tokens=est_tokens,
+            quota_guard=GLOBAL_QUOTA_GUARD,
+            circuit_breaker=GLOBAL_CIRCUIT_BREAKER,
+        )
+        welfare_by_pair = {f"{c.provider}/{c.model}": c for c in welfare_ranked}
+        if welfare_ranked and not (model_override and model_override.strip().lower() != "auto"):
+            chain = [(c.provider, c.model) for c in welfare_ranked]
+
         primary_pair = f"{chain[0][0]}/{chain[0][1]}"
-        skipped_snapshot = list(self.last_skipped_candidates)
+        skipped_snapshot = list(self.last_skipped_candidates) + list(welfare_skipped)
         errors: List[str] = []
         for idx, (pid, model_name) in enumerate(chain):
             prov = self.providers[pid]
@@ -1146,6 +1171,9 @@ class ModelRouter:
             yield ("model", f"{pid}/{model_name}")
 
             emitted_token = False
+            cb_key = f"{pid}/{model_name}"
+            t_req = time.monotonic()
+            first_token_ttft: Optional[float] = None
             try:
                 use_atts = attachments if (prov.supports_vision or prov.supports_pdf) else None
                 for ev, val in prov.stream_chat(
@@ -1163,14 +1191,25 @@ class ModelRouter:
                     max_thought_chars=max_thought_chars,
                 ):
                     if ev == "token":
+                        if not emitted_token:
+                            first_token_ttft = time.monotonic() - t_req
                         emitted_token = True
                     yield (ev, val)
                 if emitted_token:
+                    GLOBAL_QUOTA_GUARD.record_usage(pid, est_tokens)
+                    GLOBAL_CIRCUIT_BREAKER.record_success(cb_key, ttft_sec=first_token_ttft)
+                    eff_tier, tier_downgraded = resolve_effective_tier(resolved_tier, model_name)
+                    wc = welfare_by_pair.get(cb_key)
                     self.last_route_meta = {
                         "provider": pid,
                         "model": model_name,
                         "pretty_model": pretty_model_label(model_name),
                         "tier": resolved_tier,
+                        "requested_tier": resolved_tier,
+                        "resolved_tier": eff_tier,
+                        "tier_downgraded": tier_downgraded,
+                        "welfare_u": wc.welfare_u if wc else None,
+                        "shadow_price": wc.shadow_price if wc else None,
                         "task_type": task_type,
                         "primary_candidate": primary_pair,
                         "fallback_used": fallback_used,
@@ -1180,6 +1219,7 @@ class ModelRouter:
                     yield ("route_meta", dict(self.last_route_meta))
                     return
             except Exception as exc:
+                GLOBAL_CIRCUIT_BREAKER.record_failure(cb_key, str(exc))
                 errors.append(f"{pid}/{model_name}: {exc}")
                 if emitted_token:
                     return

@@ -1,5 +1,5 @@
 {
-  "version": "5.4.0-faz4-kun-no-bypass",
+  "version": "5.5.0-faz51-53-welfare-routing",
   "pretty_names": {
     "gemini-3-flash-preview": "Gemini 3 Flash",
     "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
@@ -7,11 +7,14 @@
     "qwen/qwen3.8-27b": "Qwen 3.8 27B (Groq)",
     "openai/gpt-oss-120b": "GPT-OSS 120B (Groq)",
     "nvidia/nemotron-3.5-super-vl:free": "Nemotron 3.5 Super (OpenRouter)",
-    "openrouter/free": "OpenRouter Free",
     "@cf/meta/llama-3.3-70b-instruct-fp8-fast": "Llama 3.3 70B (Cloudflare)",
     "nvidia/nemotron-3-ultra-550b-a55b": "Nemotron 3 Ultra (550B)",
     "qwen/qwen4-35b-a3b": "Qwen4-35B (NVIDIA)",
-    "bilge-gemma3-27b-it": "BİLGE Gemma3 27B (TÜBİTAK)"
+    "bilge-gemma3-27b-it": "BİLGE Gemma3 27B (TÜBİTAK)",
+    "z-ai/glm-5.3:free": "GLM 5.3 (OpenRouter)",
+    "nvidia/nemotron-3-ultra-550b-a55b:free": "Nemotron 3 Ultra (OpenRouter)",
+    "gemini-3.8-flash": "Gemini 3.8 Flash",
+    "gemini-helium": "Gemini Helium"
   },
   "tiers": {
     "yalin": {
@@ -45,7 +48,7 @@
           ],
           [
             "openrouter",
-            "openrouter/free"
+            "z-ai/glm-5.3:free"
           ],
           [
             "gemini",
