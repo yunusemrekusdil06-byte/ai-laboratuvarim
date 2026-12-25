@@ -22,6 +22,11 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+try:
+    from app.http_client import open_pooled_stream
+except ImportError:
+    from http_client import open_pooled_stream  # type: ignore
 import uuid
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -587,7 +592,7 @@ class GeminiProvider(BaseProvider):
                 t_start = time.monotonic()
 
                 try:
-                    with urllib.request.urlopen(req, timeout=max(12, int(http_timeout_sec))) as resp:
+                    with open_pooled_stream(req.full_url, method=req.get_method(), data=req.data, headers=dict(req.header_items()), read_timeout=max(12, int(http_timeout_sec))) as resp:
                         for raw_line in resp:
                             line = raw_line.decode("utf-8", errors="ignore").strip()
                             if not line.startswith("data:"):
@@ -778,7 +783,7 @@ class OpenAICompatibleProvider(BaseProvider):
                 t_start = time.monotonic()
 
                 try:
-                    with urllib.request.urlopen(req, timeout=max(10, int(http_timeout_sec))) as resp:
+                    with open_pooled_stream(req.full_url, method=req.get_method(), data=req.data, headers=dict(req.header_items()), read_timeout=max(10, int(http_timeout_sec))) as resp:
                         for raw_line in resp:
                             line = raw_line.decode("utf-8", errors="ignore").strip()
                             if not line.startswith("data:"):
@@ -1291,7 +1296,7 @@ def transcribe_audio_groq(
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=45) as resp:
+            with open_pooled_stream(req.full_url, method=req.get_method(), data=req.data, headers=dict(req.header_items()), read_timeout=45) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 return str(data.get("text") or "").strip()
         except urllib.error.HTTPError as exc:

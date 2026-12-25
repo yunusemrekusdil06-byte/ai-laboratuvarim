@@ -29,6 +29,11 @@ import threading
 import time
 import urllib.error
 import urllib.request
+
+try:
+    from app.http_client import open_pooled_stream
+except ImportError:
+    from http_client import open_pooled_stream  # type: ignore
 from typing import Any, AsyncIterator, Dict, List, Optional, Sequence, Tuple
 
 FIRST_BYTE_TIMEOUT_S = 6.0
@@ -448,7 +453,7 @@ async def _stream_http_request_mp3(
 
     def _reader() -> None:
         try:
-            with urllib.request.urlopen(req, timeout=FIRST_BYTE_TIMEOUT_S) as resp:
+            with open_pooled_stream(req.full_url, method=req.get_method(), data=req.data, headers=dict(req.header_items()), read_timeout=FIRST_BYTE_TIMEOUT_S) as resp:
                 first = resp.read(4096)
                 if not first:
                     pkt_q.put(("err", RuntimeError(f"{engine_id} boş ses yanıtı döndü.")))
@@ -496,7 +501,7 @@ def _synth_cloud_chunk_sync(chunk_text: str, spec: Dict[str, str], env: Dict[str
         if c_req is None:
             break
         try:
-            with urllib.request.urlopen(c_req, timeout=FIRST_BYTE_TIMEOUT_S) as resp:
+            with open_pooled_stream(c_req.full_url, method=c_req.get_method(), data=c_req.data, headers=dict(c_req.header_items()), read_timeout=FIRST_BYTE_TIMEOUT_S) as resp:
                 first = resp.read(4096)
                 ttfb_ms = int((time.perf_counter() - t0) * 1000)
                 rest = resp.read()
@@ -520,7 +525,7 @@ def _synth_cloud_chunk_sync(chunk_text: str, spec: Dict[str, str], env: Dict[str
     e_req = _build_elevenlabs_request(chunk_text, spec, env)
     if e_req is not None:
         try:
-            with urllib.request.urlopen(e_req, timeout=FIRST_BYTE_TIMEOUT_S) as resp:
+            with open_pooled_stream(e_req.full_url, method=e_req.get_method(), data=e_req.data, headers=dict(e_req.header_items()), read_timeout=FIRST_BYTE_TIMEOUT_S) as resp:
                 first = resp.read(4096)
                 ttfb_ms = int((time.perf_counter() - t1) * 1000)
                 rest = resp.read()

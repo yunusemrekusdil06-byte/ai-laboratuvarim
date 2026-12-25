@@ -18,6 +18,7 @@ from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 try:
     from app.chart_studio import ChartStudio
+    from app.chat_lock import get_chat_thread_lock
     from app.db import DEFAULT_PROFILE_ID, DatabaseManager, VALID_MEMORY_CATEGORIES
     from app.decision_gate import GeminiDecisionGate
     from app.manifest_builder import render_manifest_prompt
@@ -56,6 +57,7 @@ try:
     from app.web_search import search_web_multi
 except ImportError:
     from chart_studio import ChartStudio
+    from chat_lock import get_chat_thread_lock  # type: ignore
     from db import DEFAULT_PROFILE_ID, DatabaseManager, VALID_MEMORY_CATEGORIES
     from decision_gate import GeminiDecisionGate
     from google_tools import collect_google_academic_context, search_google_books
@@ -1402,6 +1404,55 @@ class GokboruAgent:
         auto_extract_memory: bool = True,
         now: Optional[datetime] = None,
     ) -> Iterator[Tuple[str, Any]]:
+        """Faz 48: chat_id bazlı kilit + kesintide garantili taslak kapanışı (yetim mesaj sonu)."""
+        draft_state: Dict[str, Any] = {"draft_id": None, "finalized": False, "tokens": []}
+        with get_chat_thread_lock(chat_id):
+            try:
+                for ev_type, payload in self._stream_reply_locked(
+                    chat_id=chat_id,
+                    user_message=user_message,
+                    profile_id=profile_id,
+                    notebook_id=notebook_id,
+                    mode=mode,
+                    tier=tier,
+                    model_override=model_override,
+                    location_label=location_label,
+                    auto_extract_memory=auto_extract_memory,
+                    now=now,
+                    _draft_state=draft_state,
+                ):
+                    if ev_type == "token" and payload:
+                        draft_state["tokens"].append(str(payload))
+                    yield (ev_type, payload)
+            finally:
+                did = draft_state.get("draft_id")
+                if did is not None and not draft_state.get("finalized"):
+                    partial_txt = "".join(draft_state.get("tokens") or []).strip()
+                    try:
+                        self.db.finalize_assistant_draft(
+                            int(did),
+                            partial_txt,
+                            status="interrupted",
+                            meta={"interrupted": True},
+                        )
+                        draft_state["finalized"] = True
+                    except Exception:
+                        pass
+
+    def _stream_reply_locked(
+        self,
+        chat_id: int,
+        user_message: str,
+        profile_id: str = DEFAULT_PROFILE_ID,
+        notebook_id: Optional[int] = None,
+        mode: str = "fast",
+        tier: Optional[str] = None,
+        model_override: Optional[str] = None,
+        location_label: Optional[str] = None,
+        auto_extract_memory: bool = True,
+        now: Optional[datetime] = None,
+        _draft_state: Optional[Dict[str, Any]] = None,
+    ) -> Iterator[Tuple[str, Any]]:
         t_start = time.perf_counter()
         chat_row = self.db.get_chat(chat_id, profile_id=profile_id)
         if not chat_row:
@@ -1432,7 +1483,14 @@ class GokboruAgent:
             user_message,
             meta={"mode": clean_mode, "tier": active_tier, "model_override": active_override},
         )
-        yield ("user_saved", {"user_message_id": user_msg_id})
+        draft_msg_id = self.db.add_assistant_draft(
+            chat_id,
+            target_user_message_id=user_msg_id,
+            meta={"mode": clean_mode, "tier": active_tier, "model_override": active_override},
+        )
+        if _draft_state is not None:
+            _draft_state["draft_id"] = draft_msg_id
+        yield ("user_saved", {"user_message_id": user_msg_id, "assistant_draft_id": draft_msg_id})
 
         existing_title = str(chat_row.get("title") or "").strip()
         raw_prefix = re.sub(r"\s+", " ", clean_msg).strip()[:28].lower()
@@ -2065,7 +2123,12 @@ class GokboruAgent:
             "norm_saved": newly_saved_norm,
             "telemetry": telemetry_obj,
         }
-        msg_id = self.db.add_message(chat_id, "assistant", full_reply, meta=meta_obj)
+        meta_obj["target_user_message_id"] = user_msg_id
+        meta_obj["status"] = "completed"
+        self.db.finalize_assistant_draft(draft_msg_id, full_reply, status="completed", meta=meta_obj)
+        msg_id = draft_msg_id
+        if _draft_state is not None:
+            _draft_state["finalized"] = True
 
         if auto_extract_memory and full_reply != "Yanıt üretilemedi." and not newly_saved_norm and not has_docs:
             try:

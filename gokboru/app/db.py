@@ -490,6 +490,11 @@ class DatabaseManager:
 
         if "profile_id" not in self._table_columns(conn, "memories"):
             conn.execute("ALTER TABLE memories ADD COLUMN profile_id TEXT NOT NULL DEFAULT 'yunus'")
+        msg_cols = self._table_columns(conn, "messages")
+        if "status" not in msg_cols:
+            conn.execute("ALTER TABLE messages ADD COLUMN status TEXT NOT NULL DEFAULT 'completed'")
+        if "target_user_message_id" not in msg_cols:
+            conn.execute("ALTER TABLE messages ADD COLUMN target_user_message_id INTEGER")
 
     def _seed_default_users(self) -> None:
         now = _utc_now()
@@ -940,6 +945,70 @@ class DatabaseManager:
             )
             conn.execute("UPDATE chats SET updated_at = ? WHERE id = ?", (now, chat_id))
             return int(cur.lastrowid)
+
+    def add_assistant_draft(
+        self,
+        chat_id: int,
+        target_user_message_id: int,
+        meta: Optional[Dict[str, Any]] = None,
+    ) -> int:
+        """Faz 48: Kullanıcı mesajıyla atomik eşleşen streaming asistan taslak satırı açar."""
+        now = _utc_now()
+        meta_obj = dict(meta or {})
+        meta_obj["status"] = "streaming"
+        meta_obj["target_user_message_id"] = int(target_user_message_id)
+        meta_str = json.dumps(meta_obj, ensure_ascii=False)
+        with self._connect() as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO messages (chat_id, role, content, meta_json, created_at, status, target_user_message_id)
+                VALUES (?, 'assistant', '', ?, ?, 'streaming', ?)
+                """,
+                (chat_id, meta_str, now, int(target_user_message_id)),
+            )
+            conn.execute("UPDATE chats SET updated_at = ? WHERE id = ?", (now, chat_id))
+            return int(cur.lastrowid)
+
+    def finalize_assistant_draft(
+        self,
+        message_id: int,
+        content: str,
+        status: str = "completed",
+        meta: Optional[Dict[str, Any]] = None,
+    ) -> bool:
+        """Faz 48: Streaming taslağını completed veya interrupted olarak kesinleştirir."""
+        safe_status = status if status in ("completed", "interrupted", "streaming") else "completed"
+        safe_content = (content or "").strip()
+        if not safe_content:
+            safe_content = (
+                "Yanıt akışı tamamlanmadan kesildi; tekrar deneyebilirsiniz."
+                if safe_status == "interrupted"
+                else "Yanıt üretilemedi."
+            )
+        now = _utc_now()
+        with self._connect() as conn:
+            row = conn.execute("SELECT chat_id, meta_json, target_user_message_id FROM messages WHERE id = ?", (message_id,)).fetchone()
+            if not row:
+                return False
+            try:
+                merged_meta = json.loads(row["meta_json"] or "{}")
+            except Exception:
+                merged_meta = {}
+            if meta:
+                merged_meta.update(meta)
+            merged_meta["status"] = safe_status
+            if row["target_user_message_id"] is not None:
+                merged_meta["target_user_message_id"] = int(row["target_user_message_id"])
+            conn.execute(
+                """
+                UPDATE messages
+                SET content = ?, meta_json = ?, status = ?
+                WHERE id = ?
+                """,
+                (safe_content, json.dumps(merged_meta, ensure_ascii=False), safe_status, message_id),
+            )
+            conn.execute("UPDATE chats SET updated_at = ? WHERE id = ?", (now, int(row["chat_id"])))
+            return True
 
     def delete_messages_from(
         self,

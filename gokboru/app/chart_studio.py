@@ -1058,7 +1058,15 @@ def inspect_chart_with_vision(
     reference_images: Optional[Sequence[AttachmentPart]] = None,
     png_bytes: Optional[bytes] = None,
 ) -> Dict[str, Any]:
-    """Devre kesicili canlı VL hakem zinciri (Gemini 3 Flash -> NVIDIA Qwen4-35B -> Nemotron-VL -> OpenRouter)."""
+    """Devre kesicili canlı VL hakem zinciri (Faz 50: 512 MB Render'da varsayılan kapalı)."""
+    if (os.getenv("ENABLE_CHART_VISION_CRITIC") or "0").strip().lower() not in ("1", "true", "yes", "on"):
+        return {
+            "pass": True,
+            "score": 100,
+            "skipped": True,
+            "reason": "vision_critic_disabled_faz50",
+            "fix_instructions": "",
+        }
     img_raw = png_bytes
     if img_raw is None:
         if png_path is None or not png_path.is_file():

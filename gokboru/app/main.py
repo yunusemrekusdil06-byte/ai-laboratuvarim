@@ -19,6 +19,8 @@ Sunucuyu Başlatma:
 """
 
 from __future__ import annotations
+
+from contextlib import asynccontextmanager
 import shutil
 import re
 import io
@@ -362,7 +364,20 @@ def create_app(
     STATIC_DIR.mkdir(parents=True, exist_ok=True)
     PLOTS_DIR.mkdir(parents=True, exist_ok=True)
 
-    api = FastAPI(title="GÖKBÖRÜ AI", version=PLATFORM_VERSION)
+    try:
+        from app.http_client import close_http_clients, init_http_clients
+    except ImportError:
+        from http_client import close_http_clients, init_http_clients  # type: ignore
+
+    @asynccontextmanager
+    async def _lifespan(_app: FastAPI):
+        _app.state.http_client = await init_http_clients()
+        try:
+            yield
+        finally:
+            await close_http_clients()
+
+    api = FastAPI(title="GÖKBÖRÜ AI", version=PLATFORM_VERSION, lifespan=_lifespan)
     api.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -926,7 +941,7 @@ def create_app(
             event_generator(),
             media_type="text/event-stream",
             headers={
-                "Cache-Control": "no-cache",
+                "Cache-Control": "no-cache, no-transform",
                 "Connection": "keep-alive",
                 "X-Accel-Buffering": "no",
             },
