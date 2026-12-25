@@ -1,0 +1,1242 @@
+/* Gökbörü AI — Pure OLED Corporate Design System v3 (Faz 101)
+ * Gemini / ChatGPT / Claude / Kimi düzeyinde saf mat siyah OLED tasarım dili.
+ * Sıfır mavimsi/lacivert arka plan, sıfır parlak camgöbeği çerçeve, %100 yerel CSS.
+ */
+
+:root {
+  --gb-oled-0: #000000;
+  --gb-oled-1: #0a0a0b;
+  --gb-oled-2: #111113;
+  --gb-oled-3: #161618;
+  --gb-oled-4: #1c1c1f;
+  --gb-oled-5: #26262a;
+  --gb-oled-hover: rgba(255, 255, 255, 0.06);
+  --gb-oled-active: rgba(255, 255, 255, 0.1);
+  --gb-text-1: #f4f4f5;
+  --gb-text-2: #a1a1aa;
+  --gb-text-3: #71717a;
+  --gb-border-hair: rgba(255, 255, 255, 0.08);
+  --gb-border-strong: rgba(255, 255, 255, 0.16);
+  --gb-border-focus: rgba(255, 255, 255, 0.28);
+  --gb-accent-silver: #e4e4e7;
+  --gb-radius-card: 16px;
+  --gb-radius-pill: 28px;
+  --gb-radius-btn: 10px;
+}
+
+/* 1. Saf OLED Zemin — Sıfır Mavi/Lacivert, Sıfır Parçacık Gürültüsü */
+html,
+body {
+  background: var(--gb-oled-1) !important;
+  background-color: var(--gb-oled-1) !important;
+  background-image: none !important;
+  color: var(--gb-text-1) !important;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow-x: clip;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#neuralMeshCanvas,
+#splashMatrixCanvas {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Eski tema / Tailwind mavi-lacivert yardımcı sınıflarını nötr OLED'e eşle */
+.bg-obsidian,
+.bg-sidebar,
+.bg-surface,
+.glass-panel {
+  background: var(--gb-oled-1) !important;
+  background-color: var(--gb-oled-1) !important;
+  background-image: none !important;
+}
+
+/* 2. Üst Çubuk (Minimal, Çizgisiz/İnce Saç Teli, Sıfır Neon Alt Çizgi) */
+header {
+  background: rgba(10, 10, 11, 0.88) !important;
+  background-color: rgba(10, 10, 11, 0.88) !important;
+  background-image: none !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--gb-border-hair) !important;
+}
+
+header::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* 3. Sol Kenar Çubuğu & Sağ Panel (Kimi / Gemini Mat Siyah Çerçevesiz Yüzey) */
+#sidebar,
+#workspaceDrawer {
+  background: var(--gb-oled-0) !important;
+  background-color: var(--gb-oled-0) !important;
+  background-image: none !important;
+  border-color: var(--gb-border-hair) !important;
+}
+
+#sidebar {
+  border-right: 1px solid var(--gb-border-hair) !important;
+}
+
+#workspaceDrawer {
+  border-left: 1px solid var(--gb-border-hair) !important;
+}
+
+#sidebar button,
+#sidebar a {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  color: var(--gb-text-2) !important;
+  border-radius: var(--gb-radius-btn) !important;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+#sidebar button:hover,
+#sidebar a:hover {
+  background-color: var(--gb-oled-hover) !important;
+  border-color: transparent !important;
+  color: var(--gb-text-1) !important;
+}
+
+#sidebar button[aria-current="page"],
+#sidebar .active-notebook-pill,
+#sidebar .gb-nav-active {
+  background-color: var(--gb-oled-4) !important;
+  border-color: var(--gb-border-hair) !important;
+  color: var(--gb-text-1) !important;
+}
+
+#chatSearchInput {
+  background-color: var(--gb-oled-3) !important;
+  border: 1px solid var(--gb-border-hair) !important;
+  border-radius: 12px !important;
+  color: var(--gb-text-1) !important;
+}
+
+#chatSearchInput:focus {
+  border-color: var(--gb-border-focus) !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* 4. Açılır Menüler, Modallar ve Kartlar (ChatGPT / Gemini Gruplu Koyu Yüzey) */
+#tierDropdownMenu,
+#plusPopoverMenu,
+#slashPalette,
+.gb-popover-v3,
+.gb-modal-card-v3,
+.gb-lb-card {
+  background: var(--gb-oled-3) !important;
+  background-color: var(--gb-oled-3) !important;
+  background-image: none !important;
+  border: 1px solid var(--gb-border-hair) !important;
+  border-radius: var(--gb-radius-card) !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.72) !important;
+}
+
+/* 5. Mesaj Kutusu (Kavisli #1c1c1f Hap — Gemini / ChatGPT Formu) */
+#composerBox {
+  background: var(--gb-oled-4) !important;
+  background-color: var(--gb-oled-4) !important;
+  background-image: none !important;
+  border: 1px solid var(--gb-border-hair) !important;
+  border-radius: var(--gb-radius-pill) !important;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55) !important;
+  padding: 6px 10px !important;
+  transition: border-color 160ms ease, background-color 160ms ease !important;
+}
+
+#composerBox:focus-within {
+  border-color: var(--gb-border-focus) !important;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65) !important;
+}
+
+#messageInput {
+  color: var(--gb-text-1) !important;
+  background: transparent !important;
+  caret-color: var(--gb-text-1) !important;
+}
+
+#messageInput::placeholder {
+  color: var(--gb-text-3) !important;
+}
+
+/* Gönder Butonu: Saf Beyaz Daire, Koyu İkon (ChatGPT / Claude / Kimi) */
+#sendBtn {
+  background: #f4f4f5 !important;
+  color: #09090b !important;
+  border: none !important;
+  border-radius: 9999px !important;
+  box-shadow: none !important;
+}
+
+#sendBtn:hover {
+  background: #ffffff !important;
+}
+
+#sendBtn:disabled {
+  background: var(--gb-oled-5) !important;
+  color: var(--gb-text-3) !important;
+}
+
+/* 6. Sohbet Akışı & Okuma Sütunu */
+#messagesInner {
+  max-width: 780px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.markdown-body pre {
+  background: var(--gb-oled-2) !important;
+  border: 1px solid var(--gb-border-hair) !important;
+  border-radius: 12px !important;
+}
+
+/* Scrollbar — Nötr Gümüş (Sıfır Mavi Hover) */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* 7. Monokrom Kurumsal SVG İkon Standardı (Faz 102) */
+.gb-ico-v3 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: middle;
+}
+
+.gb-ico-v3.gb-ico-sm {
+  width: 15px;
+  height: 15px;
+}
+
+.gb-ico-v3.gb-ico-lg {
+  width: 20px;
+  height: 20px;
+}
+
+/* 8. GÖKBÖRÜ Metalik Açılış Animasyonu (Faz 103 — 3 Aşamalı Koreografi) */
+#splashScreen.gb-splash-v3 {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #000000 !important;
+  background-color: #000000 !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  opacity: 1;
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#splashScreen.gb-splash-v3.gb-splash-exit {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gb-splash-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: min(92vw, 560px);
+  padding: 0 16px;
+}
+
+.gb-splash-svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  display: block;
+}
+
+/* Aşama 1: Sol harfler (G, Ö, K) soldan, sağ harfler (B, Ö, R, Ü) sağdan merkeze kayar */
+.gb-word-left {
+  opacity: 0;
+  transform: translateX(-84px);
+  animation: gbSlideFromLeft 720ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
+}
+
+.gb-word-right {
+  opacity: 0;
+  transform: translateX(84px);
+  animation: gbSlideFromRight 720ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
+}
+
+@keyframes gbSlideFromLeft {
+  0% {
+    opacity: 0;
+    transform: translateX(-84px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes gbSlideFromRight {
+  0% {
+    opacity: 0;
+    transform: translateX(84px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Aşama 2: Ö, Ö, Ü üzerindeki buz-mavisi kurt gözü noktaları yumuşakça parlar */
+.gb-wolf-eyes {
+  opacity: 0;
+  transform: scale(0.75);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gbWolfEyesGlow 520ms cubic-bezier(0.22, 1, 0.36, 1) 760ms forwards;
+}
+
+@keyframes gbWolfEyesGlow {
+  0% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0.96;
+    transform: scale(1);
+  }
+}
+
+/* Aşama 3: İçbükey metalik kavis elle çizilir gibi soldan sağa çizilir */
+.gb-arc-stroke {
+  stroke-dasharray: 520;
+  stroke-dashoffset: 520;
+  animation: gbArcDraw 880ms cubic-bezier(0.4, 0, 0.2, 1) 1140ms forwards;
+}
+
+.gb-arc-glow {
+  opacity: 0;
+  animation: gbArcMist 650ms ease-out 1380ms forwards;
+}
+
+@keyframes gbArcDraw {
+  0% {
+    stroke-dashoffset: 520;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes gbArcMist {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0.55;
+  }
+}
+
+.gb-splash-footer {
+  position: absolute;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #52525b;
+  opacity: 0;
+  animation: gbFooterFade 480ms ease-out 900ms forwards;
+}
+
+@keyframes gbFooterFade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gb-word-left,
+  .gb-word-right,
+  .gb-wolf-eyes,
+  .gb-arc-stroke,
+  .gb-arc-glow,
+  .gb-splash-footer {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+/* 9. Mobil 100dvh & Güvenli Alan Sıkılaştırması */
+@media (max-width: 640px) {
+  #composerBox {
+    border-radius: 24px !important;
+    margin-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/* 10. Eski Mavi/Camgöbeği/Sarı Yardımcı Kart & Rozet Kalıntılarını Nötr OLED'e Çek */
+.gb-v2-hero-card,
+[class*="bg-slate-"],
+[class*="bg-sky-"] {
+  background: var(--gb-oled-3) !important;
+  background-color: var(--gb-oled-3) !important;
+  border-color: var(--gb-border-hair) !important;
+}
+
+.gb-v2-hero-card:hover {
+  background: var(--gb-oled-4) !important;
+  border-color: var(--gb-border-strong) !important;
+}
+
+.gb-v2-hero-pill {
+  background: var(--gb-oled-3) !important;
+  border-color: var(--gb-border-hair) !important;
+  color: var(--gb-text-2) !important;
+}
+
+#sidebar svg,
+header button svg {
+  color: var(--gb-text-2) !important;
+}
+
+#sidebar button:hover svg,
+header button:hover svg {
+  color: var(--gb-text-1) !important;
+}
+
+#sidebar .text-sky-400,
+#sidebar .text-sky-300,
+#sidebar .text-amber-400,
+header .text-sky-400,
+header .text-amber-400,
+header .text-amber-300 {
+  color: var(--gb-text-2) !important;
+}
+
+header .border-amber-400\/30,
+header .border-sky-400\/30,
+header .border-sky-500\/30,
+#sidebar .border-amber-400\/40,
+#sidebar .border-l-2 {
+  border-color: var(--gb-border-hair) !important;
+}
+
+/* ============================================================================
+ * GRUP B (Faz 104-106): Mod Değiştirici, Gemini '+' Araç Sayfası & '@' Seçici
+ * ============================================================================ */
+
+#healthDot,
+#gokboruMentionPluginMenu {
+  display: none !important;
+}
+
+/* Faz 104: (GÖKBÖRÜ) / Genel ▾ <-> Geliştirme ▾ Üst Çubuk Seçici */
+.gb-mode-switcher-v3 {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin-right: 4px;
+}
+
+.gb-mode-trigger-v3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--gb-text-1);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.gb-mode-trigger-v3:hover {
+  background: var(--gb-oled-hover);
+  border-color: var(--gb-border-hair);
+}
+
+.gb-mode-brand-v3 {
+  letter-spacing: 0.14em;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gb-text-1);
+}
+
+.gb-mode-sep-v3 {
+  color: var(--gb-text-3);
+  font-weight: 400;
+}
+
+.gb-mode-active-v3 {
+  color: var(--gb-text-2);
+  font-weight: 500;
+}
+
+.gb-mode-chev-v3 {
+  display: inline-flex;
+  color: var(--gb-text-3);
+}
+
+.gb-mode-dropdown-v3 {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  width: 268px;
+  background: var(--gb-oled-3);
+  border: 1px solid var(--gb-border-hair);
+  border-radius: 16px;
+  padding: 6px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.78);
+  z-index: 60;
+}
+
+.gb-mode-opt-v3 {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px;
+  border-radius: 12px;
+  background: transparent;
+  border: none;
+  color: var(--gb-text-1);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 130ms ease;
+}
+
+.gb-mode-opt-v3:hover,
+.gb-mode-opt-v3.is-active {
+  background: var(--gb-oled-hover);
+}
+
+.gb-mode-opt-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--gb-oled-4);
+  border: 1px solid var(--gb-border-hair);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gb-text-1);
+  flex-shrink: 0;
+}
+
+.gb-mode-opt-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.gb-mode-opt-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--gb-text-1);
+}
+
+.gb-mode-opt-sub {
+  font-size: 11px;
+  color: var(--gb-text-3);
+  margin-top: 2px;
+}
+
+.gb-mode-check-v3 {
+  color: var(--gb-text-1);
+  flex-shrink: 0;
+}
+
+/* Faz 105: Gemini Tarzı '+' Araç Sayfası */
+#plusPopoverMenu.gb-plus-sheet-v3 {
+  width: 316px !important;
+  max-width: calc(100vw - 24px) !important;
+  padding: 12px !important;
+  background: var(--gb-oled-3) !important;
+  border: 1px solid var(--gb-border-hair) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.82) !important;
+}
+
+.gb-plus-cards-v3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.gb-plus-card-v3 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 6px;
+  border-radius: 14px;
+  background: var(--gb-oled-4);
+  border: 1px solid var(--gb-border-hair);
+  color: var(--gb-text-1);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.gb-plus-card-v3:hover {
+  background: var(--gb-oled-5);
+  border-color: var(--gb-border-strong);
+}
+
+.gb-plus-card-ico {
+  color: var(--gb-text-1);
+  display: inline-flex;
+}
+
+.gb-plus-card-lbl {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--gb-text-2);
+}
+
+.gb-plus-list-v3 {
+  border-top: 1px solid var(--gb-border-hair);
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gb-plus-row-v3,
+.gb-plus-toggle-row-v3 {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: transparent;
+  border: none;
+  color: var(--gb-text-1);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 130ms ease;
+}
+
+.gb-plus-row-v3:hover,
+.gb-plus-toggle-row-v3:hover {
+  background: var(--gb-oled-hover);
+}
+
+.gb-plus-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gb-plus-row-left span {
+  display: flex;
+  flex-direction: column;
+}
+
+.gb-plus-row-left strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--gb-text-1);
+  line-height: 1.25;
+}
+
+.gb-plus-row-left small {
+  font-size: 11px;
+  color: var(--gb-text-3);
+  margin-top: 1px;
+}
+
+.gb-plus-row-chev,
+.gb-plus-row-meta {
+  color: var(--gb-text-3);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.gb-plus-row-chk {
+  color: var(--gb-text-1);
+}
+
+.gb-plus-footer-v3 {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--gb-border-hair);
+}
+
+.gb-switch-track-v3 {
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--gb-oled-5);
+  border: 1px solid var(--gb-border-hair);
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: background-color 160ms ease;
+}
+
+.gb-switch-thumb-v3 {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--gb-text-2);
+  transform: translateX(0);
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+
+.gb-plus-toggle-row-v3.is-on .gb-switch-track-v3 {
+  background: #f4f4f5;
+  border-color: #f4f4f5;
+}
+
+.gb-plus-toggle-row-v3.is-on .gb-switch-thumb-v3 {
+  background: #09090b;
+  transform: translateX(16px);
+}
+
+/* Faz 106: Kavisli '@' Eklenti Seçici */
+.gb-mention-v3 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 10px);
+  max-width: 420px;
+  background: var(--gb-oled-3);
+  border: 1px solid var(--gb-border-hair);
+  border-radius: 20px;
+  padding: 8px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.84);
+  z-index: 65;
+}
+
+.gb-mention-head-v3 {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gb-text-3);
+  padding: 4px 10px 6px;
+}
+
+.gb-mention-list-v3 {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 272px;
+  overflow-y: auto;
+}
+
+.gb-mention-item-v3 {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: transparent;
+  border: none;
+  color: var(--gb-text-1);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.gb-mention-item-v3:hover,
+.gb-mention-item-v3.is-active {
+  background: var(--gb-oled-4);
+}
+
+.gb-mention-ico-v3 {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--gb-oled-2);
+  border: 1px solid var(--gb-border-hair);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gb-text-1);
+  flex-shrink: 0;
+}
+
+.gb-mention-body-v3 {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gb-mention-title-v3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gb-text-1);
+}
+
+.gb-mention-desc-v3 {
+  font-size: 11px;
+  color: var(--gb-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .gb-mode-brand-v3 {
+    display: none;
+  }
+  .gb-mode-sep-v3 {
+    display: none;
+  }
+}
+
+/* ============================================================================
+ * GRUP C (Faz 107-108): Çerçevesiz Sol Menü & Çift Modlu Sağ Panel
+ * ============================================================================ */
+
+/* Faz 107: Kimi/Gemini Tarzı Çerçevesiz OLED Sol Kenar Çubuğu */
+.gb-sb-primary-v3,
+.gb-sb-item-v3 {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  margin-bottom: 4px;
+  border-radius: 10px;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: var(--gb-text-2) !important;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.gb-sb-primary-v3 {
+  background: var(--gb-oled-3) !important;
+  border-color: var(--gb-border-hair) !important;
+  color: var(--gb-text-1) !important;
+  font-weight: 600;
+}
+
+.gb-sb-primary-v3:hover,
+.gb-sb-item-v3:hover {
+  background: var(--gb-oled-hover) !important;
+  color: var(--gb-text-1) !important;
+}
+
+.gb-sb-row-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.gb-sb-row-chev {
+  color: var(--gb-text-3);
+  display: inline-flex;
+}
+
+.gb-sb-badge-v3 {
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--gb-oled-3);
+  border: 1px solid var(--gb-border-hair);
+  color: var(--gb-text-2);
+}
+
+.gb-sb-search-wrap-v3 {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.gb-sb-search-ico-v3 {
+  position: absolute;
+  left: 10px;
+  color: var(--gb-text-3);
+  pointer-events: none;
+  display: inline-flex;
+}
+
+.gb-sb-search-wrap-v3 #chatSearchInput {
+  width: 100%;
+  padding-left: 32px !important;
+}
+
+/* Faz 108: Çift Modlu Sağ Panel (Akademik Stüdyo & Geliştirici Kokpiti) */
+.gb-drawer-title-v3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gb-text-1);
+  letter-spacing: -0.01em;
+}
+
+.gb-dev-cockpit-v3 {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--gb-oled-0);
+}
+
+.gb-dev-cockpit-v3.hidden {
+  display: none !important;
+}
+
+.gb-dev-toolbar-v3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--gb-border-hair);
+  background: var(--gb-oled-1);
+}
+
+.gb-dev-seg-v3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--gb-oled-3);
+  border: 1px solid var(--gb-border-hair);
+}
+
+.gb-dev-tab-v3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--gb-text-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 130ms ease, color 130ms ease;
+}
+
+.gb-dev-tab-v3.is-active {
+  background: var(--gb-oled-5);
+  color: var(--gb-text-1);
+}
+
+.gb-dev-actions-v3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gb-dev-act-btn-v3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--gb-oled-3);
+  border: 1px solid var(--gb-border-hair);
+  color: var(--gb-text-2);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.gb-dev-act-btn-v3:hover {
+  color: var(--gb-text-1);
+  border-color: var(--gb-border-strong);
+}
+
+.gb-dev-pane-v3 {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px;
+}
+
+.gb-dev-pane-v3.hidden {
+  display: none !important;
+}
+
+.gb-dev-frame-wrap-v3 {
+  flex: 1;
+  width: 100%;
+  margin: 0 auto;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--gb-border-hair);
+  background: var(--gb-oled-1);
+  transition: max-width 200ms ease;
+}
+
+.gb-dev-frame-wrap-v3.is-mobile {
+  max-width: 390px;
+}
+
+.gb-dev-iframe-v3 {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+  background: #0a0a0b;
+}
+
+.gb-dev-editor-v3 {
+  flex: 1;
+  width: 100%;
+  resize: none;
+  background: var(--gb-oled-2);
+  color: var(--gb-text-1);
+  border: 1px solid var(--gb-border-hair);
+  border-radius: 12px;
+  padding: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  outline: none;
+}
+
+.gb-dev-code-bar-v3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.gb-dev-primary-btn-v3 {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: none;
+  background: #f4f4f5;
+  color: #09090b;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gb-dev-status-pane-v3 {
+  gap: 10px;
+}
+
+.gb-dev-stat-card-v3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--gb-oled-3);
+  border: 1px solid var(--gb-border-hair);
+  font-size: 12.5px;
+  color: var(--gb-text-2);
+}
+
+.gb-dev-stat-card-v3 strong {
+  color: var(--gb-text-1);
+  font-weight: 600;
+}
+
+/* ============================================================================
+ * GRUP D (Faz 109-110): Gruplu #161618 Ayarlar, Özelleştir & Hafıza Kartları
+ * ============================================================================ */
+
+#settingsModal.gb-settings-modal-v3 > div {
+  background: var(--gb-oled-1) !important;
+  border: 1px solid var(--gb-border-hair) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.88) !important;
+}
+
+.gb-set-tab-v3 {
+  padding: 9px 12px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: var(--gb-text-2) !important;
+  border-bottom: 2px solid transparent !important;
+  background: transparent !important;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+
+.gb-set-tab-v3:hover {
+  color: var(--gb-text-1) !important;
+}
+
+.gb-set-tab-active-v3 {
+  color: var(--gb-text-1) !important;
+  font-weight: 600 !important;
+  border-bottom-color: #f4f4f5 !important;
+}
+
+.gb-set-group-v3 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gb-set-group-title-v3 {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gb-text-3);
+  padding: 0 6px;
+}
+
+.gb-set-card-v3 {
+  background: var(--gb-oled-3);
+  border: 1px solid var(--gb-border-hair);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.gb-set-row-v3 {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--gb-border-hair);
+  color: var(--gb-text-1);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 130ms ease;
+}
+
+.gb-set-row-v3:last-child {
+  border-bottom: none;
+}
+
+.gb-set-row-v3:hover:not(.is-static) {
+  background: var(--gb-oled-hover);
+}
+
+.gb-set-row-v3.is-static {
+  cursor: default;
+}
+
+.gb-set-row-left-v3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.gb-set-ico-v3 {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--gb-oled-4);
+  border: 1px solid var(--gb-border-hair);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gb-text-1);
+  flex-shrink: 0;
+}
+
+.gb-set-txt-v3 {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gb-set-txt-v3 strong {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--gb-text-1);
+}
+
+.gb-set-txt-v3 small {
+  font-size: 11.5px;
+  color: var(--gb-text-3);
+  margin-top: 2px;
+}
+
+.gb-set-row-right-v3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gb-text-3);
+  flex-shrink: 0;
+}
+
+.gb-set-val-v3 {
+  font-size: 12px;
+  color: var(--gb-text-2);
+}
+
+.gb-set-pill-v3 {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--gb-oled-4);
+  border: 1px solid var(--gb-border-hair);
+  color: var(--gb-text-2);
+}
+
+#settingsModal button.bg-sky-400 {
+  background: #f4f4f5 !important;
+  color: #09090b !important;
+  border: none !important;
+}
+
+#settingsModal button.bg-sky-400:hover {
+  background: #ffffff !important;
+}

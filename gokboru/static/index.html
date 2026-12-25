@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#080a0f" />
+  <meta name="theme-color" content="#0a0a0b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>GÖKBÖRÜ AI</title>
@@ -101,6 +101,7 @@
   <link rel="stylesheet" href="static/vendor_tailwind.css?v=1" />
   <link rel="stylesheet" href="/static/design_tokens_v2.css?v=1" />
   <link rel="stylesheet" href="/static/flagship_ui_v2.css?v=1" />
+  <link rel="stylesheet" href="/static/oled_corporate_v3.css?v=1" />
 </head>
 <body class="bg-obsidian text-zinc-100 font-sans antialiased h-[100dvh] w-full overflow-hidden selection:bg-sky-400/30 selection:text-sky-100">
 
@@ -1082,10 +1083,11 @@
         splashAnimId = requestAnimationFrame(draw);
       }
       draw();
-      setTimeout(dismissSplash, 1400);
+      setTimeout(() => { if (!window.GokboruSplashV3) dismissSplash(); }, 1400);
     }
 
     function dismissSplash() {
+      if (window.GokboruSplashV3 && typeof window.GokboruSplashV3.dismiss === 'function') { state.splashDismissed = true; window.GokboruSplashV3.dismiss(); return; }
       if (state.splashDismissed) return;
       state.splashDismissed = true;
       if (splashAnimId) cancelAnimationFrame(splashAnimId);
@@ -1094,7 +1096,7 @@
       el.classList.add('opacity-0', 'pointer-events-none');
       setTimeout(() => { if (el.parentNode) el.remove(); }, 400);
     }
-    setTimeout(dismissSplash, 1800);
+    setTimeout(() => { if (!window.GokboruSplashV3) dismissSplash(); }, 1800);
     window.addEventListener('error', () => dismissSplash());
 
     function startNeuralMesh() {
@@ -3517,5 +3519,13 @@
   <script src="/static/stream_ux_v2.js?v=1"></script>
   <script src="/static/workspace_ui_v2.js?v=1"></script>
   <script src="/static/v2_bootstrap.js?v=1"></script>
+  <script src="/static/corporate_icons_v3.js?v=1"></script>
+  <script src="/static/splash_logo_v3.js?v=1"></script>
+  <script src="/static/mode_switcher_v3.js?v=1"></script>
+  <script src="/static/composer_sheet_v3.js?v=1"></script>
+  <script src="/static/mention_picker_v3.js?v=1"></script>
+  <script src="/static/sidebar_v3.js?v=1"></script>
+  <script src="/static/dual_panel_v3.js?v=1"></script>
+  <script src="/static/settings_customize_v3.js?v=1"></script>
 </body>
 </html>
