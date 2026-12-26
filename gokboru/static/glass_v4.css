@@ -1698,3 +1698,44 @@ html.light .gb-asst-emblem-v4 img,
 html[data-theme="light"] .gb-asst-emblem-v4 img {
   filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.18));
 }
+
+/* ============================================================================
+ * CANVAS PDF TABLO KONTRASTI + MOBİL SVG TAŞMA KORUMASI (CANLI DENETİM DÜZELTMESİ)
+ * ============================================================================ */
+.gb-canvas-paper-body.markdown-body table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  margin: 14px 0 18px 0 !important;
+  font-size: 13.5px !important;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.gb-canvas-paper-body.markdown-body thead th,
+.gb-canvas-paper-body.markdown-body th {
+  background: #0f172a !important;
+  color: #f8fafc !important;
+  font-weight: 600 !important;
+  text-align: left !important;
+  padding: 9px 12px !important;
+  border: 1px solid #1e293b !important;
+}
+.gb-canvas-paper-body.markdown-body tbody td,
+.gb-canvas-paper-body.markdown-body td {
+  color: #1e293b !important;
+  background: #ffffff !important;
+  padding: 8px 12px !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+.gb-canvas-paper-body.markdown-body tbody tr:nth-child(even) td {
+  background: #f8fafc !important;
+}
+.gb-asst-row-v4 .markdown-body {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+.markdown-body svg,
+.gb-inline-chart-v4 svg {
+  max-width: 100% !important;
+  height: auto !important;
+  display: block;
+}
