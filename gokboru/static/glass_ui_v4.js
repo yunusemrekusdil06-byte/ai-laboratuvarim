@@ -942,14 +942,14 @@
     document.getElementById("gbDevPanelCloseBtn").onclick = () => setRightDevPanelOpen(false);
     ws.querySelectorAll("[data-devtab]").forEach((b) => {
       b.onclick = () => {
-        const tab = b.getAttribute("data-devtab");
+        const tab = b.getAttribute("data-devtab") || "preview";
+        if (window.GbCanvasV4 && typeof window.GbCanvasV4.renderDevTab === "function") {
+          window.GbCanvasV4.renderDevTab(tab);
+          return;
+        }
         const body = document.getElementById("gbDevTabBody");
-        if (tab === "preview") {
-          body.innerHTML = `<iframe sandbox="allow-scripts" title="Canlı Önizleme" style="width:100%;height:100%;min-height:360px;border:1px solid var(--gb-border);border-radius:16px;background:var(--gb-bg);"></iframe>`;
-        } else if (tab === "files") {
-          body.innerHTML = `<div class="gb-v4-group" style="padding:14px;">Bu sohbette üretilen kod dosyaları burada listelenir.</div>`;
-        } else {
-          body.innerHTML = `<div class="gb-v4-group" style="padding:14px;font-family:monospace;font-size:12px;">[Plan] Geliştirme oturumu hazır.</div>`;
+        if (body) {
+          body.innerHTML = `<iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="Canlı Önizleme" style="width:100%;height:100%;min-height:360px;border:1px solid var(--gb-border);border-radius:16px;background:var(--gb-bg);"></iframe>`;
         }
       };
     });

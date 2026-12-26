@@ -55,7 +55,7 @@
     topRow.className = 'flex items-center justify-between gap-2 mb-1';
 
     const titleEl = document.createElement('h2');
-    titleEl.className = 'text-base font-semibold text-zinc-100';
+    titleEl.className = 'text-base font-semibold'; titleEl.style.color = 'var(--gb-text, #f4f4f5)';
     titleEl.textContent = 'Gökbörü Hesabınız';
 
     const closeBtn = document.createElement('button');
@@ -70,7 +70,7 @@
     card.appendChild(topRow);
 
     const sub = document.createElement('p');
-    sub.className = 'text-xs text-zinc-400 mb-4 leading-relaxed';
+    sub.className = 'text-xs mb-4 leading-relaxed'; sub.style.color = 'var(--gb-text-muted, #a1a1aa)';
     sub.textContent = 'Kendi izole sohbet geçmişiniz, kişisel hafızanız ve not defterlerinizle devam edin.';
     card.appendChild(sub);
 
@@ -213,11 +213,39 @@
   }
 
   function renderHeaderAuth(me) {
+    const isAuth = Boolean(me && me.authenticated);
+    const isAdmin = Boolean(isAuth && me.is_admin);
+    applyAdminRbacUi(isAdmin);
+
+    if (!isAuth) {
+      const greetEl = document.getElementById('welcomeGreeting');
+      if (greetEl && /Yunus/i.test(greetEl.textContent || '')) {
+        greetEl.textContent = 'Gökbörü hazır';
+      }
+      const adminRpt = document.getElementById('sidebarAdminReportBtn');
+      if (adminRpt) adminRpt.style.display = 'none';
+      const selfCode = document.getElementById('sidebarSelfCodeBtn');
+      if (selfCode) selfCode.style.display = 'none';
+    }
+
+    try {
+      window.dispatchEvent(new CustomEvent('gb:auth-updated', { detail: me || {} }));
+    } catch (_e) {}
+
+    // Delegate header button ownership to Glass v4 when active to prevent flicker/duplication
+    if (window.GbGlassV4 && typeof window.GbGlassV4.syncTopRightAuth === 'function') {
+      window.GbGlassV4.syncTopRightAuth();
+      if (typeof window.GbGlassV4.syncAdminReportVisibility === 'function') {
+        window.GbGlassV4.syncAdminReportVisibility();
+      }
+      return;
+    }
+
     const host = document.getElementById(HOST_ID);
     if (!host) return;
     host.innerHTML = '';
 
-    if (me && me.authenticated) {
+    if (isAuth) {
       const pill = document.createElement('div');
       pill.className = 'gb-auth-user-pill';
 
@@ -246,18 +274,6 @@
       pill.appendChild(nameEl);
       pill.appendChild(logoutBtn);
       host.appendChild(pill);
-      applyAdminRbacUi(Boolean(me.authenticated && me.is_admin));
-      /* gbGuestGreetingFix: Oturum açmamış ziyaretçiye admin adı/paneli sızdırma */
-      if (!me.authenticated) {
-        const greetEl = document.getElementById('welcomeGreeting');
-        if (greetEl && /Yunus/i.test(greetEl.textContent || '')) {
-          greetEl.textContent = 'Gökbörü hazır';
-        }
-        const adminRpt = document.getElementById('sidebarAdminReportBtn');
-        if (adminRpt) adminRpt.style.display = 'none';
-        const selfCode = document.getElementById('sidebarSelfCodeBtn');
-        if (selfCode) selfCode.style.display = 'none';
-      }
       return;
     }
 

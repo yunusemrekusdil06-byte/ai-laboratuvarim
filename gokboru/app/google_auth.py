@@ -31,6 +31,52 @@ try:
 except ImportError:
     from google_apis_free import get_google_capabilities_status  # type: ignore
 
+try:
+    from app.turso_sync import schedule_push as _turso_schedule_push
+except ImportError:
+    try:
+        from turso_sync import schedule_push as _turso_schedule_push  # type: ignore
+    except ImportError:
+        _turso_schedule_push = None  # type: ignore
+
+
+_AUTH_RATE_BUCKETS: Dict[str, List[float]] = {}
+_AUTH_RATE_WINDOW_SEC = 300.0
+_AUTH_RATE_MAX_ATTEMPTS = 10
+
+
+def _client_ip_key(request: Request) -> str:
+    xff = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    if xff:
+        return xff
+    return str(getattr(request.client, "host", "") or "unknown")
+
+
+def _check_auth_rate_limit(bucket_key: str) -> None:
+    now = time.time()
+    arr = [t for t in _AUTH_RATE_BUCKETS.get(bucket_key, []) if now - t < _AUTH_RATE_WINDOW_SEC]
+    if len(arr) >= _AUTH_RATE_MAX_ATTEMPTS:
+        _AUTH_RATE_BUCKETS[bucket_key] = arr
+        raise HTTPException(
+            status_code=429,
+            detail="Çok fazla başarısız giriş denemesi. Lütfen 5 dakika sonra tekrar deneyin.",
+        )
+    arr.append(now)
+    _AUTH_RATE_BUCKETS[bucket_key] = arr
+
+
+def _clear_auth_rate_limit(bucket_key: str) -> None:
+    _AUTH_RATE_BUCKETS.pop(bucket_key, None)
+
+
+def _sync_auth_db(database: Any) -> None:
+    db_path = getattr(database, "db_path", None)
+    if _turso_schedule_push and db_path:
+        try:
+            _turso_schedule_push(db_path)
+        except Exception:
+            pass
+
 SESSION_COOKIE_NAME = "gokboru_session"
 STATE_COOKIE_NAME = "gokboru_oauth_state"
 SESSION_TTL_SECONDS = 7 * 24 * 3600
@@ -362,6 +408,7 @@ def provision_google_user(
             (sub, profile_id, email, name, avatar_url, scopes, access_token, kept_refresh, now + expires_in, now, kept_refresh),
         )
         conn.commit()
+    _sync_auth_db(database)
 
     return {
         "sub": sub,
@@ -497,10 +544,11 @@ def build_google_auth_router(database: Any) -> APIRouter:
         email = str(body.get("email") or "").strip().lower()
         password = str(body.get("password") or "")
         name = str(body.get("name") or "").strip()[:80]
+        _check_auth_rate_limit(f"reg:{_client_ip_key(request)}")
         if not _EMAIL_RE.match(email):
             raise HTTPException(status_code=400, detail="Lütfen geçerli bir e-posta adresi girin.")
-        if len(password) < 6:
-            raise HTTPException(status_code=400, detail="Şifre en az 6 karakter olmalıdır.")
+        if len(password) < 6 or len(password) > 128:
+            raise HTTPException(status_code=400, detail="Şifre 6 ile 128 karakter arasında olmalıdır.")
         if not name:
             name = email.split("@")[0][:40]
 
@@ -538,6 +586,7 @@ def build_google_auth_router(database: Any) -> APIRouter:
                 (email, profile_id, name, salt_hex, hash_hex, now, now),
             )
             conn.commit()
+        _sync_auth_db(database)
 
         sess_token = sign_session_token(
             {
@@ -579,6 +628,8 @@ def build_google_auth_router(database: Any) -> APIRouter:
         password = str(body.get("password") or "")
         if not email or not password:
             raise HTTPException(status_code=400, detail="E-posta ve şifre gereklidir.")
+        rl_key = f"login:{_client_ip_key(request)}:{email}"
+        _check_auth_rate_limit(rl_key)
 
         _ensure_local_auth_table(database)
         with database._connect() as conn:  # type: ignore[attr-defined]
@@ -588,6 +639,7 @@ def build_google_auth_router(database: Any) -> APIRouter:
             ).fetchone()
         if not row or not _verify_password(password, str(row[2]), str(row[3])):
             raise HTTPException(status_code=401, detail="E-posta veya şifre hatalı.")
+        _clear_auth_rate_limit(rl_key)
 
         profile_id = str(row[0])
         name = str(row[1])
@@ -621,6 +673,39 @@ def build_google_auth_router(database: Any) -> APIRouter:
             secure=bool(os.environ.get("RENDER")),
         )
         return resp
+
+    @router.post("/auth/change-password")
+    async def local_change_password_endpoint(request: Request) -> JSONResponse:
+        sess = get_session_from_request(request)
+        if not sess or not sess.get("email"):
+            raise HTTPException(status_code=401, detail="Şifre değiştirmek için giriş yapmalısınız.")
+        try:
+            body = await request.json()
+        except Exception:
+            raise HTTPException(status_code=400, detail="Geçersiz JSON isteği.")
+        current_pw = str(body.get("current_password") or "")
+        new_pw = str(body.get("new_password") or "")
+        if len(new_pw) < 6 or len(new_pw) > 128:
+            raise HTTPException(status_code=400, detail="Yeni şifre 6 ile 128 karakter arasında olmalıdır.")
+        email = str(sess["email"]).strip().lower()
+        _ensure_local_auth_table(database)
+        with database._connect() as conn:  # type: ignore[attr-defined]
+            row = conn.execute(
+                "SELECT password_salt, password_hash FROM local_auth_accounts WHERE email = ?",
+                (email,),
+            ).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Bu hesap için yerel şifre kaydı bulunamadı (Google ile giriş yapılmış olabilir).")
+            if not _verify_password(current_pw, str(row[0]), str(row[1])):
+                raise HTTPException(status_code=401, detail="Mevcut şifreniz hatalı.")
+            new_salt, new_hash = _hash_password(new_pw)
+            conn.execute(
+                "UPDATE local_auth_accounts SET password_salt = ?, password_hash = ?, updated_at = ? WHERE email = ?",
+                (new_salt, new_hash, int(time.time()), email),
+            )
+            conn.commit()
+        _sync_auth_db(database)
+        return JSONResponse({"ok": True, "message": "Şifreniz PBKDF2-SHA256 ile güncellendi."})
 
     @router.post("/auth/logout")
     def auth_logout_endpoint() -> JSONResponse:

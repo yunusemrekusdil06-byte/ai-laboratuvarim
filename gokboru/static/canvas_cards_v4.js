@@ -505,14 +505,39 @@
     });
   }
 
+  function sanitizePreviewHtml(rawHtml) {
+    return String(rawHtml || "")
+      .replace(/<meta[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*>/gi, "")
+      .replace(/<base\b[^>]*>/gi, "");
+  }
+
   function getLatestPreviewHtml() {
-    const htmlFile = stateV4.devFiles.find((f) => /html/i.test(f.lang) || /\.html$/i.test(f.name));
-    if (htmlFile) return htmlFile.content;
+    const htmlFile = stateV4.devFiles.find((f) => /html/i.test(f.lang) || /\.html?$/i.test(f.name));
+    const cssFiles = stateV4.devFiles.filter((f) => /^css$/i.test(f.lang) || /\.css$/i.test(f.name));
+    const jsFiles = stateV4.devFiles.filter((f) => /^(js|javascript)$/i.test(f.lang) || /\.js$/i.test(f.name));
+
+    if (htmlFile) {
+      let out = sanitizePreviewHtml(htmlFile.content);
+      if (cssFiles.length) {
+        const cssBlock = `<style>\n${cssFiles.map((c) => c.content).join("\n")}\n</style>`;
+        out = /<\/head>/i.test(out) ? out.replace(/<\/head>/i, `${cssBlock}\n</head>`) : `${cssBlock}\n${out}`;
+      }
+      if (jsFiles.length) {
+        const jsBlock = `<script>\n${jsFiles.map((j) => j.content).join("\n")}\n<\/script>`;
+        out = /<\/body>/i.test(out) ? out.replace(/<\/body>/i, `${jsBlock}\n</body>`) : `${out}\n${jsBlock}`;
+      }
+      return out;
+    }
+
+    if (cssFiles.length || jsFiles.length) {
+      return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><style>body{margin:0;padding:16px;background:#0a0b0e;color:#f4f4f5;font-family:Inter,system-ui,sans-serif;}${cssFiles.map((c) => c.content).join("\n")}</style></head><body><div id="app"></div><script>${jsFiles.map((j) => j.content).join("\n")}<\/script></body></html>`;
+    }
+
     return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><style>
       body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0b0e;color:#f4f4f5;font-family:Inter,system-ui,sans-serif;}
       .card{padding:24px 28px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);text-align:center;max-width:320px;}
       h2{margin:0 0 8px;font-size:17px;} p{margin:0;font-size:13px;color:#a1a1aa;line-height:1.5;}
-    </style></head><body><div class="card"><h2>GÖKBÖRÜ Canlı Önizleme</h2><p>Geliştirme modunda üretilen HTML / JS arayüzleri burada güvenli sandbox içinde anında çalışır.</p></div></body></html>`;
+    </style></head><body><div class="card"><h2>GÖKBÖRÜ Canlı Önizleme</h2><p>Geliştirme modunda üretilen HTML / CSS / JS arayüzleri burada güvenli <code>sandbox="allow-scripts"</code> içinde anında çalışır.</p></div></body></html>`;
   }
 
   function renderDevTab(tab) {
@@ -532,14 +557,20 @@
             <button type="button" class="gb-dev-pill-btn ${!isMob ? "active" : ""}" data-vp="desktop">Masaüstü</button>
             <button type="button" class="gb-dev-pill-btn ${isMob ? "active" : ""}" data-vp="mobile">Mobil (390px)</button>
           </div>
-          <button type="button" class="gb-dev-pill-btn" id="gbDevRefreshBtn">Yenile</button>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="gb-dev-pill-btn" id="gbDevDownloadHtmlBtn">İndir (.html)</button>
+            <button type="button" class="gb-dev-pill-btn" id="gbDevRefreshBtn">Yenile</button>
+          </div>
         </div>
         <div class="gb-dev-frame-stage ${isMob ? "is-mobile" : ""}">
-          <iframe id="gbDevPreviewIframe" sandbox="allow-scripts" title="Canlı Önizleme" class="gb-dev-iframe-v4"></iframe>
+          <iframe id="gbDevPreviewIframe" sandbox="allow-scripts" referrerpolicy="no-referrer" title="Canlı Önizleme" class="gb-dev-iframe-v4"></iframe>
         </div>
       `;
       const iframe = document.getElementById("gbDevPreviewIframe");
-      if (iframe) iframe.srcdoc = getLatestPreviewHtml();
+      if (iframe) {
+        iframe.setAttribute("sandbox", "allow-scripts");
+        iframe.srcdoc = getLatestPreviewHtml();
+      }
       body.querySelectorAll("[data-vp]").forEach((btn) => {
         btn.onclick = () => {
           stateV4.devViewport = btn.getAttribute("data-vp");
@@ -548,6 +579,18 @@
       });
       const refBtn = document.getElementById("gbDevRefreshBtn");
       if (refBtn) refBtn.onclick = () => renderDevTab("preview");
+      const dlHtmlBtn = document.getElementById("gbDevDownloadHtmlBtn");
+      if (dlHtmlBtn) {
+        dlHtmlBtn.onclick = () => {
+          const blob = new Blob([getLatestPreviewHtml()], { type: "text/html;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "gokboru_preview.html";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        };
+      }
       return;
     }
 
@@ -580,9 +623,10 @@
       return;
     }
 
-    // Plan & Konsol
+    // Plan & Konsol (+ Yönetici Salt-Okunur Kod Köprüsü)
+    const isAdmin = Boolean(window.__gbAuthMe && window.__gbAuthMe.authenticated && window.__gbAuthMe.is_admin);
     body.innerHTML = `
-      <div class="gb-v4-group" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
+      <div class="gb-v4-group" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
         <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:var(--gb-text-dim);">Oturum Konsolu</div>
         ${stateV4.devLogs.map((l) => `
           <div style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--gb-text-muted);line-height:1.5;">
@@ -590,7 +634,33 @@
           </div>
         `).join("")}
       </div>
+      ${isAdmin ? `
+        <div class="gb-v4-group" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:var(--gb-text-dim);">Yönetici Kod Köprüsü</span>
+            <button type="button" class="gb-dev-pill-btn" id="gbAdminManifestBtn">Manifest Yükle</button>
+          </div>
+          <div id="gbAdminManifestOut" style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--gb-text-muted);line-height:1.5;">
+            Salt-okunur kaynak haritası için yükle butonuna basın.
+          </div>
+        </div>
+      ` : ""}
     `;
+    const manBtn = document.getElementById("gbAdminManifestBtn");
+    if (manBtn) {
+      manBtn.onclick = async () => {
+        const out = document.getElementById("gbAdminManifestOut");
+        if (out) out.textContent = "Yükleniyor...";
+        try {
+          const r = await fetch("/api/admin/code/manifest", { credentials: "same-origin" });
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.detail || "Erişim reddedildi");
+          if (out) out.textContent = `Toplam ${d.file_count} kaynak dosya · ${d.total_lines} satır (Salt-okunur)`;
+        } catch (err) {
+          if (out) out.textContent = "Hata: " + (err.message || "Bağlantı başarısız");
+        }
+      };
+    }
   }
 
   function wireInteractiveDevPanel() {

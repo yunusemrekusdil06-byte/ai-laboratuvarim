@@ -1397,10 +1397,10 @@ def create_app(
     @api.get("/api/admin/code/manifest")
     def admin_code_manifest_endpoint(
         request: Request,
-        requester_profile_id: str = Query(default=DEFAULT_PROFILE_ID),
+        requester_profile_id: str = Query(default="guest"),
     ) -> Dict[str, Any]:
-        req_pid = _resolve_profile(resolve_effective_requester_profile(request, requester_profile_id))
         try:
+            req_pid = _resolve_profile(resolve_verified_admin_profile(request, requester_profile_id))
             ensure_admin(database, req_pid)
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc))
@@ -1411,10 +1411,10 @@ def create_app(
         request: Request,
         q: str = Query(..., min_length=2, max_length=120),
         max_hits: int = Query(default=20, ge=1, le=50),
-        requester_profile_id: str = Query(default=DEFAULT_PROFILE_ID),
+        requester_profile_id: str = Query(default="guest"),
     ) -> Dict[str, Any]:
-        req_pid = _resolve_profile(resolve_effective_requester_profile(request, requester_profile_id))
         try:
+            req_pid = _resolve_profile(resolve_verified_admin_profile(request, requester_profile_id))
             ensure_admin(database, req_pid)
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc))
@@ -1425,8 +1425,8 @@ def create_app(
 
     @api.post("/api/admin/code/propose-patch")
     def admin_code_propose_patch_endpoint(body: SelfPatchRequest, request: Request) -> Dict[str, Any]:
-        req_pid = _resolve_profile(resolve_effective_requester_profile(request, body.requester_profile_id))
         try:
+            req_pid = _resolve_profile(resolve_verified_admin_profile(request, body.requester_profile_id))
             ensure_admin(database, req_pid)
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc))
@@ -1434,10 +1434,10 @@ def create_app(
 
     @api.post("/api/admin/code/github-pr")
     def admin_code_github_pr_endpoint(body: Dict[str, Any], request: Request) -> Dict[str, Any]:
-        req_pid = _resolve_profile(
-            resolve_effective_requester_profile(request, str(body.get("requester_profile_id") or DEFAULT_PROFILE_ID))
-        )
         try:
+            req_pid = _resolve_profile(
+                resolve_verified_admin_profile(request, str(body.get("requester_profile_id") or "guest"))
+            )
             ensure_admin(database, req_pid)
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc))
