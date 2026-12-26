@@ -824,12 +824,13 @@
     });
   }
 
-  /* ── 8. '+' GLASS MENU (5 Square Tiles + Eklentiler) + HALF-SCREEN CAMERA ─ */
+  /* ── 8. '+' GLASS MENU (5 Square Tiles + Framed Extensions -> Real Handlers) ─ */
   function upgradePlusMenu() {
     const menu = document.getElementById("plusPopoverMenu");
     if (!menu || menu.dataset.gbV4 === "1") return;
     menu.dataset.gbV4 = "1";
 
+    const pillStyle = "padding:8px 10px;font-size:12px;font-weight:500;border:1px solid var(--gb-border);background:var(--gb-surface-2, rgba(128,128,128,.08));border-radius:12px;justify-content:flex-start;";
     menu.innerHTML = `
       <div class="gb-plus-tiles-v4">
         <button type="button" class="gb-plus-tile-v4" data-plus="photos">
@@ -854,12 +855,13 @@
         </button>
       </div>
       <div style="border-top:1px solid var(--gb-border);padding-top:10px;">
-        <div style="font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--gb-text-dim);padding:0 6px 6px;">Eklentiler (@ ile de açılır)</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-          <button type="button" class="gb-sb-row" style="padding:8px 10px;font-size:12.5px;" data-plug="@Web "><span>@Web Arama</span></button>
-          <button type="button" class="gb-sb-row" style="padding:8px 10px;font-size:12.5px;" data-plug="@TCMB "><span>@TCMB / FRED</span></button>
-          <button type="button" class="gb-sb-row" style="padding:8px 10px;font-size:12.5px;" data-plug="@Çiz "><span>@Grafik Çiz</span></button>
-          <button type="button" class="gb-sb-row" style="padding:8px 10px;font-size:12.5px;" data-plug="@PDF "><span>@PDF Canvas</span></button>
+        <div style="font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--gb-text-dim);padding:0 6px 8px;">Uzantılar (@ ile de açılır)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+          <button type="button" class="gb-sb-row" style="${pillStyle}" data-plug="@web"><span>@web · Arama</span></button>
+          <button type="button" class="gb-sb-row" style="${pillStyle}" data-plug="@tcmb"><span>@tcmb · EVDS 3</span></button>
+          <button type="button" class="gb-sb-row" style="${pillStyle}" data-plug="@fred"><span>@fred · ABD Veri</span></button>
+          <button type="button" class="gb-sb-row" style="${pillStyle}" data-plug="@grafik"><span>@grafik · Çiz</span></button>
+          <button type="button" class="gb-sb-row" style="${pillStyle}grid-column:1 / -1;" data-plug="@pdf"><span>@pdf · Modern PDF Rapor</span></button>
         </div>
       </div>
     `;
@@ -868,55 +870,47 @@
       btn.onclick = () => {
         const k = btn.getAttribute("data-plus");
         menu.classList.add("hidden");
-        if (k === "photos" || k === "files") {
-          const inp = document.getElementById("fileInput");
-          if (inp) inp.click();
+        if (k === "photos") {
+          if (typeof window.triggerPhotoUploadFromPlus === "function") {
+            window.triggerPhotoUploadFromPlus();
+          } else {
+            (document.getElementById("photoInput") || document.getElementById("fileInput"))?.click();
+          }
         } else if (k === "camera") {
-          openHalfScreenCamera();
-        } else if (typeof window.showToast === "function") {
-          window.showToast(`${btn.textContent.trim()} bağlantısı hazır.`, "info");
+          if (typeof window.openCameraSheet === "function") {
+            window.openCameraSheet();
+          } else {
+            document.getElementById("photoInput")?.click();
+          }
+        } else if (k === "drive") {
+          if (typeof window.openGoogleDrivePicker === "function") {
+            window.openGoogleDrivePicker();
+          }
+        } else if (k === "files" || k === "docs") {
+          if (typeof window.triggerFileUploadFromPlus === "function") {
+            window.triggerFileUploadFromPlus();
+          } else {
+            document.getElementById("fileInput")?.click();
+          }
         }
       };
     });
 
     menu.querySelectorAll("[data-plug]").forEach((btn) => {
       btn.onclick = () => {
+        const tag = btn.getAttribute("data-plug") || "";
         menu.classList.add("hidden");
+        if (typeof window.insertMentionFromPlus === "function") {
+          window.insertMentionFromPlus(tag);
+          return;
+        }
         const inp = document.getElementById("messageInput");
         if (inp) {
-          inp.value = btn.getAttribute("data-plug") + inp.value;
+          inp.value = `${tag} ${inp.value}`.trimStart();
           inp.focus();
         }
       };
     });
-  }
-
-  function openHalfScreenCamera() {
-    let cam = document.getElementById("gbCameraHalfSheet");
-    if (!cam) {
-      cam = document.createElement("div");
-      cam.id = "gbCameraHalfSheet";
-      cam.className = "gb-v4-camera-sheet";
-      cam.innerHTML = `
-        <div class="gb-v4-sheet-head">
-          <span class="gb-v4-sheet-title">Kamera</span>
-          <button type="button" class="gb-sb-icon-btn" id="gbCamCloseBtn">×</button>
-        </div>
-        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;color:var(--gb-text-muted);font-size:13px;">
-          <video id="gbCamVideo" autoplay playsinline style="width:100%;max-height:28dvh;border-radius:16px;background:#000;object-fit:cover;display:none;"></video>
-          <div id="gbCamHint">Kamera önizlemesi sohbetin yarısını kaplayacak şekilde hazır.</div>
-          <button type="button" id="gbCamPickFallback" style="padding:9px 16px;border-radius:999px;background:var(--gb-cta-bg);color:var(--gb-cta-text);border:none;font-size:12.5px;font-weight:600;cursor:pointer;">Fotoğraf Çek / Seç</button>
-        </div>
-      `;
-      document.body.appendChild(cam);
-      document.getElementById("gbCamCloseBtn").onclick = () => cam.classList.remove("open");
-      document.getElementById("gbCamPickFallback").onclick = () => {
-        cam.classList.remove("open");
-        const inp = document.getElementById("fileInput");
-        if (inp) inp.click();
-      };
-    }
-    cam.classList.add("open");
   }
 
   /* ── 9. RIGHT DEV PANEL (ONLY IN GELİŞTİRME MODE — 3 CLEAN TABS) ───────── */

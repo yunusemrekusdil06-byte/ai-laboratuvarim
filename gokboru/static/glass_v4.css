@@ -923,16 +923,20 @@ html[data-theme="light"] #composerBox {
   backdrop-filter: blur(10px) saturate(140%) !important;
   -webkit-backdrop-filter: blur(10px) saturate(140%) !important;
 }
-#gbAuthModal, #gbGoogleAuthModal.hidden,
+#gbAuthModal.hidden, #gbGoogleAuthModal.hidden,
 .gb-auth-modal-backdrop.hidden {
   display: none !important;
 }
-html.light #gbAuthModal, #gbGoogleAuthModal,
-html[data-theme="light"] #gbAuthModal, #gbGoogleAuthModal {
+#gbAuthModal:not(.hidden), .gb-auth-modal:not(.hidden) {
+  display: flex !important;
+  pointer-events: auto !important;
+}
+html.light #gbAuthModal, html.light #gbGoogleAuthModal,
+html[data-theme="light"] #gbAuthModal, html[data-theme="light"] #gbGoogleAuthModal {
   background: rgba(28, 25, 20, 0.16) !important;
 }
 .gb-auth-glass-card,
-#gbAuthModal, #gbGoogleAuthModal > div {
+#gbAuthModal > div, #gbGoogleAuthModal > div {
   width: min(92vw, 480px) !important;
   max-width: 480px !important;
   min-height: 360px !important;
@@ -953,14 +957,38 @@ html[data-theme="light"] #gbAuthModal, #gbGoogleAuthModal {
 }
 html.light .gb-auth-glass-card,
 html[data-theme="light"] .gb-auth-glass-card,
-html.light #gbAuthModal, #gbGoogleAuthModal > div,
-html[data-theme="light"] #gbAuthModal, #gbGoogleAuthModal > div {
-  background: rgba(255, 253, 249, 0.48) !important;
-  border: 1px solid rgba(255, 255, 255, 0.85) !important;
-  box-shadow: 0 32px 84px rgba(34, 30, 22, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+html.light #gbAuthModal > div, html.light #gbGoogleAuthModal > div,
+html[data-theme="light"] #gbAuthModal > div, html[data-theme="light"] #gbGoogleAuthModal > div {
+  background: rgba(255, 253, 249, 0.88) !important;
+  border: 1px solid rgba(28, 25, 20, 0.14) !important;
+  box-shadow: 0 32px 84px rgba(34, 30, 22, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+.gb-auth-btn-google {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  padding: 11px 16px !important;
+  border-radius: 14px !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  cursor: pointer !important;
+  pointer-events: auto !important;
+  background: rgba(255, 255, 255, 0.10) !important;
+  color: var(--gb-text) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+}
+html.light .gb-auth-btn-google,
+html[data-theme="light"] .gb-auth-btn-google {
+  background: #ffffff !important;
+  color: #171614 !important;
+  border: 1px solid rgba(28, 25, 20, 0.18) !important;
+  box-shadow: 0 2px 8px rgba(28, 25, 20, 0.06) !important;
 }
 .gb-auth-glass-card img,
-#gbAuthModal, #gbGoogleAuthModal img {
+#gbAuthModal img, #gbGoogleAuthModal img {
   width: min(70vw, 240px) !important;
   height: auto !important;
   margin-bottom: 4px !important;

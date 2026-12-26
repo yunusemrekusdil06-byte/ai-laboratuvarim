@@ -340,7 +340,7 @@ PWA_MANIFEST: Dict[str, Any] = {
     ],
 }
 
-PWA_SERVICE_WORKER_JS = """const CACHE_NAME = 'gokboru-v4-5-cloudrun';
+PWA_SERVICE_WORKER_JS = """const CACHE_NAME = 'gokboru-v4-5-1-hotfix';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (event) => {

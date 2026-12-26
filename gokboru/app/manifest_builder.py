@@ -18,7 +18,7 @@ except ImportError:
     from tools_sandbox import ALLOWED_SELF_FILES
 
 
-PLATFORM_VERSION = "4.5.0-faz5"
+PLATFORM_VERSION = "4.5.1-hotfix"
 
 REAL_TIERS: Dict[str, str] = {
     "yalin": "Gökbörü Yalın (Sistem-1): Ultra hızlı, kısa ve doğrudan yanıtlar (Groq Qwen 3.8 / NVIDIA Lightning / Gemini Flash-Lite).",
