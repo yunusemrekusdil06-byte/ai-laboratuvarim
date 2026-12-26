@@ -1,7 +1,7 @@
 /* ============================================================================
  * GÖKBÖRÜ AI — Part 4 (Faz 19–23) Flagship Interactive Frontend Controller
  * - Faz 19: Gemini-style 90% Glass Canvas Cards (PDF & Code) + 'Aç' Viewer + '⋮' Menu
- *           (İndir / Drive'a kaydet / Google Dokümanlara kaydet; zero legacy PDF Stüdyosu)
+ *           (İndir / Metni kopyala; zero legacy PDF Stüdyosu)
  * - Faz 20: Clean Message Stream (zero 'G' avatar, zero engine tag, 3-btn assistant
  *           footer, 2-btn user footer, attachments rendered ABOVE user message bubble)
  * - Faz 21: Live Step-by-Step Thinking Trace + Persistent Inline Charts (/api/chats/{id}/charts)
@@ -66,13 +66,9 @@
                 <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
                 <span>İndir</span>
               </button>
-              <button type="button" class="gb-canvas-menu-item" data-canvas-act="drive">
-                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.5 3.5h7l6 10.5-3.5 6h-12l-3.5-6 6-10.5z"/></svg>
-                <span>Drive'a kaydet</span>
-              </button>
-              <button type="button" class="gb-canvas-menu-item" data-canvas-act="gdocs">
-                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path stroke-linecap="round" d="M8 8h8M8 12h8M8 16h5"/></svg>
-                <span>Google Dokümanlara kaydet</span>
+              <button type="button" class="gb-canvas-menu-item" data-canvas-act="copy">
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                <span>Metni kopyala</span>
               </button>
             </div>
           </div>
@@ -143,16 +139,15 @@
       return;
     }
 
-    if (action === "drive") {
-      toast("Drive aktarımı hazır — oturum bağlıysa doğrudan Gökbörü klasörüne kaydedilir.", "info");
-      return;
-    }
-
-    if (action === "gdocs") {
+    if (action === "copy") {
       if (navigator.clipboard && item.rawText) {
-        try { await navigator.clipboard.writeText(item.rawText); } catch (_) {}
+        try {
+          await navigator.clipboard.writeText(item.rawText);
+          toast("İçerik panoya kopyalandı.", "success");
+          return;
+        } catch (_) {}
       }
-      toast("İçerik Google Dokümanlar için hazırlandı ve panoya kopyalandı.", "success");
+      toast("Panoya kopyalama desteklenmiyor.", "info");
     }
   }
 

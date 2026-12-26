@@ -21,3 +21,8 @@ Bu tek sayfalık yaşayan özet, `engineering_ledger/events.jsonl` kayıtlarınd
 - **Gemini `AQ.` Anahtarları:** `AQ.` önekli anahtarlar Vertex AI Express Mode (`aiplatform.googleapis.com/v1/publishers/google/models`) uç noktasına yönlendirildi; HTTP 401/403/404 yanıtları anında devre kesiciye bağlandı.
 - **Tavily & EVDS 3:** `web_search.py` içinde Tavily anahtarı varsa birincil arama motoru yapıldı (`decision_gate.py` dinamik yıl aralığı). `tools_sandbox.py` yalnızca EVDS 3 (`evds3.tcmb.gov.tr/igmevdsms-dis`) + HTTP `key` header kullanacak şekilde güncellendi; `@tcmb` ve `@fred` eklentileri ayrıştırıldı.
 - **Kimlik, Hata Hafızası ve Sakin UI:** Çok turlu Gökbörü kimlik kilidi eklendi, kesilen/hatalı turlar Turso `prev_msgs` kaydına yazıldı ve `index.html`'deki ham kırmızı geliştirici toast'ı kaldırıldı.
+
+## Dalga 2 (PDF, Chart Studio Bellek Güvenliği, Canvas & Sohbet Akışı)
+- **Türkçe PDF Algılama:** `wants_pdf` regex'i `pdfini`, `pdf'ini`, `pdf olarak`, `pdf yap/çıkar/dök` ve `@pdf` kalıplarını yakalayacak şekilde genişletildi; sistem istemine gerçek PDF motoru yetkinliği eklendi.
+- **Chart Studio 512 MB RAM Güvenliği:** `chart_studio.py` içindeki ölü 404 ve yavaş zaman aşımı yapan modeller çıkarıldı; `plt.close('all')` sonrası alt süreç ve ana süreçte `gc.collect()` eklendi.
+- **Canvas & Taslak İzolasyonu:** `canvas_cards_v4.js` içindeki sahte Drive/Docs toastları kaldırılıp gerçek İndir + Panoya Kopyala bırakıldı. `index.html` içinde `gb_drafts_by_chat` haritası ve kenar çubuğu `✎` taslak göstergesi eklendi; sohbet başlıkları 2–4 kelimeye sıkılaştırıldı.

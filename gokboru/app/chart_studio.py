@@ -21,6 +21,7 @@ v8.0 Mühendislik Garantileri:
 from __future__ import annotations
 
 import base64
+import gc
 import json
 import os
 import re
@@ -910,6 +911,7 @@ for _idx, _fnum in enumerate(plt.get_fignums(), start=1):
     )
     _saved.append({repr(PLOTS_URL_PREFIX)} + f"/agent_{run_id}_{{_idx}}.png")
 plt.close("all")
+import gc as _gc; _gc.collect()
 print("__GB_GEOM__:" + json.dumps(_all_geom_issues, ensure_ascii=False))
 print("__GB_PLOTS__:" + json.dumps(_saved))
 """
@@ -979,6 +981,7 @@ print("__GB_PLOTS__:" + json.dumps(_saved))
             script_path.unlink(missing_ok=True)
         except Exception:
             pass
+        gc.collect()
 
 
 # =============================================================================
@@ -1223,25 +1226,20 @@ class ChartStudio:
         no_think = {"chat_template_kwargs": {"enable_thinking": False}}
 
         # Her girdi: (tag, endpoint, keys, model_id, use_images, extra_opts, extra_headers, http_to, thought_s, wall_s, cool_s)
-        nv_qwen = ("nvidia/qwen4-35b", nv_url, nvidia_keys, "qwen/qwen4-35b-a3b", needs_vision, no_think, None, 22, 0, 36, 45.0)
-        nv_vl = ("nvidia/super-vl-120b", nv_url, nvidia_keys, "nvidia/nemotron-3.5-super-vl-120b-a12b", needs_vision, no_think, None, 22, 0, 36, 45.0)
-        nv_ultra = ("nvidia/nemotron-550b", nv_url, nvidia_keys, "nvidia/nemotron-3-ultra-550b-a55b", False, no_think, None, 22, 0, 36, 45.0)
+        # Dalga 2 (H2.2): Ölü 404 ve yavaş zaman aşımı yapan modeller çıkarıldı;
+        # canlı 200 OK doğrulanan hızlı Groq / Nvidia Lightning / VL / OpenRouter zinciri kullanılır.
+        nv_vl = ("nvidia/super-vl-120b", nv_url, nvidia_keys, "nvidia/nemotron-3.5-super-vl-120b-a12b", needs_vision, no_think, None, 22, 0, 34, 45.0)
         nv_light = ("nvidia/lightning-30b", nv_url, nvidia_keys, "nvidia/nemotron-3.5-lightning-30b-a3b", False, no_think, None, 18, 0, 26, 45.0)
-        gr_120 = ("groq/gpt-oss-120b", gr_url, groq_keys, "openai/gpt-oss-120b", False, {"reasoning_effort": "medium" if iteration == 1 else "low"}, None, 18, 10, 26, 60.0)
         gr_27 = ("groq/qwen3.8-27b", gr_url, groq_keys, "qwen/qwen3.8-27b", False, None, None, 18, 8, 24, 60.0)
+        gr_120 = ("groq/gpt-oss-120b", gr_url, groq_keys, "openai/gpt-oss-120b", False, {"reasoning_effort": "medium" if iteration == 1 else "low"}, None, 18, 10, 26, 60.0)
         or_free = ("openrouter/free", or_url, openrouter_keys, "openrouter/free", False, None, {"HTTP-Referer": "https://gokboru.ai", "X-Title": "GOKBORU AI v8.0"}, 20, 8, 28, 45.0)
 
-        if prefer_nvidia_first:
-            # SVG / kavramsal diyagramda NVIDIA Qwen4-35B ve 550B Ultra geometri kalitesinde çok daha güçlüdür.
-            chain = (nv_qwen, nv_ultra, nv_vl, gr_120, gr_27, nv_light, or_free)
-            if iteration >= 2 and has_blueprint:
-                chain = (nv_ultra, nv_qwen, nv_vl, gr_120, gr_27, nv_light, or_free)
-        elif needs_vision:
-            chain = (nv_qwen, nv_vl, nv_ultra, gr_120, gr_27, nv_light, or_free)
-        elif iteration >= 2:
-            chain = (nv_qwen, nv_ultra, gr_120, gr_27, nv_vl, nv_light, or_free)
+        if needs_vision:
+            chain = (nv_vl, gr_27, nv_light, gr_120, or_free)
+        elif prefer_nvidia_first:
+            chain = (nv_light, gr_27, nv_vl, gr_120, or_free)
         else:
-            chain = (nv_qwen, gr_120, nv_ultra, gr_27, nv_vl, nv_light, or_free)
+            chain = (gr_27, nv_light, gr_120, nv_vl, or_free)
 
         for tag, ep, keys, mid, use_imgs, ex_opts, ex_hdrs, h_to, th_s, w_s, cool_s in chain:
             if not keys or self._is_cooling(tag):

@@ -148,6 +148,7 @@ MENTION_PLUGIN_MAP: Dict[str, Tuple[Optional[str], Optional[str], Optional[str]]
     "@tcmb": (None, "evds", None),
     "@fred": (None, "fred", None),
     "@web": (None, "web", None),
+    "@pdf": (None, "pdf_report", None),
     "@akademik": (None, "academic", None),
     "@resmigazete": (None, "resmi_gazete", None),
     "@gmail": (None, "google_workspace", None),
@@ -808,7 +809,7 @@ def build_system_prompt(
         "vardır; kullanıcı çizim istediğinde sunucu bu motoru otomatik çalıştırır ve sonucunu sana sistem bağlamında verir. "
         "Bu yüzden ASLA 'grafik aracım yok' veya 'kalite kapısını uydurdum' deme; yalnızca yanıt metnine ham araç çağrısı JSON'ı yazma. "
         "Bu turda grafik üretildiyse [[GRAFIK_1]] (çokluysa [[GRAFIK_2]]) işaretini ASLA yanıtın en başına veya en sonuna atma; önce konuyu/başlığı aç, ardından grafiği ilgili başlığın tam arasına yerleştir ve altında derinlemesine yorumla; üretilmediyse veya hata/red kaydı varsa bunu dürüstçe aktar.\n"
-        "5. KOD KALİTESİ VE EKSİKSİZ ÜRETİM SÖZLEŞMESİ: Kullanıcı yazılım, betik, API veya uygulama kodu istediğinde "
+        "4b. GERÇEK PDF RAPOR MOTORU: Gökbörü'nün arka planda çalışan gerçek bir PDF Rapor Motoru (pdf_engine) vardır. Kullanıcı bir içeriğin PDF'ini, PDF raporunu veya PDF çıktısını istediğinde sunucu bu yanıtı otomatik olarak PDF'e dönüştürüp indirme bağlantısını sona ekler; ASLA 'PDF üretemiyorum' veya 'PDF oluşturma aracım yok' deme, doğrudan zengin ve düzenli raporu yaz.\n5. KOD KALİTESİ VE EKSİKSİZ ÜRETİM SÖZLEŞMESİ: Kullanıcı yazılım, betik, API veya uygulama kodu istediğinde "
         "her zaman dil etiketi açık (```python, ```javascript, ```html, ```sql vb.) eksiksiz, doğrudan çalıştırılabilir ve üretime hazır kod yaz. "
         "Kullanıcı açıkça taslak istemedikçe ASLA `# ... devamı`, `// TODO: burayı doldur`, `pass  # geri kalanı benzer` gibi kesintili yer tutucu bırakma; "
         "hata yönetimi, sınır durum kontrolleri ve kısa kurulum/kullanım notunu temiz Türkçe ile özetle (uzun kod blokları arayüzde otomatik daraltılabilir Canvas kartına alınır).\n"
@@ -1078,32 +1079,40 @@ class GokboruAgent:
 
     def _generate_smart_title(self, user_message: str) -> str:
         clean = re.sub(r"\s+", " ", (_strip_quoted_lines(user_message) or user_message)).strip()
+        clean = re.sub(r"(?:^|\s)@[a-zA-ZçğıöşüÇĞİÖŞÜ0-9_]+", " ", clean).strip()
+        clean = re.sub(r"\s+", " ", clean).strip()
         if not clean:
             return "Yeni Sohbet"
-        if len(clean) <= 38 and "?" not in clean[:12]:
-            return clean[:48]
+        words_in = clean.split()
+        if 2 <= len(words_in) <= 4 and len(clean) <= 36 and "?" not in clean:
+            return clean.rstrip(" ,.;:!?-")
         try:
             raw = self.router.complete_background(
                 [
                     {
                         "role": "system",
                         "content": (
-                            "Kullanıcının mesajının ana konusunu özetleyen, 3 ile 6 kelime arasında, "
-                            "tırnaksız, noktasız, temiz ve profesyonel bir Türkçe sohbet/rapor başlığı üret. "
-                            "Sadece başlığı yaz."
+                            "Kullanıcının mesajının ana konusunu özetleyen, EN AZ 2 EN FAZLA 4 kelime uzunluğunda, "
+                            "tırnaksız, noktasız, temiz ve özlü bir Türkçe sohbet başlığı üret. "
+                            "Sadece başlığı yaz, açıklama ekleme."
                         ),
                     },
-                    {"role": "user", "content": clean[:700]},
+                    {"role": "user", "content": clean[:600]},
                 ],
-                temperature=0.2,
-                max_tokens=64,
+                temperature=0.15,
+                max_tokens=40,
             )
-            title = re.sub(r"^[\-\*•\"'“”#\s]+|[\"'“”.,:;!?\s]+$", "", (raw or "").splitlines()[0].strip())
-            if 4 <= len(title) <= 56 and not title.startswith("{"):
+            first_line = ((raw or "").splitlines() or [""])[0].strip()
+            title = re.sub(r"^[\-\*•\"'“”#\s]+|[\"'“”.,:;!?\s]+$", "", first_line)
+            t_words = title.split()
+            if len(t_words) > 4:
+                title = " ".join(t_words[:4]).rstrip(" ,.;:!?-")
+            if 3 <= len(title) <= 44 and not title.startswith("{"):
                 return title
         except Exception:
             pass
-        return clean[:50].rstrip(" ,.;:-")
+        fallback = " ".join(words_in[:4]).rstrip(" ,.;:!?-")
+        return (fallback[:44] or "Yeni Sohbet").strip()
 
     def _plan_tools_with_llm(
         self,
@@ -2113,7 +2122,11 @@ class GokboruAgent:
             full_reply = ensure_inline_chart_markers(full_reply, len(py_plots))
 
         pdf_report_meta: Optional[Dict[str, Any]] = None
-        wants_pdf = bool(re.search(r"\b(pdf\s*(rapor\w*|indir|oluştur\w*|hazırla\w*|ver|çıktı\w*)|rapor\w*\s*pdf)\b", clean_msg, re.IGNORECASE))
+        wants_pdf = bool(forced.get("pdf_report")) or bool(re.search(
+            r"(?:\bpdf(?:'?[ıiuü]n[ıiuü]|'?y?[ae]|'?d[ae]n?)?\s*(?:rapor\w*|indir\w*|oluştur\w*|olustur\w*|hazırla\w*|hazirla\w*|ver\w*|çıktı\w*|cikti\w*|yap\w*|çıkar\w*|cikar\w*|dök\w*|dok\w*|olarak|çevir\w*|cevir\w*|dönüştür\w*|donustur\w*|üret\w*|uret\w*)|\bpdf'?[ıiuü]n[ıiuü]\b|\brapor\w*\s*pdf\b)",
+            clean_msg,
+            re.IGNORECASE,
+        ))
         if wants_pdf and full_reply != "Yanıt üretilemedi.":
             try:
                 try:

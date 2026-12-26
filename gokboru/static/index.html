@@ -843,6 +843,45 @@
       try { localStorage.setItem(CHAT_TIER_MAP_KEY, JSON.stringify(map)); } catch (_) {}
     }
 
+    const CHAT_DRAFTS_MAP_KEY = 'gb_drafts_by_chat';
+    function _draftKeyFor(chatId) {
+      return chatId !== null && chatId !== undefined ? String(chatId) : '__new__';
+    }
+    function getDraftsMap() {
+      try { return JSON.parse(localStorage.getItem(CHAT_DRAFTS_MAP_KEY) || '{}') || {}; } catch (_) { return {}; }
+    }
+    function hasChatDraft(chatId) {
+      const val = getDraftsMap()[_draftKeyFor(chatId)];
+      return typeof val === 'string' && val.trim().length > 0;
+    }
+    function saveChatDraft(chatId, text) {
+      const map = getDraftsMap();
+      const key = _draftKeyFor(chatId);
+      const hadBefore = typeof map[key] === 'string' && map[key].trim().length > 0;
+      const hasNow = typeof text === 'string' && text.trim().length > 0;
+      if (hasNow) {
+        map[key] = text;
+      } else {
+        delete map[key];
+      }
+      try { localStorage.setItem(CHAT_DRAFTS_MAP_KEY, JSON.stringify(map)); } catch (_) {}
+      if (hadBefore !== hasNow && chatId !== null && chatId !== undefined) {
+        renderChats();
+      }
+    }
+    function restoreChatDraft(chatId) {
+      const input = document.getElementById('messageInput');
+      if (!input) return;
+      const val = getDraftsMap()[_draftKeyFor(chatId)] || '';
+      input.value = val;
+      input.style.height = 'auto';
+      input.style.height = Math.min(input.scrollHeight, 144) + 'px';
+      document.getElementById('slashPalette')?.classList.add('hidden');
+    }
+    function clearChatDraft(chatId) {
+      saveChatDraft(chatId, '');
+    }
+
     function stripChartMarkers(text) {
       return String(text || '').replace(INLINE_CHART_MARKER_RE, '').replace(/\n{3,}/g, '\n\n').trim();
     }
@@ -1883,6 +1922,7 @@
       el.style.height = 'auto';
       el.style.height = Math.min(el.scrollHeight, 144) + 'px';
       const val = el.value;
+      saveChatDraft(state.activeChatId, val);
       const palette = document.getElementById('slashPalette');
       if (val.startsWith('/') && !val.includes(' ')) {
         const isAdmin = Boolean(getActiveProfileMeta().is_admin);
@@ -2139,6 +2179,7 @@
               ${busy ? '<span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse shrink-0" title="Yanıt yazılıyor"></span>' : ''}
               ${c.parent_chat_id ? '<span class="text-purple-400">⑂</span>' : ''}
               <span class="truncate">${escapeHtml(c.title)}</span>
+              ${hasChatDraft(c.id) ? '<span class="ml-auto shrink-0 text-[11px] text-amber-400/90" title="Gönderilmemiş taslak">✎</span>' : ''}
             </span>
             <button type="button" onclick="event.stopPropagation(); togglePinChat(${c.id}, ${!c.is_pinned})" title="Sabitle" class="gb-row-action p-1 ${c.is_pinned ? 'text-sky-400' : 'text-zinc-500 opacity-60 lg:opacity-0 group-hover:opacity-100'}">★</button>
             <button type="button" onclick="event.stopPropagation(); confirmDeleteChat(${c.id})" title="Sohbeti Sil" class="gb-row-action p-1 text-zinc-500 hover:text-rose-400 opacity-60 lg:opacity-0 group-hover:opacity-100">×</button>
@@ -2159,6 +2200,7 @@
       renderWelcomeOrMessages();
       updateSendButtonUI();
       toggleSidebar(false);
+      restoreChatDraft(null);
       document.getElementById('messageInput')?.focus();
     }
 
@@ -2169,6 +2211,7 @@
       try {
         state.activeChatId = chatId;
         state.editingMessageIdx = null;
+        restoreChatDraft(chatId);
         renderChats();
         toggleSidebar(false);
         const d = await apiFetch(`/api/chats/${chatId}/messages?profile_id=${encodeURIComponent(state.activeProfileId)}`);
@@ -2632,6 +2675,7 @@
       const activeNotebookId = state.activeNotebookId;
 
       if (overrideText === null) {
+        clearChatDraft(state.activeChatId);
         input.value = '';
         onComposerInput(input);
       }
@@ -3521,6 +3565,6 @@
   <script src="/static/dual_panel_v3.js?v=1"></script>
   <script src="/static/settings_customize_v3.js?v=1"></script>
   <script src="/static/glass_ui_v4.js?v=1"></script>
-  <script src="/static/canvas_cards_v4.js?v=1"></script>
+  <script src="/static/canvas_cards_v4.js?v=2"></script>
 </body>
 </html>
