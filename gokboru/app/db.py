@@ -49,15 +49,6 @@ DEFAULT_PROFILES_SEED: List[Dict[str, Any]] = [
         "default_city": "İzmir",
         "is_admin": 1,
     },
-    {
-        "id": "samet",
-        "name": "Samet Temizer",
-        "initials": "ST",
-        "role": "Geliştirici • Maliye • Kamu Politikası",
-        "greeting_name": "Samet Bey",
-        "default_city": "İzmir",
-        "is_admin": 0,
-    },
 ]
 
 # Eski Faz 3 kısa tohum metinleri — yalnızca birebir bunlarla eşleşen kayıtlar yeni zengin profile yükseltilir
@@ -97,7 +88,7 @@ YUNUS_ISOLATED_CORE_PROFILE: Dict[str, str] = {
     ),
     "projeler_ve_hedefler": (
         "Aktif ve tamamen bağımsız projeler:\n"
-        "1) GÖKBÖRÜ AI: Samet Temizer ile geliştirilen çoklu-motorlu analitik yapay zekâ platformu "
+        "1) GÖKBÖRÜ AI: Yunus Emre Kuşdil tarafından geliştirilen çoklu-motorlu analitik yapay zekâ platformu "
         "(TÜBİTAK 2242 / 3005-A & BİLGE uyumlu; ileri hedefte Arka Bahçe Ajan Arenası ve Veri Hazinesi).\n"
         "2) EconChess: Davranışsal makroekonomi, para politikası ve oyun teorisi simülasyon motoru "
         "(ileride gömülü Gökbörü Copilot widget'ı ve Mentor-Çırak laboratuvarı ile ortak geliştirilecek).\n"
@@ -124,7 +115,7 @@ YUNUS_ISOLATED_CORE_PROFILE: Dict[str, str] = {
     ),
     "ekstra_notlar": (
         "Geçmiş saha ve iş deneyimi: EBSO (Ege Bölgesi Sanayi Odası) ve DeFacto tecrübesi. "
-        "Çalışma ortağı: Samet Temizer (Maliye / Kamu Politikası odaklı; Gökbörü AI ortak geliştiricisi). "
+        ""
         "Öncelikli ilgi alanları: İktisat, Nörofinans, Ekonometri, Yapay Zekâ Sistem Mimarisi ve Çoklu Ajan (Multi-Agent) sistemleri."
     ),
 }
@@ -499,6 +490,8 @@ class DatabaseManager:
     def _seed_default_users(self) -> None:
         now = _utc_now()
         with self._connect() as conn:
+            cur_del = conn.execute("DELETE FROM users WHERE id = 'samet'")
+            removed_legacy = (cur_del.rowcount or 0) > 0
             for u in DEFAULT_PROFILES_SEED:
                 conn.execute(
                     """
@@ -508,6 +501,11 @@ class DatabaseManager:
                     """,
                     (u["id"], u["name"], u["initials"], u["role"], u["greeting_name"], u["default_city"], u["is_admin"], now),
                 )
+        if removed_legacy:
+            try:
+                _turso_schedule_push(self.db_path)
+            except Exception:
+                pass
 
     def _seed_yunus_isolated_profile(self) -> None:
         """
@@ -1859,7 +1857,7 @@ def _run_self_tests() -> None:
         db.set_core_profile("kimlik_ve_egitim", "Özel elle düzenlenmiş metin", profile_id="yunus")
         db._seed_yunus_isolated_profile()
         refreshed = db.get_core_profile("yunus")
-        assert "Samet Temizer" in refreshed["ekstra_notlar"], "Eski Faz 3 alanı yükseltilemedi!"
+        assert "EBSO" in refreshed["ekstra_notlar"], "Eski Faz 3 alanı yükseltilemedi!"
         assert refreshed["kimlik_ve_egitim"] == "Özel elle düzenlenmiş metin", "Kullanıcının özel metni ezildi!"
 
         # 3. Çoklu Beta Kullanıcısı + PIN Koruması Testi

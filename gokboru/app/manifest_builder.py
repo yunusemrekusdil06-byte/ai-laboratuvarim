@@ -18,12 +18,12 @@ except ImportError:
     from tools_sandbox import ALLOWED_SELF_FILES
 
 
-PLATFORM_VERSION = "4.0.0-dalga1"
+PLATFORM_VERSION = "4.1.0-dalga1"
 
 REAL_TIERS: Dict[str, str] = {
     "yalin": "Gökbörü Yalın (Sistem-1): Ultra hızlı, kısa ve doğrudan yanıtlar (Groq Qwen 3.8 / NVIDIA Lightning / Gemini Flash-Lite).",
-    "alaz": "Gökbörü Alaz (Dengeli Analiz): Günlük derinlik, canlı web/YouTube ve araç sentezi (Qwen4-35B-A3B / Gemini 3 Flash orta düşünme / GLM-5.3).",
-    "kun": "Gökbörü Kün (Sistem-2 Zirve Akıl): Gerçek yüksek düşünme bütçesiyle çok katmanlı analitik muhakeme (Kimi K3.1 Pro 3T / Nemotron 3 Ultra 550B / Step-5 / Gemini 3 Flash yüksek düşünme).",
+    "alaz": "Gökbörü Alaz (Dengeli Analiz): Günlük derinlik, canlı web/YouTube ve araç sentezi (GPT-OSS 120B / Gemini 3 Flash / Nemotron Lightning / GLM-5.3).",
+    "kun": "Gökbörü Kün (Sistem-2 Zirve Akıl): Gerçek yüksek düşünme bütçesiyle çok katmanlı analitik muhakeme (GPT-OSS 120B High / Gemini 3 Flash / DeepSeek V3 / GLM-5.3).",
 }
 
 REAL_MODES: Dict[str, str] = {
@@ -56,10 +56,7 @@ REAL_SLASH_COMMANDS: Dict[str, str] = {
     "/ozgelistir": "Kendi izinli kaynak dosyalarını incele (Yönetici)",
 }
 
-OPTIONAL_UNCONFIGURED_PROVIDERS: Tuple[str, ...] = (
-    "Anthropic Claude (Doğrudan API)",
-    "OpenAI (Doğrudan API)",
-)
+OPTIONAL_UNCONFIGURED_PROVIDERS: Tuple[str, ...] = ()
 
 
 def _inspect_providers(router: Optional[ModelRouter] = None) -> Dict[str, Any]:
@@ -126,7 +123,7 @@ def build_manifest_dict(
     return {
         "platform": "GÖKBÖRÜ AI",
         "version": PLATFORM_VERSION,
-        "developers": ["Yunus Emre Kuşdil", "Samet Temizer"],
+        "developers": ["Yunus Emre Kuşdil"],
         "active_llm_providers": active_llm_providers,
         "inactive_or_unconnected_providers": inactive_providers,
         "web_search_active": True,

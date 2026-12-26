@@ -482,18 +482,17 @@ def create_app(
         }
 
     @api.get("/api/health")
-    def health_check() -> Dict[str, Any]:
+    def health_check(probe: int = Query(default=0)) -> Dict[str, Any]:
         summary = router.status_summary()
         flat_models: List[str] = []
-        for p_name in ("nvidia", "openrouter", "gemini", "groq", "bilge", "cerebras"):
-            p_info = summary.get(p_name) or {}
-            if p_info.get("configured"):
+        for p_name, p_info in summary.items():
+            if isinstance(p_info, dict) and p_info.get("configured") and p_info.get("active_chain"):
                 flat_models.extend(p_info.get("active_chain") or [])
         avail = router.list_available_models() if hasattr(router, "list_available_models") else []
-        return {
+        payload: Dict[str, Any] = {
             "status": "ok",
             "version": PLATFORM_VERSION,
-            "phase": "v4-dalga1",
+            "phase": "v4.1-dalga1",
             "manifest_ready": True,
             "telemetry_ready": True,
             "admin_code_lock": True,
@@ -509,6 +508,9 @@ def create_app(
             ],
             "profiles": database.list_profiles(),
         }
+        if int(probe or 0) == 1 and hasattr(router, "probe_live_providers"):
+            payload["live_probe"] = router.probe_live_providers()
+        return payload
 
     @api.get("/api/manifest")
     def get_manifest(profile_id: str = Query(default=DEFAULT_PROFILE_ID)) -> Dict[str, Any]:

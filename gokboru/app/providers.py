@@ -15,6 +15,7 @@ import base64
 import hashlib
 import io
 import json
+import logging
 import os
 import re
 import threading
@@ -54,6 +55,12 @@ class AttachmentPart:
     filename: str = ""
 
 
+_LOG = logging.getLogger("gokboru.providers")
+FRIENDLY_BUSY_MESSAGE = (
+    "Şu anda Gökbörü sunucularına yoğun talep olduğundan işleminizi geçici olarak "
+    "gerçekleştiremiyorum. Lütfen kısa süre sonra tekrar deneyin."
+)
+
 _CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "models.json"
 
 _FALLBACK_MODELS_CONFIG: Dict[str, Any] = {
@@ -61,9 +68,7 @@ _FALLBACK_MODELS_CONFIG: Dict[str, Any] = {
     "pretty_names": {
         "gemini-3-flash-preview": "Gemini 3 Flash",
         "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
-        "nvidia/nemotron-3-ultra-550b-a55b": "Nemotron 3 Ultra (550B)",
-        "nvidia/nemotron-3.5-lightning-30b-a3b": "Nemotron Lightning (30B)",
-        "qwen/qwen4-35b-a3b": "Qwen4-35B (NVIDIA)",
+        "nvidia/nemotron-3.5-lightning-30b-a3b": "Nemotron 3.5 Lightning (NVIDIA)",
         "qwen/qwen3.8-27b": "Qwen 3.8 27B (Groq)",
         "openai/gpt-oss-120b": "GPT-OSS 120B (Groq)",
     },
@@ -84,9 +89,9 @@ _FALLBACK_MODELS_CONFIG: Dict[str, Any] = {
             "provider_order": ["groq", "nvidia", "gemini"],
             "task_chains": {
                 "general": [["groq", "qwen/qwen3.8-27b"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"], ["gemini", "gemini-3.5-flash-lite"]],
-                "code": [["groq", "openai/gpt-oss-120b"], ["groq", "qwen/qwen3.8-27b"], ["nvidia", "qwen/qwen4-35b-a3b"]],
+                "code": [["groq", "openai/gpt-oss-120b"], ["groq", "qwen/qwen3.8-27b"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]],
                 "econ": [["groq", "qwen/qwen3.8-27b"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]],
-                "vision": [["gemini", "gemini-3-flash-preview"], ["nvidia", "qwen/qwen4-35b-a3b"]],
+                "vision": [["gemini", "gemini-3-flash-preview"], ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]],
                 "pdf": [["gemini", "gemini-3-flash-preview"], ["gemini", "gemini-3.5-flash-lite"]],
             },
         },
@@ -105,10 +110,10 @@ _FALLBACK_MODELS_CONFIG: Dict[str, Any] = {
             "max_thought_chars": 6500,
             "provider_order": ["nvidia", "groq", "gemini"],
             "task_chains": {
-                "general": [["nvidia", "qwen/qwen4-35b-a3b"], ["gemini", "gemini-3-flash-preview"], ["groq", "openai/gpt-oss-120b"]],
-                "code": [["groq", "openai/gpt-oss-120b"], ["nvidia", "qwen/qwen4-35b-a3b"], ["gemini", "gemini-3-flash-preview"]],
-                "econ": [["nvidia", "qwen/qwen4-35b-a3b"], ["gemini", "gemini-3-flash-preview"], ["groq", "openai/gpt-oss-120b"]],
-                "vision": [["gemini", "gemini-3-flash-preview"], ["nvidia", "qwen/qwen4-35b-a3b"]],
+                "general": [["groq", "openai/gpt-oss-120b"], ["gemini", "gemini-3-flash-preview"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]],
+                "code": [["groq", "openai/gpt-oss-120b"], ["gemini", "gemini-3-flash-preview"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]],
+                "econ": [["groq", "openai/gpt-oss-120b"], ["gemini", "gemini-3-flash-preview"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]],
+                "vision": [["gemini", "gemini-3-flash-preview"], ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]],
                 "pdf": [["gemini", "gemini-3-flash-preview"], ["gemini", "gemini-3.5-flash-lite"]],
             },
         },
@@ -127,10 +132,10 @@ _FALLBACK_MODELS_CONFIG: Dict[str, Any] = {
             "max_thought_chars": 28000,
             "provider_order": ["nvidia", "gemini", "groq"],
             "task_chains": {
-                "general": [["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"], ["gemini", "gemini-3-flash-preview"], ["groq", "openai/gpt-oss-120b"]],
-                "code": [["gemini", "gemini-3-flash-preview"], ["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"], ["groq", "openai/gpt-oss-120b"]],
-                "econ": [["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"], ["gemini", "gemini-3-flash-preview"], ["nvidia", "qwen/qwen4-35b-a3b"]],
-                "vision": [["gemini", "gemini-3-flash-preview"], ["nvidia", "qwen/qwen4-35b-a3b"]],
+                "general": [["groq", "openai/gpt-oss-120b"], ["gemini", "gemini-3-flash-preview"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]],
+                "code": [["groq", "openai/gpt-oss-120b"], ["gemini", "gemini-3-flash-preview"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]],
+                "econ": [["groq", "openai/gpt-oss-120b"], ["gemini", "gemini-3-flash-preview"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]],
+                "vision": [["gemini", "gemini-3-flash-preview"], ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]],
                 "pdf": [["gemini", "gemini-3-flash-preview"], ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]],
             },
         },
@@ -162,9 +167,9 @@ MODE_TO_DEFAULT_TIER: Dict[str, str] = {
 
 DEFAULT_MODEL_CHAINS: Dict[str, Dict[str, List[str]]] = {
     "nvidia": {
-        "yalin": ["nvidia/nemotron-3.5-lightning-30b-a3b", "qwen/qwen4-35b-a3b"],
-        "alaz": ["qwen/qwen4-35b-a3b", "nvidia/nemotron-3-ultra-550b-a55b"],
-        "kun": ["nvidia/nemotron-3-ultra-550b-a55b", "qwen/qwen4-35b-a3b"],
+        "yalin": ["nvidia/nemotron-3.5-lightning-30b-a3b"],
+        "alaz": ["nvidia/nemotron-3.5-lightning-30b-a3b"],
+        "kun": ["nvidia/nemotron-3.5-lightning-30b-a3b"],
     },
     "gemini": {
         "yalin": ["gemini-3.5-flash-lite", "gemini-3-flash-preview"],
@@ -178,8 +183,8 @@ DEFAULT_MODEL_CHAINS: Dict[str, Dict[str, List[str]]] = {
     },
     "openrouter": {
         "yalin": ["z-ai/glm-5.3:free", "nvidia/nemotron-3.5-super-vl:free"],
-        "alaz": ["z-ai/glm-5.3:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-super-vl:free"],
-        "kun": ["nvidia/nemotron-3-ultra-550b-a55b:free", "z-ai/glm-5.3:free", "nvidia/nemotron-3.5-super-vl:free"],
+        "alaz": ["z-ai/glm-5.3:free", "nvidia/nemotron-3.5-super-vl:free"],
+        "kun": ["z-ai/glm-5.3:free", "nvidia/nemotron-3.5-super-vl:free"],
     },
     "bilge": {
         "yalin": ["bilge-gemma3-9b-it", "bilge-gemma3-27b-it", "bilge-27b"],
@@ -537,6 +542,15 @@ class BaseProvider:
 
 class GeminiProvider(BaseProvider):
     BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+    VERTEX_EXPRESS_URL = "https://aiplatform.googleapis.com/v1/publishers/google/models"
+
+    def _candidate_urls(self, api_key: str, model: str) -> List[str]:
+        enc_m = urllib.parse.quote(model)
+        std_url = f"{self.BASE_URL}/{enc_m}:streamGenerateContent?alt=sse"
+        if str(api_key or "").strip().startswith("AQ."):
+            vx_url = f"{self.VERTEX_EXPRESS_URL}/{enc_m}:streamGenerateContent?alt=sse"
+            return [vx_url, std_url]
+        return [std_url]
 
     def __init__(self, key_pool: ApiKeyPool, custom_model: str = "") -> None:
         super().__init__(
@@ -636,96 +650,104 @@ class GeminiProvider(BaseProvider):
 
         last_err: Optional[Exception] = None
         for api_key in keys:
-            for t_mode in ("budget", "none"):
-                payload = self._build_payload(
-                    messages=messages,
-                    attachments=attachments,
-                    temperature=temperature,
-                    max_tokens=max_tokens,
-                    enable_thinking=enable_thinking,
-                    thinking_budget=thinking_budget,
-                    thinking_level=thinking_level,
-                    model=model,
-                    think_mode=t_mode,
-                )
-                body_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-                url = f"{self.BASE_URL}/{urllib.parse.quote(model)}:streamGenerateContent?alt=sse"
-                req = urllib.request.Request(
-                    url,
-                    data=body_bytes,
-                    headers={
-                        "Content-Type": "application/json",
-                        "x-goog-api-key": api_key,
-                        "User-Agent": "GokboruAI/5.2",
-                    },
-                    method="POST",
-                )
-                emitted_any_token = False
-                thought_tokens = 0
-                output_tokens = 0
-                thought_chars = 0
-                t_start = time.monotonic()
+            cand_urls = self._candidate_urls(api_key, model)
+            for u_idx, url in enumerate(cand_urls):
+                switch_url = False
+                for t_mode in ("budget", "none"):
+                    payload = self._build_payload(
+                        messages=messages,
+                        attachments=attachments,
+                        temperature=temperature,
+                        max_tokens=max_tokens,
+                        enable_thinking=enable_thinking,
+                        thinking_budget=thinking_budget,
+                        thinking_level=thinking_level,
+                        model=model,
+                        think_mode=t_mode,
+                    )
+                    body_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+                    req = urllib.request.Request(
+                        url,
+                        data=body_bytes,
+                        headers={
+                            "Content-Type": "application/json",
+                            "x-goog-api-key": api_key,
+                            "User-Agent": "GokboruAI/6.1",
+                        },
+                        method="POST",
+                    )
+                    emitted_any_token = False
+                    thought_tokens = 0
+                    output_tokens = 0
+                    thought_chars = 0
+                    t_start = time.monotonic()
 
-                try:
-                    with open_pooled_stream(req.full_url, method=req.get_method(), data=req.data, headers=dict(req.header_items()), read_timeout=max(12, int(http_timeout_sec))) as resp:
-                        for raw_line in resp:
-                            line = raw_line.decode("utf-8", errors="ignore").strip()
-                            if not line.startswith("data:"):
-                                continue
-                            data_str = line[5:].strip()
-                            if not data_str or data_str == "[DONE]":
-                                continue
-                            try:
-                                chunk = json.loads(data_str)
-                            except json.JSONDecodeError:
-                                continue
-                            usage = chunk.get("usageMetadata") or {}
-                            if usage.get("thoughtsTokenCount"):
-                                thought_tokens = int(usage["thoughtsTokenCount"])
-                            if usage.get("candidatesTokenCount"):
-                                output_tokens = int(usage["candidatesTokenCount"])
-                            candidates = chunk.get("candidates") or []
-                            if not candidates:
-                                continue
-                            parts = (candidates[0].get("content") or {}).get("parts") or []
-                            for part in parts:
-                                txt = str(part.get("text") or "")
-                                if not txt:
-                                    continue
-                                if part.get("thought"):
-                                    thought_chars += len(txt)
-                                    if not emitted_any_token and max_thought_sec > 0 and (time.monotonic() - t_start) > max_thought_sec:
-                                        raise ProviderError(f"Gemini ({model}) düşünme sınırını aştı.", status_code=499)
-                                    if enable_thinking:
-                                        yield ("thought", txt)
-                                else:
-                                    emitted_any_token = True
-                                    yield ("token", txt)
-                    if emitted_any_token:
-                        if thought_tokens or output_tokens:
-                            yield ("usage", {"thought_tokens": thought_tokens, "output_tokens": output_tokens})
-                        return
-                    raise ProviderError(f"Gemini ({model}) boş yanıt döndürdü.", status_code=204)
-                except urllib.error.HTTPError as exc:
-                    err_body = ""
                     try:
-                        err_body = exc.read().decode("utf-8", errors="ignore")[:300]
-                    except Exception:
-                        pass
-                    if exc.code == 400 and "thinking" in err_body.lower() and t_mode != "none":
-                        continue
-                    cat = classify_http_error(exc.code)
-                    is_quota = exc.code in (429, 503) or "RESOURCE_EXHAUSTED" in err_body
-                    if is_quota:
-                        self.key_pool.mark_rate_limited(api_key)
-                        last_err = ProviderError(f"Gemini HTTP {exc.code} ({cat}): {err_body}", exc.code, retryable_key=True)
-                        if not emitted_any_token:
+                        with open_pooled_stream(req.full_url, method=req.get_method(), data=req.data, headers=dict(req.header_items()), read_timeout=max(12, int(http_timeout_sec))) as resp:
+                            for raw_line in resp:
+                                line = raw_line.decode("utf-8", errors="ignore").strip()
+                                if not line.startswith("data:"):
+                                    continue
+                                data_str = line[5:].strip()
+                                if not data_str or data_str == "[DONE]":
+                                    continue
+                                try:
+                                    chunk = json.loads(data_str)
+                                except json.JSONDecodeError:
+                                    continue
+                                usage = chunk.get("usageMetadata") or {}
+                                if usage.get("thoughtsTokenCount"):
+                                    thought_tokens = int(usage["thoughtsTokenCount"])
+                                if usage.get("candidatesTokenCount"):
+                                    output_tokens = int(usage["candidatesTokenCount"])
+                                candidates = chunk.get("candidates") or []
+                                if not candidates:
+                                    continue
+                                parts = (candidates[0].get("content") or {}).get("parts") or []
+                                for part in parts:
+                                    txt = str(part.get("text") or "")
+                                    if not txt:
+                                        continue
+                                    if part.get("thought"):
+                                        thought_chars += len(txt)
+                                        if not emitted_any_token and max_thought_sec > 0 and (time.monotonic() - t_start) > max_thought_sec:
+                                            raise ProviderError(f"Gemini ({model}) düşünme sınırını aştı.", status_code=499)
+                                        if enable_thinking:
+                                            yield ("thought", txt)
+                                    else:
+                                        emitted_any_token = True
+                                        yield ("token", txt)
+                        if emitted_any_token:
+                            if thought_tokens or output_tokens:
+                                yield ("usage", {"thought_tokens": thought_tokens, "output_tokens": output_tokens})
+                            return
+                        raise ProviderError(f"Gemini ({model}) boş yanıt döndürdü.", status_code=204)
+                    except urllib.error.HTTPError as exc:
+                        err_body = ""
+                        try:
+                            err_body = exc.read().decode("utf-8", errors="ignore")[:300]
+                        except Exception:
+                            pass
+                        if exc.code == 400 and "thinking" in err_body.lower() and t_mode != "none":
+                            continue
+                        if exc.code in (401, 403, 404) and u_idx + 1 < len(cand_urls) and not emitted_any_token:
+                            last_err = ProviderError(f"Gemini HTTP {exc.code}: {err_body}", exc.code)
+                            switch_url = True
                             break
-                    raise ProviderError(f"Gemini HTTP {exc.code} ({cat}): {err_body}", exc.code) from exc
-                except Exception as exc:
-                    last_err = exc
-                    if emitted_any_token:
-                        return
+                        cat = classify_http_error(exc.code)
+                        is_quota = exc.code in (429, 503) or "RESOURCE_EXHAUSTED" in err_body
+                        if is_quota:
+                            self.key_pool.mark_rate_limited(api_key)
+                            last_err = ProviderError(f"Gemini HTTP {exc.code} ({cat}): {err_body}", exc.code, retryable_key=True)
+                            if not emitted_any_token:
+                                break
+                        raise ProviderError(f"Gemini HTTP {exc.code} ({cat}): {err_body}", exc.code) from exc
+                    except Exception as exc:
+                        last_err = exc
+                        if emitted_any_token:
+                            return
+                        break
+                if not switch_url:
                     break
 
         raise ProviderError(f"Gemini başarısız: {last_err}")
@@ -1186,7 +1208,98 @@ class ModelRouter:
         return summary
 
     def list_available_models(self) -> List[Dict[str, Any]]:
-        return [{"id": "auto", "provider": "auto", "label": "Yalın / Alaz / Kün", "badge": "AUTO"}]
+        items: List[Dict[str, Any]] = [
+            {"id": "auto", "provider": "auto", "label": "Yalın / Alaz / Kün", "badge": "AUTO"}
+        ]
+        seen = set()
+        tier_labels = {"yalin": "Yalın", "alaz": "Alaz", "kun": "Kün"}
+        tiers_cfg = self.config.get("tiers") or TIER_DEFINITIONS
+        for tid in ("yalin", "alaz", "kun"):
+            t_info = tiers_cfg.get(tid) or {}
+            tc = (t_info.get("task_chains") or {}).get("general") or []
+            for pair in tc:
+                if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                    continue
+                pid, m_name = str(pair[0]).strip().lower(), str(pair[1]).strip()
+                prov = self.providers.get(pid)
+                if not prov or not prov.enabled:
+                    continue
+                key = f"{pid}/{m_name}"
+                if key in seen:
+                    for existing in items:
+                        if existing.get("id") == key and tid not in existing.get("tiers", []):
+                            existing["tiers"].append(tid)
+                    continue
+                seen.add(key)
+                items.append({
+                    "id": key,
+                    "provider": pid,
+                    "model": m_name,
+                    "label": pretty_model_label(m_name),
+                    "badge": tier_labels.get(tid, tid.upper()),
+                    "tiers": [tid],
+                })
+        return items
+
+    def probe_live_providers(self, max_tokens: int = 16, timeout_sec: int = 10) -> Dict[str, Any]:
+        """Her aktif sağlayıcı ve katman için gerçek 5-token canlı ping probu."""
+        results: Dict[str, Any] = {}
+        probe_msgs = [{"role": "user", "content": "Sadece OK yaz."}]
+        for pid, prov in self.providers.items():
+            if not prov.enabled:
+                continue
+            models = prov.get_models_for_tier("yalin") or prov.all_models()
+            if not models:
+                continue
+            m_name = models[0]
+            t0 = time.monotonic()
+            try:
+                parts: List[str] = []
+                for ev, val in prov.stream_chat(
+                    messages=probe_msgs,
+                    model=m_name,
+                    temperature=0.0,
+                    max_tokens=max(16, int(max_tokens)),
+                    enable_thinking=False,
+                    http_timeout_sec=max(5, int(timeout_sec)),
+                    max_thought_sec=0,
+                    max_thought_chars=0,
+                ):
+                    if ev == "token":
+                        parts.append(str(val))
+                        if sum(len(x) for x in parts) >= 24:
+                            break
+                elapsed_ms = int((time.monotonic() - t0) * 1000)
+                sample = "".join(parts).strip()[:40]
+                results[pid] = {
+                    "ok": bool(sample),
+                    "model": m_name,
+                    "latency_ms": elapsed_ms,
+                    "sample": sample,
+                }
+            except Exception as exc:
+                elapsed_ms = int((time.monotonic() - t0) * 1000)
+                status_code = getattr(exc, "status_code", 0)
+                if status_code in (401, 403, 404):
+                    GLOBAL_CIRCUIT_BREAKER.record_failure(f"{pid}/{m_name}", f"probe_http_{status_code}")
+                    GLOBAL_CIRCUIT_BREAKER.record_failure(f"{pid}/{m_name}", f"probe_http_{status_code}")
+                results[pid] = {
+                    "ok": False,
+                    "model": m_name,
+                    "latency_ms": elapsed_ms,
+                    "status_code": status_code,
+                    "error": str(exc)[:180],
+                }
+        tiers_ok: Dict[str, bool] = {}
+        for tid in ("yalin", "alaz", "kun"):
+            ch = self.plan_candidate_chain(probe_msgs, tier=tid)
+            tiers_ok[tid] = any((results.get(pid) or {}).get("ok") for pid, _ in ch)
+        return {
+            "probed_count": len(results),
+            "healthy_count": sum(1 for v in results.values() if v.get("ok")),
+            "tiers_ready": tiers_ok,
+            "providers": results,
+        }
 
     def plan_candidate_chain(
         self,
@@ -1378,13 +1491,18 @@ class ModelRouter:
                     yield ("route_meta", dict(self.last_route_meta))
                     return
             except Exception as exc:
+                st_code = getattr(exc, "status_code", 0)
                 GLOBAL_CIRCUIT_BREAKER.record_failure(cb_key, str(exc))
+                if st_code in (401, 403, 404):
+                    # Hard 401/403/404 -> anında OPEN devre kesici (ikinci çağrıda 0ms atla)
+                    GLOBAL_CIRCUIT_BREAKER.record_failure(cb_key, f"hard_http_{st_code}")
                 errors.append(f"{pid}/{model_name}: {exc}")
                 if emitted_token:
                     return
                 continue
 
-        raise RuntimeError("Tüm yapay zekâ motorları başarısız oldu: " + " | ".join(errors[:4]))
+        _LOG.error("All LLM providers failed for tier=%s: %s", resolved_tier, " | ".join(errors[:6]))
+        raise ProviderError(FRIENDLY_BUSY_MESSAGE, status_code=503)
 
     def complete_second_opinion(
         self,
@@ -1414,10 +1532,9 @@ class ModelRouter:
         max_tokens: int = 4096,
     ) -> str:
         expert_pairs = [
-            ("gemini", "gemini-3-flash-preview"),
             ("groq", "openai/gpt-oss-120b"),
-            ("nvidia", "qwen/qwen4-35b-a3b"),
-            ("nvidia", "nvidia/nemotron-3-ultra-550b-a55b"),
+            ("gemini", "gemini-3-flash-preview"),
+            ("nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"),
         ]
         for pid, m_name in expert_pairs:
             prov = self.providers.get(pid)
@@ -1527,7 +1644,7 @@ def _clean_text_for_tts(text: str) -> str:
 
 def _run_self_tests() -> None:
     cfg = load_models_config()
-    assert cfg["version"] == "5.2.0-verified7"
+    assert isinstance(cfg.get("tiers"), dict) and "yalin" in cfg["tiers"]
     rt = ModelRouter(load_all_env_keys())
     for tier_id, task_id in (("yalin", "general"), ("alaz", "econ"), ("alaz", "code"), ("kun", "econ")):
         ch = rt.plan_candidate_chain([{"role": "user", "content": "Test"}], tier=tier_id, task_type=task_id)

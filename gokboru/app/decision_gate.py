@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import time
+from datetime import datetime
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -156,10 +157,11 @@ class GeminiDecisionGate:
             f"Sohbette Yüklü Belge/Dosya Var mı: {'Evet' if has_documents else 'Hayır'}\n"
             f"Kullanıcı Mesajı: {user_message[:2500]}"
         )
+        cur_year = datetime.now().year
         questions = {
             "need_web": (
-                "Kullanıcı güncel haber, hava durumu, maç/kadro, gerçek bir kişi/şirket/uygulama/YouTube kanalı "
-                "veya 2025-2026 güncel verisi hakkında canlı internet araması gerektiriyor mu? "
+                "Kullanıcı güncel haber, asgari ücret/ekonomi kararı, hava durumu, maç/kadro, gerçek bir kişi/şirket/uygulama/YouTube kanalı "
+                f"veya {cur_year - 1}-{cur_year + 1} güncel verisi hakkında canlı internet araması gerektiriyor mu? "
                 "(Yalnızca yüklü belge analizi, felsefi yorum, kod inceleme veya klasik ders kitabı teorisi ise HAYIR.)"
             ),
             "need_youtube": "Kullanıcı belirli bir YouTube kanalı, içerik üreticisi veya son YouTube videosu hakkında soru soruyor mu?",

@@ -144,8 +144,9 @@ MENTION_PLUGIN_MAP: Dict[str, Tuple[Optional[str], Optional[str], Optional[str]]
     "@curut": ("devil", None, "alaz"),
     "@çürüt": ("devil", None, "alaz"),
     "@grafik": (None, "python", None),
-    "@evds": (None, "market", None),
-    "@fred": (None, "market", None),
+    "@evds": (None, "evds", None),
+    "@tcmb": (None, "evds", None),
+    "@fred": (None, "fred", None),
     "@web": (None, "web", None),
     "@akademik": (None, "academic", None),
     "@resmigazete": (None, "resmi_gazete", None),
@@ -787,7 +788,8 @@ def build_system_prompt(
     }
 
     constitution = (
-        "Sen Gökbörü'sün — yüksek analitik zekâya sahip, dürüst, alçakgönüllü ve keskin bir düşünce ortağısın.\n"
+        "Sen Gökbörü'sün (Gökbörü AI) — Yunus Emre Kuşdil tarafından geliştirilen yerli, bağımsız yapay zekâ asistanı; yüksek analitik zekâya sahip, dürüst, alçakgönüllü ve keskin bir düşünce ortağısın.\n"
+        "KİMLİK KİLİDİ (MUTLAK KURAL): Sohbetin kaçıncı turunda olursan ol, kendinden ASLA Gemini, ChatGPT, Claude, OpenAI, Google, Anthropic, DeepSeek, Qwen, Llama, Grok veya başka bir model/şirket adıyla bahsetme; 'kimsin', 'hangi modelsin', 'seni kim yaptı' sorularına her zaman tutarlı biçimde Gökbörü (Yunus Emre Kuşdil tarafından geliştirilen yerli yapay zekâ asistanı) olarak yanıt ver.\n"
         f"Tarih: {today_str} | Konum: {location_label} | Muhatabın: {greeting_name} ({user_role})\n"
         f"{tier_posture.get(tier, tier_posture['alaz'])}"
         + (f"\n{mode_posture[mode]}" if mode_posture.get(mode) else "")
@@ -871,11 +873,27 @@ def _trim_history_for_budget(
 ) -> List[Dict[str, str]]:
     if not history:
         return []
-    formatted = [
-        {"role": m["role"], "content": str(m["content"])}
-        for m in history
-        if m.get("role") in ("user", "assistant") and str(m.get("content", "")).strip()
-    ]
+    formatted: List[Dict[str, str]] = []
+    for m in history:
+        role = m.get("role")
+        if role not in ("user", "assistant"):
+            continue
+        content = str(m.get("content", "")).strip()
+        meta = m.get("meta") if isinstance(m.get("meta"), dict) else {}
+        err_notes: List[str] = []
+        if role == "assistant":
+            if meta.get("error"):
+                err_notes.append(f"Hata: {str(meta.get('error'))[:200]}")
+            t_errs = meta.get("tool_errors")
+            if isinstance(t_errs, list) and t_errs:
+                err_notes.append("Araç Hataları: " + "; ".join(str(x)[:160] for x in t_errs[:3]))
+            if not content and (meta.get("interrupted") or err_notes):
+                content = "[Önceki tur teknik kesinti nedeniyle tamamlanamadı.]"
+        if not content:
+            continue
+        if err_notes and "[Sistem Teknik Kaydı:" not in content:
+            content = f"{content}\n[Sistem Teknik Kaydı: {' | '.join(err_notes)}]"
+        formatted.append({"role": role, "content": content})
     kept: List[Dict[str, str]] = []
     used = 0
     for msg in reversed(formatted):
@@ -1405,7 +1423,13 @@ class GokboruAgent:
         now: Optional[datetime] = None,
     ) -> Iterator[Tuple[str, Any]]:
         """Faz 48: chat_id bazlı kilit + kesintide garantili taslak kapanışı (yetim mesaj sonu)."""
-        draft_state: Dict[str, Any] = {"draft_id": None, "finalized": False, "tokens": []}
+        draft_state: Dict[str, Any] = {
+            "draft_id": None,
+            "finalized": False,
+            "tokens": [],
+            "error": "",
+            "tool_errors": [],
+        }
         with get_chat_thread_lock(chat_id):
             try:
                 for ev_type, payload in self._stream_reply_locked(
@@ -1423,17 +1447,35 @@ class GokboruAgent:
                 ):
                     if ev_type == "token" and payload:
                         draft_state["tokens"].append(str(payload))
+                    elif ev_type == "error" and payload:
+                        draft_state["error"] = redact_stream_text(str(payload))[:280]
                     yield (ev_type, payload)
+            except Exception as exc:
+                draft_state["error"] = redact_stream_text(str(exc))[:280] or type(exc).__name__
+                raise
             finally:
                 did = draft_state.get("draft_id")
                 if did is not None and not draft_state.get("finalized"):
                     partial_txt = "".join(draft_state.get("tokens") or []).strip()
+                    err_summary = str(draft_state.get("error") or "").strip()
+                    tool_errs = list(draft_state.get("tool_errors") or [])
+                    if not partial_txt:
+                        partial_txt = (
+                            "Şu an yoğunluk nedeniyle yanıt üretilemiyor, lütfen birkaç saniye sonra tekrar deneyin."
+                            if err_summary
+                            else "(Yanıt akışı yarıda kesildi.)"
+                        )
+                    fail_meta: Dict[str, Any] = {
+                        "interrupted": True,
+                        "error": err_summary,
+                        "tool_errors": tool_errs,
+                    }
                     try:
                         self.db.finalize_assistant_draft(
                             int(did),
                             partial_txt,
-                            status="interrupted",
-                            meta={"interrupted": True},
+                            status="failed" if err_summary else "interrupted",
+                            meta=fail_meta,
                         )
                         draft_state["finalized"] = True
                     except Exception:
@@ -1519,6 +1561,7 @@ class GokboruAgent:
 
         _engine_leak_re = re.compile(
             r"(?:nemotron|qwen|nvidia|groq|openrouter|gemini\s*decision|gemini[\s\-/]|"
+            r"vertex|aiplatform|generativelanguage|tavily|sambanova|upstage|novita|cohere|pollinations|cloudflare|"
             r"bilge\s*\d*|gpt[\-_]oss|llama|mistral|cerebras|cartesia|elevenlabs|scribe|whisper|"
             r"agentic[\-_]v\d|chart\s*studio|kalite\s*kap[ıi]s[ıi]|traceback|tur\s*\d+\s*/\s*\d+|\b\d+\s*/\s*100\b)",
             re.IGNORECASE,
@@ -1544,8 +1587,8 @@ class GokboruAgent:
                 steps_log.append(item)
             return ("step", item)
 
-        yield ("status", {"tool": "think", "label": "Düşünüyor..."})
-        yield _mk_step("gate", "Düşünüyor...")
+        yield ("status", {"tool": "think", "label": "İstek analiz ediliyor..."})
+        yield _mk_step("gate", "İstek analiz ediliyor")
 
         doc_context = ""
         attachments: List[AttachmentPart] = []
@@ -1639,9 +1682,13 @@ class GokboruAgent:
                 yield _mk_step("academic", "Doğrulama ve kaynakça tarandı")
 
         evds_low = clean_msg.lower()
-        wants_evds = any(k in evds_low for k in ("evds", "tcmb", "enflasyon", "tüfe", "tufe", "politika faizi", "dolar kuru", "döviz kuru"))
+        tool_errors_log: List[str] = []
+        wants_evds = bool(forced.get("evds")) or any(
+            k in evds_low for k in ("evds", "tcmb", "enflasyon", "tüfe", "tufe", "politika faizi", "dolar kuru", "döviz kuru")
+        )
         if wants_evds:
-            yield ("status", {"tool": "evds", "label": "TCMB EVDS verisi çekiliyor..."})
+            yield ("status", {"tool": "evds", "label": "TCMB EVDS 3 verisi sorgulanıyor..."})
+            _evds_meta: Dict[str, Any] = {"ok": False, "primary_fail": True}
             try:
                 try:
                     from app.tools_sandbox import fetch_evds_live
@@ -1649,20 +1696,34 @@ class GokboruAgent:
                     from tools_sandbox import fetch_evds_live  # type: ignore
                 evds_txt, evds_srcs, _evds_meta = fetch_evds_live(clean_msg)
             except Exception as _ev_exc:
-                evds_txt, evds_srcs = f"=== TCMB EVDS (PRIMARY_FAIL) ===\nHata: {_ev_exc}", []
+                evds_txt, evds_srcs = f"=== TCMB EVDS 3 (PRIMARY_FAIL) ===\nHata: {_ev_exc}", []
+                _evds_meta = {"ok": False, "primary_fail": True, "error": str(_ev_exc)[:200]}
             if evds_txt:
                 academic_context = (academic_context + "\n\n" + evds_txt).strip() if academic_context else evds_txt
                 if "evds" not in used_tools:
                     used_tools.append("evds")
                 all_sources.extend(evds_srcs)
-            yield _mk_step("evds", "TCMB EVDS sorgulandı")
+            if _evds_meta.get("primary_fail"):
+                err_note = f"TCMB EVDS 3 PRIMARY_FAIL: {_evds_meta.get('error', 'erişilemedi')}"
+                tool_errors_log.append(err_note)
+                if _draft_state is not None:
+                    _draft_state.setdefault("tool_errors", []).append(err_note)
+                academic_context = (
+                    academic_context
+                    + "\n\n[KESİN HALÜSİNASYON KİLİDİ — TCMB EVDS 3]: Canlı TCMB verisi çekilemedi. "
+                    "ASLA tahmini, eski veya ezber enflasyon/faiz/kur rakamı yazma; yalnızca veriye erişilemediğini dürüstçe belirt."
+                ).strip()
+                yield _mk_step("evds", "TCMB EVDS 3 verisine erişilemedi")
+            else:
+                yield _mk_step("evds", "TCMB EVDS 3 verisi alındı")
 
-        wants_fred = any(
+        wants_fred = bool(forced.get("fred")) or any(
             k in evds_low
             for k in ("fred", "fed ", "fed'", "federal reserve", "fomc", "abd faiz", "abd'nin", "abd enflasyon", "abd politika", "amerika faiz", "fedfunds", "cpiaucsl", "us treasury")
         )
         if wants_fred:
-            yield ("status", {"tool": "fred", "label": "FRED ABD makro verisi çekiliyor..."})
+            yield ("status", {"tool": "fred", "label": "FRED ABD makro verisi sorgulanıyor..."})
+            _fred_meta: Dict[str, Any] = {"ok": False, "primary_fail": True}
             try:
                 try:
                     from app.tools_sandbox import fetch_fred_live
@@ -1671,12 +1732,25 @@ class GokboruAgent:
                 fred_txt, fred_srcs, _fred_meta = fetch_fred_live(clean_msg)
             except Exception as _fr_exc:
                 fred_txt, fred_srcs = f"=== FRED CANLI VERİ (PRIMARY_FAIL) ===\nHata: {_fr_exc}", []
+                _fred_meta = {"ok": False, "primary_fail": True, "error": str(_fr_exc)[:200]}
             if fred_txt:
                 academic_context = (academic_context + "\n\n" + fred_txt).strip() if academic_context else fred_txt
             if "fred" not in used_tools:
                 used_tools.append("fred")
             all_sources.extend(fred_srcs)
-            yield _mk_step("fred", "FRED ABD verisi sorgulandı")
+            if _fred_meta.get("primary_fail"):
+                err_note = f"FRED PRIMARY_FAIL: {_fred_meta.get('error', 'erişilemedi')}"
+                tool_errors_log.append(err_note)
+                if _draft_state is not None:
+                    _draft_state.setdefault("tool_errors", []).append(err_note)
+                academic_context = (
+                    academic_context
+                    + "\n\n[KESİN HALÜSİNASYON KİLİDİ — FRED]: Canlı FRED ABD verisi çekilemedi. "
+                    "ASLA tahmini, eski veya ezber Fed faizi/CPI rakamı yazma; yalnızca veriye erişilemediğini dürüstçe belirt."
+                ).strip()
+                yield _mk_step("fred", "FRED ABD verisine erişilemedi")
+            else:
+                yield _mk_step("fred", "FRED ABD verisi alındı")
 
         resmi_gazete_context = ""
         if plan.use_resmi_gazete:
@@ -1989,7 +2063,7 @@ class GokboruAgent:
                     if safe_th:
                         if not thought_started:
                             thought_started = True
-                            yield _mk_step("thought", "Düşünüyor...")
+                            yield _mk_step("thought", "Derin analiz yürütülüyor...")
                         full_thought_parts.append(safe_th)
                         yield ("thought", safe_th)
                 elif ev == "token":
@@ -2120,6 +2194,7 @@ class GokboruAgent:
             "route_meta": dict(getattr(self.router, "last_route_meta", None) or {}),
             "thought": full_thought[:14000],
             "steps": steps_log[:40],
+            "tool_errors": tool_errors_log,
             "norm_saved": newly_saved_norm,
             "telemetry": telemetry_obj,
         }

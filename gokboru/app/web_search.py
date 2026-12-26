@@ -369,25 +369,35 @@ def search_web_multi(
                 break
 
     collected: List[Dict[str, str]] = []
-    for q in clean_queries:
-        hits = _ddg_library_search(q, max_results=max_results_per_query)
-        if not hits:
-            hits = _ddg_html_fallback(q, max_results=max_results_per_query)
-        for h in hits:
-            u = h.get("url") or ""
-            key = u or h.get("title", "")
-            if key and key not in seen_urls:
-                seen_urls.add(key)
-                collected.append(h)
-
     quick_answer = ""
-    if not blocks and not collected and tavily_api_key:
-        quick_answer, t_hits = _tavily_fallback(clean_queries[0], tavily_api_key, max_results=max_results_per_query)
-        for h in t_hits:
-            u = h.get("url") or ""
-            if u not in seen_urls:
-                seen_urls.add(u)
-                collected.append(h)
+
+    # Dalga 1C (H1.6): Tavily anahtarı varsa güncel haber/ekonomi/genel web aramasında
+    # Tavily birincil motor olarak çalışır; DuckDuckGo yalnızca yedek/tamamlayıcıdır.
+    if tavily_api_key:
+        for idx_q, q in enumerate(clean_queries):
+            t_ans, t_hits = _tavily_fallback(q, tavily_api_key, max_results=max_results_per_query)
+            if t_ans and not quick_answer:
+                quick_answer = t_ans
+            for h in t_hits:
+                u = h.get("url") or ""
+                key = u or h.get("title", "")
+                if key and key not in seen_urls:
+                    seen_urls.add(key)
+                    collected.append(h)
+            if idx_q == 0 and len(collected) >= 3:
+                break
+
+    if len(collected) < 2:
+        for q in clean_queries:
+            hits = _ddg_library_search(q, max_results=max_results_per_query)
+            if not hits:
+                hits = _ddg_html_fallback(q, max_results=max_results_per_query)
+            for h in hits:
+                u = h.get("url") or ""
+                key = u or h.get("title", "")
+                if key and key not in seen_urls:
+                    seen_urls.add(key)
+                    collected.append(h)
 
     if quick_answer:
         blocks.append(f"[Hızlı Arama Özeti]\n{quick_answer}")

@@ -15,3 +15,9 @@ Bu tek sayfalık yaşayan özet, `engineering_ledger/events.jsonl` kayıtlarınd
 - **Part 3 + Part 4 (Faz 13–24)**: `resolve_verified_admin_profile` `PermissionError` fırlattığı için router katmanında HTTP 403'e çevrilir; `window.state = state` köprüsüyle V4 mesaj temizleyici ve Canvas kartları canlı akışa bağlanır; her görsel/PDF değişikliği gerçek Chromium + `pdftoppm` çıktısıyla gözle doğrulanır.
 
 - **Part 5 (Faz 25–30)**: Yönetici e-postası (`yunusemrekusdil06@gmail.com`), GitHub repo yolu (`yunusemrekusdil06-byte/ai-laboratuvarim`) ve PWA manifest ikonları (`icon-192.png` / `icon-512.png`, sıfır `/icon.svg`) sözleşme testleriyle kilitlendi; 6 eşzamanlı kullanıcı izolasyon ve 4 görünüm Chromium duman testleri 0 hata ile doğrulandı.
+
+## Dalga 1 (Çekirdek Motor, API Filosu, Web/EVDS 3, Kimlik ve Hata Hafızası)
+- **Render Environment Group:** `render.yaml` içine `fromGroup: gokboru` eklendi; 13 pasif sağlayıcının canlı ortamda görünmesi için Render Dashboard grup bağlantısı doğrulama kapısına alındı.
+- **Gemini `AQ.` Anahtarları:** `AQ.` önekli anahtarlar Vertex AI Express Mode (`aiplatform.googleapis.com/v1/publishers/google/models`) uç noktasına yönlendirildi; HTTP 401/403/404 yanıtları anında devre kesiciye bağlandı.
+- **Tavily & EVDS 3:** `web_search.py` içinde Tavily anahtarı varsa birincil arama motoru yapıldı (`decision_gate.py` dinamik yıl aralığı). `tools_sandbox.py` yalnızca EVDS 3 (`evds3.tcmb.gov.tr/igmevdsms-dis`) + HTTP `key` header kullanacak şekilde güncellendi; `@tcmb` ve `@fred` eklentileri ayrıştırıldı.
+- **Kimlik, Hata Hafızası ve Sakin UI:** Çok turlu Gökbörü kimlik kilidi eklendi, kesilen/hatalı turlar Turso `prev_msgs` kaydına yazıldı ve `index.html`'deki ham kırmızı geliştirici toast'ı kaldırıldı.

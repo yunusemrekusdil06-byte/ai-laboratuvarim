@@ -2874,11 +2874,14 @@
             renderWelcomeOrMessages();
           }
         } else if (state.activeChatId === chatId) {
-          showToast(err.message || 'Bağlantı kesildi', 'error');
+          console.error('[Gokboru Stream Error]', err);
+          const friendlyBusy = 'Şu an yoğunluk nedeniyle yanıt üretilemiyor, lütfen birkaç saniye sonra tekrar deneyin.';
+          const rawMsg = String((err && err.message) || '').trim();
+          const isSafeFriendly = rawMsg && !/(http\s*\d{3}|runtimeerror|traceback|provider|api\s*key|fetch|failed|timeout|network|socket|json)/i.test(rawMsg);
           state.messages.push({
             id: null,
             role: 'assistant',
-            content: `**Bağlantı/Motor Uyarısı:** ${err.message || 'Akış kesildi'} — alttaki **↻ Tekrar Dene** ile yeniden deneyebilirsin.`,
+            content: isSafeFriendly ? rawMsg : friendlyBusy,
             meta: { thought: ctx.fullThought, steps: ctx.steps, tier: activeTier },
           });
           renderWelcomeOrMessages();

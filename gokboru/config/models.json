@@ -1,20 +1,18 @@
 {
-  "version": "6.0.0-faz1-15provider-fleet",
+  "version": "6.1.0-dalga1-clean",
   "pretty_names": {
     "gemini-3-flash-preview": "Gemini 3 Flash",
     "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
     "gemini-3.8-flash": "Gemini 3.8 Flash",
     "gemma-3-27b-it": "Gemma 3 27B (Google)",
     "qwen/qwen3.8-27b": "Qwen 3.8 27B (Groq)",
-    "openai/gpt-oss-120b": "GPT-OSS 120B",
+    "openai/gpt-oss-120b": "GPT-OSS 120B (Groq)",
     "llama-3.3-70b-versatile": "Llama 3.3 70B (Groq)",
     "llama-3.1-8b-instant": "Llama 3.1 8B (Groq)",
+    "nvidia/nemotron-3.5-lightning-30b-a3b": "Nemotron 3.5 Lightning (NVIDIA)",
     "nvidia/nemotron-3.5-super-vl:free": "Nemotron 3.5 Super (OpenRouter)",
-    "nvidia/nemotron-3-ultra-550b-a55b:free": "Nemotron 3 Ultra (OpenRouter)",
     "z-ai/glm-5.3:free": "GLM 5.3 (OpenRouter)",
     "@cf/meta/llama-3.3-70b-instruct-fp8-fast": "Llama 3.3 70B (Cloudflare)",
-    "nvidia/nemotron-3-ultra-550b-a55b": "Nemotron 3 Ultra (550B)",
-    "qwen/qwen4-35b-a3b": "Qwen4-35B (NVIDIA)",
     "mistral-large-latest": "Mistral Large",
     "mistral-small-latest": "Mistral Small",
     "codestral-latest": "Codestral (Mistral)",
@@ -44,7 +42,9 @@
       "max_thought_chars": 0,
       "provider_order": [
         "groq",
+        "nvidia",
         "gemini",
+        "openrouter",
         "cloudflare",
         "zai",
         "mistral",
@@ -57,14 +57,15 @@
       "task_chains": {
         "general": [
           ["groq", "qwen/qwen3.8-27b"],
+          ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"],
           ["gemini", "gemini-3.5-flash-lite"],
+          ["openrouter", "z-ai/glm-5.3:free"],
           ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
           ["zai", "glm-4.5-flash"],
           ["mistral", "mistral-small-latest"],
           ["upstage", "solar-mini"],
           ["cohere", "command-a-03-2025"],
           ["clod", "meta-llama/llama-3.3-70b-instruct"],
-          ["openrouter", "z-ai/glm-5.3:free"],
           ["kilo", "meta-llama/llama-3.3-70b-instruct"],
           ["pollinations", "openai"]
         ],
@@ -72,6 +73,7 @@
           ["groq", "openai/gpt-oss-120b"],
           ["mistral", "codestral-latest"],
           ["groq", "qwen/qwen3.8-27b"],
+          ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"],
           ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
           ["gemini", "gemini-3.5-flash-lite"],
           ["zai", "glm-4.5-flash"],
@@ -79,12 +81,13 @@
         ],
         "econ": [
           ["groq", "qwen/qwen3.8-27b"],
+          ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"],
           ["gemini", "gemini-3.5-flash-lite"],
+          ["openrouter", "z-ai/glm-5.3:free"],
           ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
           ["mistral", "mistral-small-latest"],
           ["zai", "glm-4.5-flash"],
-          ["upstage", "solar-mini"],
-          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+          ["upstage", "solar-mini"]
         ],
         "vision": [
           ["gemini", "gemini-3-flash-preview"],
@@ -106,28 +109,29 @@
       "thinking_level": "MEDIUM",
       "reasoning_effort": "medium",
       "enable_thinking": true,
-      "http_timeout_sec": 40,
-      "max_thought_sec": 25,
+      "http_timeout_sec": 35,
+      "max_thought_sec": 22,
       "max_thought_chars": 6500,
       "provider_order": [
-        "gemini",
         "groq",
+        "gemini",
+        "nvidia",
+        "openrouter",
         "mistral",
         "sambanova",
-        "nvidia",
         "upstage",
-        "openrouter",
         "clod",
         "inference",
         "novita"
       ],
       "task_chains": {
         "general": [
-          ["gemini", "gemini-3-flash-preview"],
           ["groq", "openai/gpt-oss-120b"],
+          ["gemini", "gemini-3-flash-preview"],
+          ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"],
+          ["openrouter", "z-ai/glm-5.3:free"],
           ["mistral", "mistral-large-latest"],
           ["sambanova", "Meta-Llama-3.3-70B-Instruct"],
-          ["nvidia", "qwen/qwen4-35b-a3b"],
           ["upstage", "solar-pro"],
           ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
           ["clod", "meta-llama/llama-3.3-70b-instruct"],
@@ -135,22 +139,22 @@
           ["novita", "deepseek/deepseek-v3-0324"]
         ],
         "code": [
-          ["mistral", "codestral-latest"],
           ["groq", "openai/gpt-oss-120b"],
+          ["mistral", "codestral-latest"],
           ["gemini", "gemini-3-flash-preview"],
-          ["nvidia", "qwen/qwen4-35b-a3b"],
+          ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"],
           ["sambanova", "Meta-Llama-3.3-70B-Instruct"],
           ["upstage", "solar-pro"],
           ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
         ],
         "econ": [
-          ["gemini", "gemini-3-flash-preview"],
           ["groq", "openai/gpt-oss-120b"],
-          ["nvidia", "qwen/qwen4-35b-a3b"],
+          ["gemini", "gemini-3-flash-preview"],
+          ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"],
+          ["openrouter", "z-ai/glm-5.3:free"],
           ["mistral", "mistral-large-latest"],
           ["sambanova", "Meta-Llama-3.3-70B-Instruct"],
-          ["upstage", "solar-pro"],
-          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+          ["upstage", "solar-pro"]
         ],
         "vision": [
           ["gemini", "gemini-3-flash-preview"],
@@ -172,45 +176,45 @@
       "thinking_level": "HIGH",
       "reasoning_effort": "high",
       "enable_thinking": true,
-      "http_timeout_sec": 120,
-      "max_thought_sec": 95,
+      "http_timeout_sec": 90,
+      "max_thought_sec": 75,
       "max_thought_chars": 28000,
       "provider_order": [
-        "nvidia",
         "groq",
-        "sambanova",
         "gemini",
+        "sambanova",
         "openrouter",
+        "nvidia",
         "mistral",
         "upstage",
         "novita"
       ],
       "task_chains": {
         "general": [
-          ["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"],
           ["groq", "openai/gpt-oss-120b"],
-          ["sambanova", "DeepSeek-V3-0324"],
           ["gemini", "gemini-3-flash-preview"],
-          ["openrouter", "nvidia/nemotron-3-ultra-550b-a55b:free"],
+          ["sambanova", "DeepSeek-V3-0324"],
+          ["openrouter", "z-ai/glm-5.3:free"],
+          ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"],
           ["mistral", "mistral-large-latest"],
           ["upstage", "solar-pro"],
           ["novita", "deepseek/deepseek-v3-0324"]
         ],
         "code": [
-          ["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"],
           ["groq", "openai/gpt-oss-120b"],
+          ["gemini", "gemini-3-flash-preview"],
           ["mistral", "codestral-latest"],
           ["sambanova", "DeepSeek-V3-0324"],
-          ["gemini", "gemini-3-flash-preview"],
-          ["openrouter", "nvidia/nemotron-3-ultra-550b-a55b:free"]
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
+          ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]
         ],
         "econ": [
-          ["nvidia", "nvidia/nemotron-3-ultra-550b-a55b"],
-          ["sambanova", "DeepSeek-V3-0324"],
           ["groq", "openai/gpt-oss-120b"],
           ["gemini", "gemini-3-flash-preview"],
-          ["mistral", "mistral-large-latest"],
-          ["openrouter", "nvidia/nemotron-3-ultra-550b-a55b:free"]
+          ["sambanova", "DeepSeek-V3-0324"],
+          ["openrouter", "z-ai/glm-5.3:free"],
+          ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"],
+          ["mistral", "mistral-large-latest"]
         ],
         "vision": [
           ["gemini", "gemini-3-flash-preview"],

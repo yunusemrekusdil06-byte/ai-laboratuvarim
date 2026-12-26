@@ -646,11 +646,18 @@ def fetch_evds_live(query: str, timeout_s: float = 8.0) -> Tuple[str, List[Dict[
     for series_code, series_label in series_targets:
         fetched = False
         last_err = ""
-        for base in ("https://evds3.tcmb.gov.tr/igmevdsms-dis", "https://evds2.tcmb.gov.tr/service/evds"):
+        for base in ("https://evds3.tcmb.gov.tr/igmevdsms-dis",):
             url = f"{base}/series={series_code}&startDate={start_s}&endDate={end_s}&type=json"
-            req = _ureq.Request(url, headers={"key": env_key, "User-Agent": "gokboru-evds/1.0"})
+            req = _ureq.Request(
+                url,
+                headers={
+                    "key": env_key,
+                    "Accept": "application/json",
+                    "User-Agent": "Mozilla/5.0 (compatible; GokboruAI/4.1)",
+                },
+            )
             try:
-                with _ureq.urlopen(req, timeout=max(3.0, min(8.0, float(timeout_s)))) as r:
+                with _ureq.urlopen(req, timeout=max(4.0, min(12.0, float(timeout_s)))) as r:
                     meta["http_status"] = r.status
                     raw = r.read().decode("utf-8", errors="replace").strip()
                     if not raw:
@@ -682,7 +689,7 @@ def fetch_evds_live(query: str, timeout_s: float = 8.0) -> Tuple[str, List[Dict[
                             + "\n".join(rows)
                             + yoy_note
                         )
-                        srcs.append({"title": f"TCMB EVDS ({series_code} — {series_label})", "url": "https://evds2.tcmb.gov.tr/"})
+                        srcs.append({"title": f"TCMB EVDS 3 ({series_code} — {series_label})", "url": "https://evds3.tcmb.gov.tr/"})
                         meta["endpoint"] = base
                         meta["count"] = int(meta.get("count", 0)) + len(valid_items)
                         fetched = True

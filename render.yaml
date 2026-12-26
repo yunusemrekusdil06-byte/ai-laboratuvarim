@@ -1,5 +1,5 @@
-# GÖKBÖRÜ AI — Render Free Tier Tek Tıkla Yayın Şablonu (Faz 4)
-# Tüm gizli anahtarlar Render panelindeki Environment Variables bölümünden girilir;
+# GÖKBÖRÜ AI — Render Free Tier Tek Tıkla Yayın Şablonu (Dalga 1)
+# Tüm gizli anahtarlar Render panelindeki `gokboru` Environment Group'tan aktarılır;
 # Git deposuna asla yazılmaz (sync: false).
 
 services:
@@ -14,6 +14,7 @@ services:
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
+      - fromGroup: gokboru
       - key: PYTHON_VERSION
         value: "3.11.11"
       - key: GOKBORU_DB_PATH
