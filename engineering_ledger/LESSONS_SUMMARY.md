@@ -26,3 +26,8 @@ Bu tek sayfalık yaşayan özet, `engineering_ledger/events.jsonl` kayıtlarınd
 - **Türkçe PDF Algılama:** `wants_pdf` regex'i `pdfini`, `pdf'ini`, `pdf olarak`, `pdf yap/çıkar/dök` ve `@pdf` kalıplarını yakalayacak şekilde genişletildi; sistem istemine gerçek PDF motoru yetkinliği eklendi.
 - **Chart Studio 512 MB RAM Güvenliği:** `chart_studio.py` içindeki ölü 404 ve yavaş zaman aşımı yapan modeller çıkarıldı; `plt.close('all')` sonrası alt süreç ve ana süreçte `gc.collect()` eklendi.
 - **Canvas & Taslak İzolasyonu:** `canvas_cards_v4.js` içindeki sahte Drive/Docs toastları kaldırılıp gerçek İndir + Panoya Kopyala bırakıldı. `index.html` içinde `gb_drafts_by_chat` haritası ve kenar çubuğu `✎` taslak göstergesi eklendi; sohbet başlıkları 2–4 kelimeye sıkılaştırıldı.
+
+## Dalga 3 (OAuth, Drive Picker, Fotoğraf/Kamera ve `+` Menüsü)
+- **CASA Uyumlu Drive (`drive.file`):** `google_auth.py` içindeki geniş `drive.readonly` kapsamı kaldırılıp `drive.file` kapsamına geçildi; `/api/google/picker-config` ve `/api/google/drive/import` uç noktaları eklendi.
+- **Ek Tepsisi, Fotoğraf & Gerçek Kamera:** Üst `#attachedDocsBar` şeridi kaldırılarak mesaj kutusu içine `#composerAttachmentTray` taşındı; `accept='image/*'` fotoğraf seçici ve gerçek `getUserMedia` yarım ekran kamera modalı eklendi.
+- **Eklentiler Bloğu:** `+` menüsüne çerçeveli `@grafik`, `@tcmb`, `@fred`, `@web`, `@pdf` hızlı ekleme düğmeleri yerleştirildi.

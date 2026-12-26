@@ -324,7 +324,7 @@
         </div>
       </header>
 
-      <div id="attachedDocsBar" class="hidden px-4 py-2 bg-sidebar/85 border-b border-white/[0.06] flex items-center gap-2 overflow-x-auto shrink-0 z-10 gb-no-select"></div>
+      <!-- Dalga 3 (H3.3): Ek dosyalar artık mesaj yazma kutusu içindeki #composerAttachmentTray alanında gösterilir -->
       <input id="notebookFileInput" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.py,.js,.ts,.html,.css,.json,.txt,.md,.csv,.sql" class="hidden" onchange="handleNotebookFileSelected(event)" />
 
       <!-- Mesaj Akışı -->
@@ -349,13 +349,43 @@
           <!-- '+' Ekleme ve Özel Araçlar Menüsü -->
           <div id="plusPopoverMenu" class="hidden absolute bottom-full left-0 mb-2 w-[292px] max-w-[calc(100vw-2rem)] max-h-[72dvh] overflow-y-auto rounded-2xl bg-sidebar/95 border border-white/[0.11] shadow-2xl backdrop-blur-xl p-2.5 space-y-2 z-40">
             <div class="space-y-1">
-              <div class="px-2 text-[9px] font-mono uppercase tracking-[0.18em] text-zinc-500">Ekle &amp; Dışa Aktar</div>
-              <button type="button" onclick="triggerFileUploadFromPlus()" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-surfaceHover text-xs font-medium text-zinc-200 text-left">
-                <svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32"/>
-                </svg>
-                <span>Dosya, PDF, Medya veya Kod Ekle</span>
-              </button>
+              <div class="px-2 text-[9px] font-mono uppercase tracking-[0.18em] text-zinc-500">Ekle &amp; Medya</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" onclick="triggerFileUploadFromPlus()" class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-surface/75 hover:bg-surfaceHover border border-white/[0.07] text-[11px] font-medium text-zinc-200 text-left">
+                  <svg class="w-4 h-4 text-sky-400 shrink-0" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32"/>
+                  </svg>
+                  <span class="truncate">Dosya / PDF</span>
+                </button>
+                <button type="button" onclick="triggerPhotoUploadFromPlus()" class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-surface/75 hover:bg-surfaceHover border border-white/[0.07] text-[11px] font-medium text-zinc-200 text-left">
+                  <svg class="w-4 h-4 text-emerald-400 shrink-0" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 15l-5-5-6 6-3-3-4 4"/>
+                  </svg>
+                  <span class="truncate">Fotoğraf</span>
+                </button>
+                <button type="button" onclick="openCameraSheet()" class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-surface/75 hover:bg-surfaceHover border border-white/[0.07] text-[11px] font-medium text-zinc-200 text-left">
+                  <svg class="w-4 h-4 text-amber-400 shrink-0" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 8a2 2 0 012-2h2.5l1.5-2h6l1.5 2H19a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"/><circle cx="12" cy="13" r="3.5"/>
+                  </svg>
+                  <span class="truncate">Kamera</span>
+                </button>
+                <button type="button" onclick="openGoogleDrivePicker()" class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-surface/75 hover:bg-surfaceHover border border-white/[0.07] text-[11px] font-medium text-zinc-200 text-left">
+                  <svg class="w-4 h-4 text-indigo-300 shrink-0" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 3.5h7l6 10.5-3.5 6h-12l-3.5-6 6-10.5z"/>
+                  </svg>
+                  <span class="truncate">Drive Seç</span>
+                </button>
+              </div>
+            </div>
+            <div class="border-t border-white/[0.06] pt-2 space-y-1.5">
+              <div class="px-2 text-[9px] font-mono uppercase tracking-[0.18em] text-emerald-300/85">Eklentiler</div>
+              <div class="p-2 rounded-xl bg-surface/60 border border-white/[0.08] flex flex-wrap gap-1.5">
+                <button type="button" onclick="insertMentionFromPlus('@grafik')" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-sky-400/20 border border-white/[0.09] text-[11px] font-mono text-sky-300 transition-colors">@grafik</button>
+                <button type="button" onclick="insertMentionFromPlus('@tcmb')" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-emerald-400/20 border border-white/[0.09] text-[11px] font-mono text-emerald-300 transition-colors">@tcmb</button>
+                <button type="button" onclick="insertMentionFromPlus('@fred')" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-indigo-400/20 border border-white/[0.09] text-[11px] font-mono text-indigo-300 transition-colors">@fred</button>
+                <button type="button" onclick="insertMentionFromPlus('@web')" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-amber-400/20 border border-white/[0.09] text-[11px] font-mono text-amber-300 transition-colors">@web</button>
+                <button type="button" onclick="insertMentionFromPlus('@pdf')" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-rose-400/20 border border-white/[0.09] text-[11px] font-mono text-rose-300 transition-colors">@pdf</button>
+              </div>
             </div>
             <div class="border-t border-white/[0.06] pt-2 space-y-1">
               <div class="px-2 text-[9px] font-mono uppercase tracking-[0.18em] text-gold-300/80">Muhakeme Modları</div>
@@ -412,6 +442,7 @@
           </div>
 
           <div id="composerBox" class="bg-surface/95 border border-white/[0.1] focus-within:border-sky-400/50 rounded-3xl px-2.5 py-2 shadow-2xl transition-colors">
+            <div id="composerAttachmentTray" class="hidden flex items-center gap-1.5 overflow-x-auto pb-2 mb-1.5 border-b border-white/[0.07] gb-no-select"></div>
             <div id="composerWaveRow" class="hidden flex items-center justify-between gap-2 px-1.5 py-1.5">
               <button type="button" onclick="cancelVoiceRecording()" title="İptal" class="w-8 h-8 rounded-full hover:bg-surfaceHover text-zinc-400 hover:text-rose-400 flex items-center justify-center shrink-0">✕</button>
               <div class="flex-1 flex items-center justify-center min-w-0 px-2">
@@ -424,6 +455,7 @@
             </div>
             <div id="composerNormalRow" class="flex items-end gap-1.5">
               <input id="fileInput" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.py,.js,.ts,.html,.css,.json,.txt,.md,.csv,.sql,.mp4,.mov,.webm,.mkv,.avi,.m4v,.mp3,.wav,.m4a,.ogg" class="hidden" onchange="handleFileSelected(event)" />
+              <input id="photoInput" type="file" accept="image/*" class="hidden" onchange="handleFileSelected(event)" />
               <button id="uploadBtn" type="button" onclick="togglePlusMenu(event)" title="Ekle ve Araçlar"
                 class="p-2.5 rounded-2xl hover:bg-surfaceHover text-zinc-400 hover:text-sky-300 shrink-0 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -1040,6 +1072,135 @@
     function triggerFileUploadFromPlus() {
       closePlusMenu();
       document.getElementById('fileInput')?.click();
+    }
+
+    function triggerPhotoUploadFromPlus() {
+      closePlusMenu();
+      document.getElementById('photoInput')?.click();
+    }
+
+    function insertMentionFromPlus(tag) {
+      closePlusMenu();
+      const input = document.getElementById('messageInput');
+      if (!input) return;
+      const cur = input.value || '';
+      if (!cur.includes(tag)) {
+        input.value = cur.trim() ? `${tag} ${cur.trimStart()}` : `${tag} `;
+        onComposerInput(input);
+      }
+      input.focus();
+    }
+
+    let _gbCameraStream = null;
+    let _gbCameraFacing = 'environment';
+    async function openCameraSheet() {
+      closePlusMenu();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Bu tarayıcıda canlı kamera desteklenmiyor; fotoğraf seçici açılıyor.', 'info');
+        document.getElementById('photoInput')?.click();
+        return;
+      }
+      const sheet = document.getElementById('gbCameraSheet');
+      const video = document.getElementById('gbCameraVideo');
+      if (!sheet || !video) return;
+      sheet.classList.remove('hidden');
+      try {
+        if (_gbCameraStream) {
+          _gbCameraStream.getTracks().forEach(t => t.stop());
+          _gbCameraStream = null;
+        }
+        _gbCameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: _gbCameraFacing },
+          audio: false,
+        });
+        video.srcObject = _gbCameraStream;
+      } catch (err) {
+        closeCameraSheet();
+        showToast('Kamera izni alınamadı veya cihazda kamera bulunamadı.', 'error');
+      }
+    }
+
+    function closeCameraSheet() {
+      const sheet = document.getElementById('gbCameraSheet');
+      const video = document.getElementById('gbCameraVideo');
+      if (_gbCameraStream) {
+        _gbCameraStream.getTracks().forEach(t => t.stop());
+        _gbCameraStream = null;
+      }
+      if (video) video.srcObject = null;
+      if (sheet) sheet.classList.add('hidden');
+    }
+
+    async function toggleCameraFacing() {
+      _gbCameraFacing = _gbCameraFacing === 'environment' ? 'user' : 'environment';
+      await openCameraSheet();
+    }
+
+    async function captureCameraPhoto() {
+      const video = document.getElementById('gbCameraVideo');
+      if (!video || !video.videoWidth || !video.videoHeight) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      closeCameraSheet();
+      canvas.toBlob(async (blob) => {
+        if (!blob) return;
+        const fname = `kamera_${Date.now()}.jpg`;
+        const file = new File([blob], fname, { type: 'image/jpeg' });
+        await handleFileSelected({ target: { files: [file], value: '' } });
+      }, 'image/jpeg', 0.9);
+    }
+
+    async function openGoogleDrivePicker() {
+      closePlusMenu();
+      try {
+        const cfg = await apiFetch('/api/google/picker-config');
+        if (!cfg.oauth_configured) {
+          showToast('Google OAuth yapılandırması eksik.', 'error');
+          return;
+        }
+        if (!cfg.authenticated || !cfg.access_token) {
+          window.location.href = '/auth/google/login';
+          return;
+        }
+        if (!cfg.api_key) {
+          showToast('Drive Picker için GOOGLE_CLOUD_API_KEY tanımlı değil; yerel dosya yüklemeyi kullanabilirsiniz.', 'info');
+          return;
+        }
+        if (typeof window.google === 'undefined' || !window.google.picker) {
+          showToast('Google Drive bağlantınız aktif (drive.file). Picker betiği yüklenmediği için yerel dosya seçici açılıyor.', 'info');
+          document.getElementById('fileInput')?.click();
+          return;
+        }
+        const picker = new window.google.picker.PickerBuilder()
+          .addView(window.google.picker.ViewId.DOCS)
+          .setOAuthToken(cfg.access_token)
+          .setDeveloperKey(cfg.api_key)
+          .setCallback(async (data) => {
+            if (data.action === window.google.picker.Action.PICKED && data.docs && data.docs[0]) {
+              const doc = data.docs[0];
+              showToast(`"${doc.name}" Drive'dan aktarılıyor...`, 'info');
+              await apiFetch('/api/google/drive/import', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  file_id: doc.id,
+                  file_name: doc.name,
+                  mime_type: doc.mimeType,
+                  chat_id: state.activeChatId,
+                  notebook_id: state.activeNotebookId,
+                }),
+              });
+              if (state.activeChatId) await openChat(state.activeChatId);
+              showToast(`"${doc.name}" eklendi.`, 'success');
+            }
+          })
+          .build();
+        picker.setVisible(true);
+      } catch (err) {
+        showToast(err.message || 'Drive Picker başlatılamadı.', 'error');
+      }
     }
 
     function toggleSpecialMode(modeName) {
@@ -2300,23 +2461,24 @@
     }
 
     function renderAttachedDocs() {
-      const bar = document.getElementById('attachedDocsBar');
+      const tray = document.getElementById('composerAttachmentTray');
+      if (!tray) return;
       const activeNb = state.notebooks.find(n => n.id === state.activeNotebookId);
       const docMap = new Map();
       state.notebookDocs.forEach(d => docMap.set(d.id, d));
       state.documents.forEach(d => docMap.set(d.id, d));
       const allDocs = Array.from(docMap.values());
-      if (!activeNb && !allDocs.length) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
-      bar.classList.remove('hidden');
+      if (!activeNb && !allDocs.length) { tray.classList.add('hidden'); tray.innerHTML = ''; return; }
+      tray.classList.remove('hidden');
       let html = '';
-      if (activeNb) html += `<button onclick="document.getElementById('notebookFileInput').click()" class="px-2.5 py-1 rounded-xl bg-sky-400/10 border border-sky-400/30 text-[11px] font-medium text-sky-300 shrink-0">+ Deftere Dosya/Görsel</button>`;
+      if (activeNb) html += `<button type="button" onclick="document.getElementById('notebookFileInput').click()" class="px-2.5 py-1 rounded-xl bg-sky-400/10 border border-sky-400/30 text-[11px] font-medium text-sky-300 shrink-0">+ Defter Eki</button>`;
       html += allDocs.map(doc => `
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface border border-white/[0.08] text-xs text-zinc-200 shrink-0">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/[0.05] border border-white/[0.1] text-[11.5px] text-zinc-200 shrink-0">
           <span>${doc.file_type === 'image' ? '🖼' : (doc.file_type === 'pdf' ? '📄' : '📎')}</span>
-          <span class="max-w-[170px] truncate">${escapeHtml(doc.filename)}</span>
-          <button onclick="deleteDocument(${doc.id})" class="text-zinc-500 hover:text-rose-400">×</button>
+          <span class="max-w-[160px] truncate">${escapeHtml(doc.filename)}</span>
+          <button type="button" onclick="deleteDocument(${doc.id})" class="text-zinc-400 hover:text-rose-400 ml-0.5">×</button>
         </span>`).join('');
-      bar.innerHTML = html;
+      tray.innerHTML = html;
     }
 
     async function handleNotebookFileSelected(event) {
@@ -3566,5 +3728,24 @@
   <script src="/static/settings_customize_v3.js?v=1"></script>
   <script src="/static/glass_ui_v4.js?v=1"></script>
   <script src="/static/canvas_cards_v4.js?v=2"></script>
+
+  <!-- Dalga 3 (H3.4): Gerçek getUserMedia Yarım Ekran Kamera Modalı -->
+  <div id="gbCameraSheet" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end justify-center p-2 sm:p-4 gb-no-select">
+    <div class="w-full max-w-lg rounded-3xl bg-sidebar border border-white/[0.12] shadow-2xl overflow-hidden flex flex-col max-h-[62dvh]">
+      <div class="px-4 py-2.5 border-b border-white/[0.08] flex items-center justify-between">
+        <span class="text-xs font-semibold text-zinc-100">Kamera ile Çek</span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="toggleCameraFacing()" class="px-2.5 py-1 rounded-xl bg-surface hover:bg-surfaceHover text-[11px] text-zinc-200 border border-white/[0.08]">Çevir</button>
+          <button type="button" onclick="closeCameraSheet()" class="w-7 h-7 rounded-xl hover:bg-surfaceHover text-zinc-400 hover:text-zinc-100 flex items-center justify-center">×</button>
+        </div>
+      </div>
+      <div class="relative bg-black flex-1 min-h-[220px] flex items-center justify-center overflow-hidden">
+        <video id="gbCameraVideo" autoplay playsinline muted class="w-full h-full max-h-[42dvh] object-cover"></video>
+      </div>
+      <div class="px-4 py-3 border-t border-white/[0.08] flex items-center justify-center gap-3">
+        <button type="button" onclick="captureCameraPhoto()" class="px-5 py-2 rounded-2xl bg-sky-400 hover:bg-sky-300 text-obsidian text-xs font-semibold shadow-lg transition-colors">Fotoğraf Çek ve Ekle</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

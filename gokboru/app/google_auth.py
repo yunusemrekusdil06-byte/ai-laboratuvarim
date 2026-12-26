@@ -41,14 +41,11 @@ GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_ENDPOINT = "https://openidconnect.googleapis.com/v1/userinfo"
 
 BASE_OAUTH_SCOPES: Tuple[str, ...] = ("openid", "email", "profile")
+DRIVE_FILE_SCOPE: str = "https://www.googleapis.com/auth/drive.file"
 WORKSPACE_OAUTH_SCOPES: Tuple[str, ...] = (
-    "https://www.googleapis.com/auth/gmail.readonly",
+    "https://www.googleapis.com/auth/drive.file",
     "https://www.googleapis.com/auth/calendar.readonly",
-    "https://www.googleapis.com/auth/drive.readonly",
     "https://www.googleapis.com/auth/tasks.readonly",
-    "https://www.googleapis.com/auth/documents.readonly",
-    "https://www.googleapis.com/auth/spreadsheets.readonly",
-    "https://www.googleapis.com/auth/presentations.readonly",
 )
 
 _EPHEMERAL_SECRET = secrets.token_hex(32)
@@ -180,14 +177,19 @@ def resolve_verified_admin_profile(request: Request, fallback_profile_id: str = 
 def build_google_auth_url(
     state: str,
     include_workspace_scopes: bool = False,
+    include_drive_file: bool = True,
     redirect_uri_override: Optional[str] = None,
 ) -> str:
     cfg = _get_oauth_config()
     if not cfg["client_id"]:
         raise RuntimeError("GOOGLE_OAUTH_CLIENT_ID tanımlı değil.")
     scopes = list(BASE_OAUTH_SCOPES)
+    if include_drive_file and DRIVE_FILE_SCOPE not in scopes:
+        scopes.append(DRIVE_FILE_SCOPE)
     if include_workspace_scopes:
-        scopes.extend(WORKSPACE_OAUTH_SCOPES)
+        for sc in WORKSPACE_OAUTH_SCOPES:
+            if sc not in scopes:
+                scopes.append(sc)
     params = {
         "client_id": cfg["client_id"],
         "redirect_uri": redirect_uri_override or cfg["redirect_uri"],
@@ -368,7 +370,7 @@ def provision_google_user(
         "name": name,
         "avatar_url": avatar_url,
         "is_admin": is_admin,
-        "workspace_connected": any(s in scopes for s in ("gmail.readonly", "drive.readonly", "calendar.readonly")),
+        "workspace_connected": any(s in scopes for s in ("drive.file", "calendar.readonly", "tasks.readonly")),
     }
 
 
@@ -636,5 +638,104 @@ def build_google_auth_router(database: Any) -> APIRouter:
             oauth_configured=is_oauth_configured(),
             workspace_connected=bool(sess and sess.get("workspace_connected")),
         )
+
+    @router.get("/api/google/picker-config")
+    def google_picker_config_endpoint(request: Request) -> Dict[str, Any]:
+        cfg = _get_oauth_config()
+        sess = get_session_from_request(request)
+        api_key = (os.environ.get("GOOGLE_CLOUD_API_KEY") or "").strip()
+        access_token = ""
+        if sess and sess.get("profile_id"):
+            try:
+                _ensure_oauth_table(database)
+                with database._connect() as conn:  # type: ignore[attr-defined]
+                    row = conn.execute(
+                        "SELECT access_token FROM google_oauth_accounts WHERE profile_id = ? ORDER BY updated_at DESC LIMIT 1",
+                        (str(sess["profile_id"]),),
+                    ).fetchone()
+                    if row and row[0]:
+                        access_token = str(row[0])
+            except Exception:
+                access_token = ""
+        return {
+            "oauth_configured": is_oauth_configured(),
+            "authenticated": bool(sess and sess.get("profile_id")),
+            "client_id": cfg["client_id"],
+            "api_key": api_key,
+            "access_token": access_token,
+            "scope": DRIVE_FILE_SCOPE,
+            "redirect_uri": cfg["redirect_uri"],
+        }
+
+    @router.post("/api/google/drive/import")
+    async def google_drive_import_endpoint(request: Request) -> Dict[str, Any]:
+        sess = get_session_from_request(request)
+        if not sess or not sess.get("profile_id"):
+            raise HTTPException(status_code=401, detail="Google Drive içe aktarma için Google ile giriş yapmalısınız.")
+        try:
+            body = await request.json()
+        except Exception:
+            raise HTTPException(status_code=400, detail="Geçersiz JSON isteği.")
+        file_id = re.sub(r"[^a-zA-Z0-9_-]", "", str(body.get("file_id") or ""))
+        file_name = str(body.get("file_name") or "drive_belgesi.txt").strip()[:160]
+        mime_type = str(body.get("mime_type") or "application/octet-stream").strip()
+        chat_id = body.get("chat_id")
+        notebook_id = body.get("notebook_id")
+        if not file_id:
+            raise HTTPException(status_code=400, detail="Geçerli bir Google Drive file_id gereklidir.")
+
+        _ensure_oauth_table(database)
+        with database._connect() as conn:  # type: ignore[attr-defined]
+            row = conn.execute(
+                "SELECT access_token FROM google_oauth_accounts WHERE profile_id = ? ORDER BY updated_at DESC LIMIT 1",
+                (str(sess["profile_id"]),),
+            ).fetchone()
+        access_token = str(row[0]) if (row and row[0]) else ""
+        if not access_token:
+            raise HTTPException(status_code=401, detail="Google Drive erişim anahtarı bulunamadı; yeniden giriş yapın.")
+
+        if mime_type.startswith("application/vnd.google-apps."):
+            export_mime = "text/plain" if "document" in mime_type else "application/pdf"
+            dl_url = f"https://www.googleapis.com/drive/v3/files/{file_id}/export?mimeType={urllib.parse.quote(export_mime, safe='')}"
+            if export_mime == "text/plain" and not file_name.lower().endswith(".txt"):
+                file_name += ".txt"
+            elif export_mime == "application/pdf" and not file_name.lower().endswith(".pdf"):
+                file_name += ".pdf"
+            mime_type = export_mime
+        else:
+            dl_url = f"https://www.googleapis.com/drive/v3/files/{file_id}?alt=media"
+
+        req = urllib.request.Request(dl_url, headers={"Authorization": f"Bearer {access_token}"})
+        try:
+            with urllib.request.urlopen(req, timeout=25) as r:
+                raw_bytes = r.read(20 * 1024 * 1024)
+        except urllib.error.HTTPError as exc:
+            raise HTTPException(status_code=502, detail=f"Google Drive dosyası indirilemedi (HTTP {exc.code}).") from exc
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Google Drive bağlantı hatası: {exc}") from exc
+
+        try:
+            from app.file_processor import process_uploaded_file
+        except ImportError:
+            from file_processor import process_uploaded_file  # type: ignore
+        try:
+            file_type, full_text, chunks = process_uploaded_file(file_name, raw_bytes)
+        except Exception:
+            file_type = "text"
+            full_text = raw_bytes.decode("utf-8", errors="replace")[:40000]
+            chunks = [("Drive", full_text)]
+
+        doc_id = database.save_document(
+            filename=file_name,
+            file_type=file_type,
+            content=full_text,
+            chunks=chunks,
+            chat_id=int(chat_id) if chat_id is not None else None,
+            notebook_id=int(notebook_id) if notebook_id is not None else None,
+            profile_id=str(sess["profile_id"]),
+            mime_type=mime_type,
+            raw_path="",
+        )
+        return {"ok": True, "id": doc_id, "filename": file_name, "file_type": file_type}
 
     return router
