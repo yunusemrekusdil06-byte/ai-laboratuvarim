@@ -67,7 +67,7 @@ def test_mention_menu_code_canvas_and_ui_have_no_transparent_missing_tailwind_bu
 
     # Not Defteri otomatik varsayılan defter + Splash z-index
     assert "Genel Notlar" in idx
-    assert 'id="splashScreen" style="z-index:9999;background:#080a0f;"' in idx
+    assert 'id="splashScreen" style="z-index:9999;background:#000000;"' in idx
 
 
 def test_google_auth_accepts_both_oauth_and_short_env_names(monkeypatch):

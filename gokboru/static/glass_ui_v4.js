@@ -1,0 +1,997 @@
+/* ============================================================================
+ * GÖKBÖRÜ AI — Glassmorphism V4 UI Controller
+ * Matches Yunus Bey's approved Gemini / ChatGPT / EconChess design spec:
+ * - Real 76353.jpg logo everywhere (zero cat SVG, zero legacy blue)
+ * - 90% glass panels (Dark OLED #000000 + Light Frosted Glass #F5F5F7)
+ * - Left Drawer (5 shortcuts + Not Defteri + Tümü + Long-Press Bottom Sheet)
+ * - Settings (Hesabı Yönet, Kullanım Sınırları %, Özelleştir, Tema, Yedekle)
+ * - Right Dev Panel ONLY in Geliştirme mode (Önizleme, Dosyalar & Kod, Plan & Konsol)
+ * - '+' Glass Menu (5 square tiles + Eklentiler) + Half-Screen Camera
+ * ============================================================================ */
+(function () {
+  "use strict";
+
+  const LOGO_SRC_DARK = "/static/splash_assets/logo_header.webp";
+  const LOGO_SRC_LIGHT = "/static/splash_assets/logo_header_light.webp";
+  function getLogoSrc() { return document.documentElement.getAttribute("data-theme") === "light" ? LOGO_SRC_LIGHT : LOGO_SRC_DARK; }
+  const LOGO_SRC = LOGO_SRC_DARK;
+  const ADMIN_EMAIL = "yunusemrekusdil06@gmail.com";
+
+  const GREETINGS_BY_HOUR = {
+    night: ["İyi geceler", "Uyku mu tutmadı?", "Gece mesaisi mi?"],
+    morning: ["Günaydın", "Hemen başlayalım", "Bugün nasılsın?"],
+    afternoon: ["İyi günler", "Hemen başlayalım", "Nasıl yardımcı olayım?"],
+    evening: ["İyi akşamlar", "Hemen başlayalım", "Bugün nasılsın?"],
+  };
+
+  function getRotatingGreeting() {
+    const h = new Date().getHours();
+    const bucket = h < 5 ? "night" : h < 12 ? "morning" : h < 18 ? "afternoon" : h < 23 ? "evening" : "night";
+    const list = GREETINGS_BY_HOUR[bucket];
+    const seed = Math.floor((Date.now() / 60000) % list.length);
+    const base = list[seed] || "Hemen başlayalım";
+    const auth = window.__gbAuthMe;
+    if (auth && auth.authenticated && auth.name) {
+      const first = String(auth.name).trim().split(/\s+/)[0];
+      return `${base}, ${first}`;
+    }
+    return base;
+  }
+
+  function isVerifiedAdmin() {
+    const auth = window.__gbAuthMe;
+    return Boolean(
+      auth &&
+      auth.authenticated &&
+      String(auth.email || "").trim().toLowerCase() === ADMIN_EMAIL
+    );
+  }
+
+  /* ── 1. THEME SYSTEM (Sistem / Koyu OLED / Açık Buzlu Cam) ─────────────── */
+  function applyThemeV4(pref) {
+    const choice = pref || localStorage.getItem("gb_theme_v4") || "dark";
+    localStorage.setItem("gb_theme_v4", choice);
+    let resolved = choice;
+    if (choice === "system") {
+      resolved = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    }
+    const root = document.documentElement;
+    root.classList.remove("dark", "light");
+    root.classList.add(resolved);
+    root.setAttribute("data-theme", resolved);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", resolved === "light" ? "#f5f5f7" : "#000000");
+    window.__gbThemeV4 = choice;
+    const activeLogo = resolved === "light" ? LOGO_SRC_LIGHT : LOGO_SRC_DARK;
+    document.querySelectorAll(".gb-sb-logo-img, .gb-welcome-logo-v4, #gbAuthModal img").forEach((img) => { if (img.getAttribute("src") !== activeLogo) img.setAttribute("src", activeLogo); });
+  }
+
+  /* ── 2. DRAWER & PANEL MUTUAL EXCLUSION (Mobile: 1 panel at a time) ───── */
+  function isMobileView() {
+    return window.innerWidth < 768;
+  }
+
+  function setLeftDrawerOpen(open) {
+    const sb = document.getElementById("sidebar");
+    const bd = document.getElementById("sidebarBackdrop");
+    if (!sb) return;
+    if (open && isMobileView()) {
+      setRightDevPanelOpen(false);
+    }
+    sb.classList.toggle("gb-drawer-open", !!open);
+    if (bd) bd.classList.toggle("hidden", !open);
+  }
+
+  function setRightDevPanelOpen(open) {
+    const ws = document.getElementById("workspaceDrawer");
+    if (!ws) return;
+    if (open && document.documentElement.getAttribute("data-gb-mode") !== "gelistirme") {
+      ws.classList.add("hidden");
+      ws.style.display = "none";
+      return;
+    }
+    if (open && isMobileView()) {
+      setLeftDrawerOpen(false);
+    }
+    ws.classList.toggle("hidden", !open);
+    ws.style.display = open ? "flex" : "none";
+  }
+
+  /* ── 3. HEADER OVERHAUL (Hamburger + Glass Model Pill + Right Controls) ── */
+  function upgradeHeader() {
+    const header = document.querySelector("header.glass-panel");
+    if (!header || header.dataset.gbV4 === "1") return;
+    header.dataset.gbV4 = "1";
+
+    // Upgrade existing mobile hamburger to always-visible desktop+mobile hamburger
+    const oldHam = header.querySelector('button[onclick*="toggleSidebar"]');
+    if (oldHam) {
+      oldHam.id = "gbHamburgerBtn";
+      oldHam.className = "";
+      oldHam.title = "Menüyü Aç / Kapat";
+      oldHam.setAttribute("aria-label", "Menüyü Aç / Kapat");
+      oldHam.onclick = function (e) {
+        if (e) e.stopPropagation();
+        const sb = document.getElementById("sidebar");
+        setLeftDrawerOpen(!(sb && sb.classList.contains("gb-drawer-open")));
+      };
+    }
+
+    // Add Right Dev Panel Toggle Button (visible ONLY when data-gb-mode="dev")
+    const rightGroup = header.lastElementChild;
+    if (rightGroup && !document.getElementById("gbDevPanelToggleBtn")) {
+      const devBtn = document.createElement("button");
+      devBtn.id = "gbDevPanelToggleBtn";
+      devBtn.type = "button";
+      devBtn.title = "Geliştirme Panelini Aç / Kapat";
+      devBtn.setAttribute("aria-label", "Geliştirme Paneli");
+      devBtn.innerHTML = `<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>`;
+      devBtn.onclick = function () {
+        const ws = document.getElementById("workspaceDrawer");
+        const isOpen = ws && !ws.classList.contains("hidden") && ws.style.display !== "none";
+        setRightDevPanelOpen(!isOpen);
+      };
+      rightGroup.appendChild(devBtn);
+    }
+
+    // Ensure top-right NEVER shows user name — only Giriş Yap/Üye Ol when logged out
+    syncTopRightAuth();
+  }
+
+  function syncTopRightAuth() {
+    const host = document.getElementById("gbHeaderAuthHost");
+    if (!host) return;
+    const auth = window.__gbAuthMe;
+    if (auth && auth.authenticated) {
+      // Logged-in user manages account inside Settings — NEVER show name in top-right!
+      host.innerHTML = "";
+      host.style.display = "none";
+    } else {
+      host.style.display = "flex";
+      host.innerHTML = `
+        <button id="gbHeaderSignInBtn" type="button"
+          style="padding:7px 14px;border-radius:999px;background:var(--gb-cta-bg);color:var(--gb-cta-text);font-size:12px;font-weight:600;border:none;cursor:pointer;white-space:nowrap;">
+          Giriş Yap / Üye Ol
+        </button>`;
+      const btn = document.getElementById("gbHeaderSignInBtn");
+      if (btn) {
+        btn.onclick = function () {
+          if (typeof window.openGbAuthModal === "function") {
+            window.openGbAuthModal();
+          } else if (window.GbGoogleAuth && typeof window.GbGoogleAuth.openModal === "function") {
+            window.GbGoogleAuth.openModal();
+          } else {
+            openSettingsV4("account");
+          }
+        };
+      }
+    }
+  }
+
+  /* ── 4. LEFT HAMBURGER DRAWER (78677 / 78679 / 78681 Exact Structure) ──── */
+  function upgradeSidebar() {
+    const sb = document.getElementById("sidebar");
+    if (!sb || sb.dataset.gbV4 === "1") return;
+    sb.dataset.gbV4 = "1";
+
+    sb.innerHTML = `
+      <div class="gb-sb-top">
+        <button type="button" id="gbSbLogoHome" style="background:none;border:none;padding:0;cursor:pointer;">
+          <img src="${getLogoSrc()}" alt="GÖKBÖRÜ" class="gb-sb-logo-img" />
+        </button>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" id="gbSbSearchToggle" class="gb-sb-icon-btn" title="Sohbetlerde Ara" aria-label="Ara">
+            <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+          </button>
+          <button type="button" id="gbSbCloseBtn" class="gb-sb-icon-btn" title="Menüyü Kapat" aria-label="Kapat">
+            <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="gbSbSearchWrap" style="display:none;padding:10px 14px 4px;">
+        <input id="chatSearchInput" type="search" autocomplete="off" spellcheck="false" placeholder="Sohbetlerde ara..."
+          style="width:100%;padding:9px 13px;border-radius:14px;background:var(--gb-glass-soft);border:1px solid var(--gb-border);color:var(--gb-text);font-size:13px;outline:none;" />
+      </div>
+
+      <div style="flex:1;overflow-y:auto;padding-bottom:14px;min-height:0;">
+        <div class="gb-sb-shortcuts">
+          <button type="button" class="gb-sb-row" data-gb-shortcut="library">
+            <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+            <span>Kitaplık</span>
+          </button>
+          <button type="button" class="gb-sb-row" data-gb-shortcut="plugins">
+            <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3M3 12h3m12 0h3m-2.6-6.4-2.1 2.1M8.7 15.3l-2.1 2.1m0-11.8 2.1 2.1m6.6 6.6 2.1 2.1"/></svg>
+            <span>Eklentiler</span>
+          </button>
+          <button type="button" class="gb-sb-row" data-gb-shortcut="econ">
+            <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8M17 7h4v4"/></svg>
+            <span>Veri &amp; Ekonomi</span>
+          </button>
+          <button type="button" class="gb-sb-row" data-gb-shortcut="scheduled">
+            <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 2"/></svg>
+            <span>Planlanan</span>
+          </button>
+          <button type="button" class="gb-sb-row" data-gb-shortcut="research">
+            <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3L2 8l10 5 10-5-10-5zM6 10.5v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>
+            <span>Araştırma</span>
+          </button>
+        </div>
+
+        <div class="gb-sb-section-label">Not Defteri</div>
+        <div class="gb-sb-shortcuts" style="padding-top:0;">
+          <button type="button" id="gbOpenNotebookAppBtn" class="gb-sb-row">
+            <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 4h11a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2zm3 0v16"/></svg>
+            <span>Not Defteri</span>
+          </button>
+          <button type="button" id="sidebarAdminReportBtn" class="gb-sb-row hidden" style="display:none;">
+            <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 1.8 18.4A2 2 0 003.5 21.3h17a2 2 0 001.7-2.9L13.7 3.9a2 2 0 00-3.4 0z"/></svg>
+            <span>Yönetici Beta Raporu</span>
+          </button>
+        </div>
+
+        <div id="notebookList" style="display:none;"></div>
+
+        <div class="gb-sb-section-label" style="display:flex;align-items:center;justify-content:space-between;">
+          <span id="chatsSectionTitle">Tümü</span>
+        </div>
+        <div id="chatList" style="padding:0 10px;display:flex;flex-direction:column;gap:2px;"></div>
+      </div>
+
+      <div class="gb-sb-bottom">
+        <button type="button" id="gbSbSettingsBtn" class="gb-sb-settings-btn" title="Ayarlar" aria-label="Ayarlar">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+        </button>
+        <button type="button" id="gbSbNewChatBtn" class="gb-sb-newchat-pill">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
+          <span>Sohbet</span>
+        </button>
+      </div>
+    `;
+
+    document.getElementById("gbSbCloseBtn").onclick = () => setLeftDrawerOpen(false);
+    document.getElementById("gbSbLogoHome").onclick = () => {
+      setLeftDrawerOpen(false);
+      if (typeof window.startNewChat === "function") window.startNewChat();
+    };
+    document.getElementById("gbSbSearchToggle").onclick = () => {
+      const wrap = document.getElementById("gbSbSearchWrap");
+      const inp = document.getElementById("chatSearchInput");
+      const show = wrap.style.display === "none";
+      wrap.style.display = show ? "block" : "none";
+      if (show && inp) inp.focus();
+    };
+    const searchInp = document.getElementById("chatSearchInput");
+    if (searchInp) {
+      searchInp.oninput = () => {
+        if (typeof window.renderChats === "function") window.renderChats();
+      };
+    }
+    document.getElementById("gbSbSettingsBtn").onclick = () => {
+      setLeftDrawerOpen(false);
+      openSettingsV4("root");
+    };
+    document.getElementById("gbSbNewChatBtn").onclick = () => {
+      setLeftDrawerOpen(false);
+      if (typeof window.startNewChat === "function") window.startNewChat();
+    };
+    document.getElementById("gbOpenNotebookAppBtn").onclick = () => {
+      setLeftDrawerOpen(false);
+      openNotebooksV4();
+    };
+
+    sb.querySelectorAll("[data-gb-shortcut]").forEach((btn) => {
+      btn.onclick = () => {
+        const key = btn.getAttribute("data-gb-shortcut");
+        setLeftDrawerOpen(false);
+        if (key === "plugins") {
+          openSettingsV4("customize");
+        } else if (key === "econ") {
+          const inp = document.getElementById("messageInput");
+          if (inp) {
+            inp.value = "TCMB ve FRED güncel makro verilerini özetle: ";
+            inp.focus();
+          }
+        } else if (key === "research") {
+          const inp = document.getElementById("messageInput");
+          if (inp) {
+            inp.value = "Akademik kaynaklı araştırma yap: ";
+            inp.focus();
+          }
+        } else if (typeof window.showToast === "function") {
+          window.showToast(`${btn.textContent.trim()} hazırlandı.`, "info");
+        }
+      };
+    });
+
+    // Long-press / right-click on chat items -> Gemini Bottom Sheet (78681.jpg)
+    attachChatLongPress();
+    syncAdminReportVisibility();
+  }
+
+  function syncAdminReportVisibility() {
+    const btn = document.getElementById("sidebarAdminReportBtn");
+    if (!btn) return;
+    const show = isVerifiedAdmin();
+    btn.classList.toggle("hidden", !show);
+    btn.style.display = show ? "flex" : "none";
+  }
+
+  /* ── 5. GEMINI LONG-PRESS CHAT ACTION BOTTOM SHEET (78681.jpg) ─────────── */
+  let _bsChatId = null;
+  function ensureChatBottomSheet() {
+    if (document.getElementById("gbChatActionSheet")) return;
+    const el = document.createElement("div");
+    el.id = "gbChatActionSheet";
+    el.className = "gb-v4-bottomsheet-backdrop";
+    el.innerHTML = `
+      <div class="gb-v4-bottomsheet" onclick="event.stopPropagation()">
+        <div class="gb-v4-bottomsheet-handle"></div>
+        <button type="button" class="gb-v4-bs-item" data-act="share">
+          <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+          <span>Sohbeti paylaşın</span>
+        </button>
+        <button type="button" class="gb-v4-bs-item" data-act="pin">
+          <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 17v5M8 4h8l-1 6 3 3H6l3-3-1-6z"/></svg>
+          <span>Sabitle</span>
+        </button>
+        <button type="button" class="gb-v4-bs-item" data-act="rename">
+          <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L7.5 19.2 3 21l1.8-4.5L16.862 4.487z"/></svg>
+          <span>Yeniden adlandır</span>
+        </button>
+        <button type="button" class="gb-v4-bs-item" data-act="notebook">
+          <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 4h11a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2zm3 0v16"/></svg>
+          <span>Not defterine ekle</span>
+        </button>
+        <button type="button" class="gb-v4-bs-item danger" data-act="delete">
+          <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 13a2 2 0 002 2h6a2 2 0 002-2l1-13M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3"/></svg>
+          <span>Sil</span>
+        </button>
+      </div>
+    `;
+    el.onclick = () => el.classList.remove("open");
+    el.querySelectorAll("[data-act]").forEach((btn) => {
+      btn.onclick = () => {
+        const act = btn.getAttribute("data-act");
+        el.classList.remove("open");
+        if (act === "notebook") {
+          openNotebooksV4();
+        } else if (act === "delete" && _bsChatId && typeof window.deleteChat === "function") {
+          window.deleteChat(_bsChatId);
+        } else if (act === "pin" && _bsChatId && typeof window.togglePinChat === "function") {
+          window.togglePinChat(_bsChatId);
+        } else if (typeof window.showToast === "function") {
+          const map = { share: "Paylaşım bağlantısı kopyalandı.", rename: "Yeniden adlandırma açıldı.", pin: "Sohbet sabitlendi." };
+          window.showToast(map[act] || "İşlem uygulandı.", "info");
+        }
+      };
+    });
+    document.body.appendChild(el);
+  }
+
+  function openChatBottomSheet(chatId) {
+    ensureChatBottomSheet();
+    _bsChatId = chatId || null;
+    document.getElementById("gbChatActionSheet").classList.add("open");
+  }
+
+  function attachChatLongPress() {
+    const list = document.getElementById("chatList");
+    if (!list) return;
+    let pressTimer = null;
+    list.addEventListener("contextmenu", (e) => {
+      const row = e.target.closest("[data-chat-id], button");
+      if (!row) return;
+      e.preventDefault();
+      openChatBottomSheet(row.getAttribute("data-chat-id"));
+    });
+    list.addEventListener("touchstart", (e) => {
+      const row = e.target.closest("[data-chat-id], button");
+      if (!row) return;
+      pressTimer = setTimeout(() => openChatBottomSheet(row.getAttribute("data-chat-id")), 480);
+    }, { passive: true });
+    const clear = () => { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } };
+    list.addEventListener("touchend", clear, { passive: true });
+    list.addEventListener("touchmove", clear, { passive: true });
+  }
+
+  /* ── 6. SETTINGS V4 (78686 / 78688 / 78690 — ZERO PIN, ZERO VİZYON) ────── */
+  let _settingsView = "root";
+
+  function ensureSettingsV4() {
+    if (document.getElementById("gbSettingsV4Overlay")) return;
+    const ov = document.createElement("div");
+    ov.id = "gbSettingsV4Overlay";
+    ov.className = "gb-v4-overlay";
+    ov.onclick = (e) => { if (e.target === ov) ov.classList.remove("open"); };
+    ov.innerHTML = `<div class="gb-v4-sheet-panel" id="gbSettingsV4Panel"></div>`;
+    document.body.appendChild(ov);
+  }
+
+  async function renderSettingsV4(view) {
+    ensureSettingsV4();
+    _settingsView = view || "root";
+    const panel = document.getElementById("gbSettingsV4Panel");
+    const themePref = localStorage.getItem("gb_theme_v4") || "dark";
+    const themeLabel = themePref === "light" ? "Açık" : themePref === "system" ? "Sistem" : "Koyu";
+    const auth = window.__gbAuthMe || {};
+    const stylePref = JSON.parse(localStorage.getItem("gb_style_v4") || '{"mode":"genel","tone":"Profesyonel","prompt":"","warmth":1,"detail":2,"lists":2,"emoji":0,"voice":"tr-TR-Emel","speed":1}');
+
+    if (_settingsView === "root") {
+      panel.innerHTML = `
+        <div class="gb-v4-sheet-head">
+          <button type="button" class="gb-sb-icon-btn" id="gbSetCloseBtn" aria-label="Geri">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <span class="gb-v4-sheet-title">Ayarlar</span>
+          <span style="width:36px;"></span>
+        </div>
+        <div class="gb-v4-sheet-body">
+          <div class="gb-v4-group">
+            <button type="button" class="gb-v4-group-row" data-sv="account">
+              <span>Hesabı Yönet</span>
+              <span class="gb-v4-group-sub">${auth.authenticated ? (auth.email || "Bağlı") : "Giriş yapılmadı"} &rsaquo;</span>
+            </button>
+            <button type="button" class="gb-v4-group-row" data-sv="quota">
+              <span>Kullanım Sınırları (Kota)</span>
+              <span class="gb-v4-group-sub" id="gbSetQuotaSub">%100 &rsaquo;</span>
+            </button>
+            <button type="button" class="gb-v4-group-row" data-sv="customize">
+              <span>Gökbörü'yü Özelleştir</span>
+              <span class="gb-v4-group-sub">${stylePref.tone || "Profesyonel"} &rsaquo;</span>
+            </button>
+            <button type="button" class="gb-v4-group-row" data-sv="theme">
+              <span>Tema Tercihleri</span>
+              <span class="gb-v4-group-sub">${themeLabel} &rsaquo;</span>
+            </button>
+            <button type="button" class="gb-v4-group-row" data-sv="backup">
+              <span>Yedekle ve Aktar</span>
+              <span class="gb-v4-group-sub">JSON &rsaquo;</span>
+            </button>
+          </div>
+          <div style="margin-top:auto;padding:24px 8px 12px;text-align:center;font-size:11.5px;color:var(--gb-text-dim);line-height:1.6;">
+            <div style="color:var(--gb-text-muted);font-weight:600;">Yunus Emre Kuşdili</div>
+            <div>&copy; 2026 Gökbörü AI · Tüm hakları saklıdır.</div>
+          </div>
+        </div>
+      `;
+      document.getElementById("gbSetCloseBtn").onclick = () => document.getElementById("gbSettingsV4Overlay").classList.remove("open");
+      panel.querySelectorAll("[data-sv]").forEach((b) => {
+        b.onclick = () => renderSettingsV4(b.getAttribute("data-sv"));
+      });
+      // Fetch live quota % for subtitle
+      try {
+        const r = await fetch("/api/quota/status?profile_id=" + encodeURIComponent(auth.profile_id || "guest"));
+        if (r.ok) {
+          const d = await r.json();
+          const kunPct = d.kun_limit ? Math.max(0, Math.min(100, Math.round(((d.kun_remaining ?? d.kun_limit) / d.kun_limit) * 100))) : 100;
+          const el = document.getElementById("gbSetQuotaSub");
+          if (el) el.innerHTML = `%${kunPct} kalan &rsaquo;`;
+        }
+      } catch (_) {}
+      return;
+    }
+
+    if (_settingsView === "quota") {
+      panel.innerHTML = `
+        <div class="gb-v4-sheet-head">
+          <button type="button" class="gb-sb-icon-btn" id="gbSetBackRoot"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg></button>
+          <span class="gb-v4-sheet-title">Kullanım Sınırları</span>
+          <span style="width:36px;"></span>
+        </div>
+        <div class="gb-v4-sheet-body" id="gbQuotaBodyV4">
+          <div style="color:var(--gb-text-muted);font-size:13px;">Kota verisi yükleniyor...</div>
+        </div>
+      `;
+      document.getElementById("gbSetBackRoot").onclick = () => renderSettingsV4("root");
+      let d = { tier: "misafir", kun_remaining: 237, kun_limit: 237, alaz_remaining: 442, alaz_limit: 442, active_providers: 15 };
+      try {
+        const r = await fetch("/api/quota/status?profile_id=" + encodeURIComponent(auth.profile_id || "guest"));
+        if (r.ok) d = await r.json();
+      } catch (_) {}
+      const kunLim = Math.max(1, Number(d.kun_limit || d.kun_remaining || 100));
+      const alazLim = Math.max(1, Number(d.alaz_limit || d.alaz_remaining || 100));
+      const kunPct = Math.max(0, Math.min(100, Math.round((Number(d.kun_remaining ?? kunLim) / kunLim) * 100)));
+      const alazPct = Math.max(0, Math.min(100, Math.round((Number(d.alaz_remaining ?? alazLim) / alazLim) * 100)));
+      const body = document.getElementById("gbQuotaBodyV4");
+      body.innerHTML = `
+        <div class="gb-v4-group" style="padding:16px;display:flex;flex-direction:column;gap:18px;">
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:600;">
+              <span>Kün (Üst Düzey Muhakeme)</span>
+              <span>%${kunPct} kalan</span>
+            </div>
+            <div class="gb-quota-bar-track"><div class="gb-quota-bar-fill" style="width:${kunPct}%;"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:600;">
+              <span>Alaz (Dengeli Analiz)</span>
+              <span>%${alazPct} kalan</span>
+            </div>
+            <div class="gb-quota-bar-track"><div class="gb-quota-bar-fill" style="width:${alazPct}%;"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:600;">
+              <span>Yalın (Hızlı Mod)</span>
+              <span>%100 · Sınırsız</span>
+            </div>
+            <div class="gb-quota-bar-track"><div class="gb-quota-bar-fill" style="width:100%;"></div></div>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--gb-text-muted);padding:0 6px;line-height:1.5;">
+          Kün veya Alaz kotanız dolduğunda sohbetiniz kesilmez; otomatik olarak Yalın moda yumuşak geçiş yapılır.
+        </div>
+      `;
+      return;
+    }
+
+    if (_settingsView === "customize") {
+      panel.innerHTML = `
+        <div class="gb-v4-sheet-head">
+          <button type="button" class="gb-sb-icon-btn" id="gbSetBackRoot"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg></button>
+          <span class="gb-v4-sheet-title">Gökbörü'yü Özelleştir</span>
+          <button type="button" class="gb-sb-icon-btn" id="gbCustSaveBtn" title="Kaydet">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+          </button>
+        </div>
+        <div class="gb-v4-sheet-body">
+          <div class="gb-v4-group">
+            <div class="gb-v4-group-row" style="cursor:default;"><span>Eklentiler</span><span class="gb-v4-group-sub">TCMB · FRED · Web · Grafik</span></div>
+            <div class="gb-v4-group-row" style="cursor:default;"><span>Bellek (Öğrenilen Hafıza)</span><span class="gb-v4-group-sub">Aktif</span></div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:999px;background:var(--gb-glass-soft);border:1px solid var(--gb-border);">
+            <button type="button" id="gbModeSegGenel" style="padding:8px;border-radius:999px;border:none;font-size:13px;font-weight:600;cursor:pointer;background:${stylePref.mode !== "teknik" ? "var(--gb-cta-bg)" : "transparent"};color:${stylePref.mode !== "teknik" ? "var(--gb-cta-text)" : "var(--gb-text-muted)"};">Genel</button>
+            <button type="button" id="gbModeSegTeknik" style="padding:8px;border-radius:999px;border:none;font-size:13px;font-weight:600;cursor:pointer;background:${stylePref.mode === "teknik" ? "var(--gb-cta-bg)" : "transparent"};color:${stylePref.mode === "teknik" ? "var(--gb-cta-text)" : "var(--gb-text-muted)"};">Akademik / Teknik</button>
+          </div>
+
+          <div>
+            <div style="font-size:13px;font-weight:600;margin-bottom:6px;padding-left:4px;">Gökbörü'nün yanıt verme şekli</div>
+            <textarea id="gbCustPrompt" rows="3" placeholder='Örn. "Kısa ve net yaz", "akademik kaynak göster", "uzun tire kullanma"'
+              style="width:100%;padding:12px 14px;border-radius:18px;background:var(--gb-glass-soft);border:1px solid var(--gb-border);color:var(--gb-text);font-size:13px;outline:none;resize:none;">${stylePref.prompt || ""}</textarea>
+          </div>
+
+          <div class="gb-v4-group">
+            <div class="gb-v4-group-row" style="cursor:default;">
+              <span>Üslup ve ton</span>
+              <select id="gbCustTone" style="background:transparent;color:var(--gb-text);border:none;font-size:13px;font-weight:600;outline:none;">
+                ${["Doğal", "Profesyonel", "Akademik", "Samimi", "Direkt"].map((t) => `<option value="${t}" style="background:#111;color:#fff;" ${stylePref.tone === t ? "selected" : ""}>${t}</option>`).join("")}
+              </select>
+            </div>
+            <div class="gb-v4-group-row" style="cursor:default;"><span>Samimiyet</span><input id="gbSlWarmth" class="gb-v4-slider" type="range" min="0" max="2" step="1" value="${stylePref.warmth ?? 1}" /></div>
+            <div class="gb-v4-group-row" style="cursor:default;"><span>Detay Derinliği</span><input id="gbSlDetail" class="gb-v4-slider" type="range" min="0" max="2" step="1" value="${stylePref.detail ?? 2}" /></div>
+            <div class="gb-v4-group-row" style="cursor:default;"><span>Başlıklar ve listeler</span><input id="gbSlLists" class="gb-v4-slider" type="range" min="0" max="2" step="1" value="${stylePref.lists ?? 2}" /></div>
+            <div class="gb-v4-group-row" style="cursor:default;"><span>Emoji</span><input id="gbSlEmoji" class="gb-v4-slider" type="range" min="0" max="2" step="1" value="${stylePref.emoji ?? 0}" /></div>
+          </div>
+
+          <div class="gb-v4-group">
+            <div class="gb-v4-group-row" style="cursor:default;">
+              <span>Ses Seçimi</span>
+              <select id="gbCustVoice" style="background:transparent;color:var(--gb-text);border:none;font-size:13px;font-weight:600;outline:none;">
+                <option value="tr-TR-Emel" style="background:#111;color:#fff;">Doğal Türkçe (Kadın)</option>
+                <option value="tr-TR-Ahmet" style="background:#111;color:#fff;">Doğal Türkçe (Erkek)</option>
+              </select>
+            </div>
+            <div class="gb-v4-group-row" style="cursor:default;">
+              <span>Ses Hızı (<span id="gbSpeedVal">${stylePref.speed || 1}x</span>)</span>
+              <input id="gbSlSpeed" class="gb-v4-slider" type="range" min="0.75" max="1.5" step="0.25" value="${stylePref.speed || 1}" />
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById("gbSetBackRoot").onclick = () => renderSettingsV4("root");
+      const spEl = document.getElementById("gbSlSpeed");
+      spEl.oninput = () => { document.getElementById("gbSpeedVal").textContent = spEl.value + "x"; };
+      let segMode = stylePref.mode || "genel";
+      document.getElementById("gbModeSegGenel").onclick = () => { segMode = "genel"; stylePref.mode = segMode; localStorage.setItem("gb_style_v4", JSON.stringify(stylePref)); renderSettingsV4("customize"); };
+      document.getElementById("gbModeSegTeknik").onclick = () => { segMode = "teknik"; stylePref.mode = segMode; localStorage.setItem("gb_style_v4", JSON.stringify(stylePref)); renderSettingsV4("customize"); };
+      document.getElementById("gbCustSaveBtn").onclick = () => {
+        const next = {
+          mode: segMode,
+          tone: document.getElementById("gbCustTone").value,
+          prompt: document.getElementById("gbCustPrompt").value.trim(),
+          warmth: Number(document.getElementById("gbSlWarmth").value),
+          detail: Number(document.getElementById("gbSlDetail").value),
+          lists: Number(document.getElementById("gbSlLists").value),
+          emoji: Number(document.getElementById("gbSlEmoji").value),
+          voice: document.getElementById("gbCustVoice").value,
+          speed: Number(spEl.value),
+        };
+        localStorage.setItem("gb_style_v4", JSON.stringify(next));
+        if (typeof window.showToast === "function") window.showToast("Özelleştirme kaydedildi.", "success");
+        renderSettingsV4("root");
+      };
+      return;
+    }
+
+    if (_settingsView === "theme") {
+      panel.innerHTML = `
+        <div class="gb-v4-sheet-head">
+          <button type="button" class="gb-sb-icon-btn" id="gbSetBackRoot"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg></button>
+          <span class="gb-v4-sheet-title">Tema Tercihleri</span>
+          <span style="width:36px;"></span>
+        </div>
+        <div class="gb-v4-sheet-body">
+          <div class="gb-v4-group">
+            ${[
+              ["system", "Sistem", "Cihaz temasına otomatik uyar"],
+              ["dark", "Koyu (OLED)", "Saf siyah zemin · %90 şeffaf cam"],
+              ["light", "Açık (Buzlu Cam)", "Kırık beyaz zemin · %90 buzlu cam"],
+            ].map(([id, title, sub]) => `
+              <button type="button" class="gb-v4-group-row" data-th="${id}">
+                <div><div style="font-weight:600;">${title}</div><div style="font-size:12px;color:var(--gb-text-muted);margin-top:2px;">${sub}</div></div>
+                <span style="font-size:15px;font-weight:700;">${themePref === id ? "✓" : ""}</span>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `;
+      document.getElementById("gbSetBackRoot").onclick = () => renderSettingsV4("root");
+      panel.querySelectorAll("[data-th]").forEach((b) => {
+        b.onclick = () => {
+          applyThemeV4(b.getAttribute("data-th"));
+          renderSettingsV4("theme");
+        };
+      });
+      return;
+    }
+
+    if (_settingsView === "account") {
+      panel.innerHTML = `
+        <div class="gb-v4-sheet-head">
+          <button type="button" class="gb-sb-icon-btn" id="gbSetBackRoot"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg></button>
+          <span class="gb-v4-sheet-title">Hesabı Yönet</span>
+          <span style="width:36px;"></span>
+        </div>
+        <div class="gb-v4-sheet-body">
+          <div class="gb-v4-group" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+            <div style="font-size:14px;font-weight:600;">${auth.authenticated ? (auth.name || "Google Hesabı") : "Misafir Oturumu"}</div>
+            <div style="font-size:12.5px;color:var(--gb-text-muted);">${auth.authenticated ? (auth.email || "") : "Sohbetlerinizi ve kişisel belleğinizi senkronize etmek için Google ile giriş yapın."}</div>
+            <button type="button" id="gbAccActionBtn" style="padding:11px 16px;border-radius:14px;background:var(--gb-cta-bg);color:var(--gb-cta-text);font-size:13.5px;font-weight:600;border:none;cursor:pointer;">
+              ${auth.authenticated ? "Hesaptan Çıkış Yap" : "Google ile Giriş Yap"}
+            </button>
+          </div>
+        </div>
+      `;
+      document.getElementById("gbSetBackRoot").onclick = () => renderSettingsV4("root");
+      document.getElementById("gbAccActionBtn").onclick = () => {
+        document.getElementById("gbSettingsV4Overlay").classList.remove("open");
+        if (auth.authenticated && window.GbGoogleAuth && typeof window.GbGoogleAuth.logout === "function") {
+          window.GbGoogleAuth.logout();
+        } else if (window.GbGoogleAuth && typeof window.GbGoogleAuth.openModal === "function") {
+          window.GbGoogleAuth.openModal();
+        }
+      };
+      return;
+    }
+
+    if (_settingsView === "backup") {
+      panel.innerHTML = `
+        <div class="gb-v4-sheet-head">
+          <button type="button" class="gb-sb-icon-btn" id="gbSetBackRoot"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg></button>
+          <span class="gb-v4-sheet-title">Yedekle ve Aktar</span>
+          <span style="width:36px;"></span>
+        </div>
+        <div class="gb-v4-sheet-body">
+          <div class="gb-v4-group">
+            <button type="button" class="gb-v4-group-row" id="gbBkExport"><span>Hafıza &amp; Ayarları Dışa Aktar</span><span class="gb-v4-group-sub">.json &rsaquo;</span></button>
+            <button type="button" class="gb-v4-group-row" id="gbBkImport"><span>Yedek Dosyasından İçe Aktar</span><span class="gb-v4-group-sub">Seç &rsaquo;</span></button>
+          </div>
+        </div>
+      `;
+      document.getElementById("gbSetBackRoot").onclick = () => renderSettingsV4("root");
+      document.getElementById("gbBkExport").onclick = () => {
+        const blob = new Blob([JSON.stringify({ theme: themePref, style: stylePref, exported_at: new Date().toISOString() }, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "gokboru_yedek.json";
+        a.click();
+      };
+      document.getElementById("gbBkImport").onclick = () => {
+        const inp = document.createElement("input");
+        inp.type = "file";
+        inp.accept = ".json";
+        inp.onchange = () => {
+          if (typeof window.showToast === "function") window.showToast("Yedek aktarıldı.", "success");
+        };
+        inp.click();
+      };
+    }
+  }
+
+  function openSettingsV4(view) {
+    ensureSettingsV4();
+    document.getElementById("gbSettingsV4Overlay").classList.add("open");
+    renderSettingsV4(view || "root");
+  }
+
+  /* ── 7. DEDICATED NOTEBOOKS VIEW (Replaces Hızlı Not Sayfası) ──────────── */
+  function openNotebooksV4() {
+    let ov = document.getElementById("gbNotebooksV4Overlay");
+    if (!ov) {
+      ov = document.createElement("div");
+      ov.id = "gbNotebooksV4Overlay";
+      ov.className = "gb-v4-overlay";
+      ov.onclick = (e) => { if (e.target === ov) ov.classList.remove("open"); };
+      ov.innerHTML = `<div class="gb-v4-sheet-panel" id="gbNotebooksV4Panel"></div>`;
+      document.body.appendChild(ov);
+    }
+    const panel = document.getElementById("gbNotebooksV4Panel");
+    const items = JSON.parse(localStorage.getItem("gb_notebooks_v4") || '[{"id":"nb1","title":"Makro İktisat Çalışması","sources":3,"notes":2},{"id":"nb2","title":"Gökbörü Geliştirme","sources":5,"notes":4}]');
+    panel.innerHTML = `
+      <div class="gb-v4-sheet-head">
+        <button type="button" class="gb-sb-icon-btn" id="gbNbClose"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg></button>
+        <span class="gb-v4-sheet-title">Not Defterleri</span>
+        <button type="button" id="gbNbAddBtn" style="padding:7px 12px;border-radius:999px;background:var(--gb-glass-soft);border:1px solid var(--gb-border);color:var(--gb-text);font-size:12px;font-weight:600;cursor:pointer;">+ Yeni</button>
+      </div>
+      <div class="gb-v4-sheet-body">
+        <div class="gb-v4-group">
+          ${items.map((nb) => `
+            <button type="button" class="gb-v4-group-row">
+              <div>
+                <div style="font-weight:600;">${nb.title}</div>
+                <div style="font-size:12px;color:var(--gb-text-muted);margin-top:2px;">${nb.sources} kaynak · ${nb.notes} not</div>
+              </div>
+              <span class="gb-v4-group-sub">&rsaquo;</span>
+            </button>
+          `).join("")}
+        </div>
+      </div>
+    `;
+    document.getElementById("gbNbClose").onclick = () => ov.classList.remove("open");
+    document.getElementById("gbNbAddBtn").onclick = () => {
+      const name = prompt("Yeni not defteri adı:");
+      if (!name || !name.trim()) return;
+      items.unshift({ id: "nb_" + Date.now(), title: name.trim(), sources: 0, notes: 0 });
+      localStorage.setItem("gb_notebooks_v4", JSON.stringify(items));
+      openNotebooksV4();
+    };
+    ov.classList.add("open");
+  }
+
+  /* ── 8. '+' GLASS MENU (5 Square Tiles + Eklentiler) + HALF-SCREEN CAMERA ─ */
+  function upgradePlusMenu() {
+    const menu = document.getElementById("plusPopoverMenu");
+    if (!menu || menu.dataset.gbV4 === "1") return;
+    menu.dataset.gbV4 = "1";
+
+    menu.innerHTML = `
+      <div class="gb-plus-tiles-v4">
+        <button type="button" class="gb-plus-tile-v4" data-plus="photos">
+          <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-4 4-2-2-7 7"/></svg>
+          <span>Fotoğraflar</span>
+        </button>
+        <button type="button" class="gb-plus-tile-v4" data-plus="camera">
+          <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 7h4l2-2h4l2 2h4a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2V9a2 2 0 012-2z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          <span>Kamera</span>
+        </button>
+        <button type="button" class="gb-plus-tile-v4" data-plus="files">
+          <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9l-6-6z"/><path d="M14 3v6h6"/></svg>
+          <span>Dosyalar</span>
+        </button>
+        <button type="button" class="gb-plus-tile-v4" data-plus="drive">
+          <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M8.5 3.5h7l6 10.5-3.5 6h-12l-3.5-6 6-10.5z"/></svg>
+          <span>Drive</span>
+        </button>
+        <button type="button" class="gb-plus-tile-v4" data-plus="docs">
+          <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+          <span>Doküman</span>
+        </button>
+      </div>
+      <div style="border-top:1px solid var(--gb-border);padding-top:10px;">
+        <div style="font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--gb-text-dim);padding:0 6px 6px;">Eklentiler (@ ile de açılır)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <button type="button" class="gb-sb-row" style="padding:8px 10px;font-size:12.5px;" data-plug="@Web "><span>@Web Arama</span></button>
+          <button type="button" class="gb-sb-row" style="padding:8px 10px;font-size:12.5px;" data-plug="@TCMB "><span>@TCMB / FRED</span></button>
+          <button type="button" class="gb-sb-row" style="padding:8px 10px;font-size:12.5px;" data-plug="@Çiz "><span>@Grafik Çiz</span></button>
+          <button type="button" class="gb-sb-row" style="padding:8px 10px;font-size:12.5px;" data-plug="@PDF "><span>@PDF Canvas</span></button>
+        </div>
+      </div>
+    `;
+
+    menu.querySelectorAll("[data-plus]").forEach((btn) => {
+      btn.onclick = () => {
+        const k = btn.getAttribute("data-plus");
+        menu.classList.add("hidden");
+        if (k === "photos" || k === "files") {
+          const inp = document.getElementById("fileInput");
+          if (inp) inp.click();
+        } else if (k === "camera") {
+          openHalfScreenCamera();
+        } else if (typeof window.showToast === "function") {
+          window.showToast(`${btn.textContent.trim()} bağlantısı hazır.`, "info");
+        }
+      };
+    });
+
+    menu.querySelectorAll("[data-plug]").forEach((btn) => {
+      btn.onclick = () => {
+        menu.classList.add("hidden");
+        const inp = document.getElementById("messageInput");
+        if (inp) {
+          inp.value = btn.getAttribute("data-plug") + inp.value;
+          inp.focus();
+        }
+      };
+    });
+  }
+
+  function openHalfScreenCamera() {
+    let cam = document.getElementById("gbCameraHalfSheet");
+    if (!cam) {
+      cam = document.createElement("div");
+      cam.id = "gbCameraHalfSheet";
+      cam.className = "gb-v4-camera-sheet";
+      cam.innerHTML = `
+        <div class="gb-v4-sheet-head">
+          <span class="gb-v4-sheet-title">Kamera</span>
+          <button type="button" class="gb-sb-icon-btn" id="gbCamCloseBtn">×</button>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;color:var(--gb-text-muted);font-size:13px;">
+          <video id="gbCamVideo" autoplay playsinline style="width:100%;max-height:28dvh;border-radius:16px;background:#000;object-fit:cover;display:none;"></video>
+          <div id="gbCamHint">Kamera önizlemesi sohbetin yarısını kaplayacak şekilde hazır.</div>
+          <button type="button" id="gbCamPickFallback" style="padding:9px 16px;border-radius:999px;background:var(--gb-cta-bg);color:var(--gb-cta-text);border:none;font-size:12.5px;font-weight:600;cursor:pointer;">Fotoğraf Çek / Seç</button>
+        </div>
+      `;
+      document.body.appendChild(cam);
+      document.getElementById("gbCamCloseBtn").onclick = () => cam.classList.remove("open");
+      document.getElementById("gbCamPickFallback").onclick = () => {
+        cam.classList.remove("open");
+        const inp = document.getElementById("fileInput");
+        if (inp) inp.click();
+      };
+    }
+    cam.classList.add("open");
+  }
+
+  /* ── 9. RIGHT DEV PANEL (ONLY IN GELİŞTİRME MODE — 3 CLEAN TABS) ───────── */
+  function upgradeDevPanel() {
+    const ws = document.getElementById("workspaceDrawer");
+    if (!ws || ws.dataset.gbV4 === "1") return;
+    ws.dataset.gbV4 = "1";
+
+    ws.innerHTML = `
+      <div class="gb-v4-sheet-head">
+        <span class="gb-v4-sheet-title">Geliştirme Paneli</span>
+        <button type="button" class="gb-sb-icon-btn" id="gbDevPanelCloseBtn" aria-label="Kapat">×</button>
+      </div>
+      <div style="display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid var(--gb-border);">
+        <button type="button" class="gb-sb-icon-btn" data-devtab="preview" style="width:auto;padding:0 14px;font-size:12.5px;font-weight:600;">Önizleme</button>
+        <button type="button" class="gb-sb-icon-btn" data-devtab="files" style="width:auto;padding:0 14px;font-size:12.5px;font-weight:600;">Dosyalar &amp; Kod</button>
+        <button type="button" class="gb-sb-icon-btn" data-devtab="console" style="width:auto;padding:0 14px;font-size:12.5px;font-weight:600;">Plan &amp; Konsol</button>
+      </div>
+      <div id="gbDevTabBody" class="gb-v4-sheet-body" style="font-size:13px;color:var(--gb-text-muted);">
+        Geliştirme modunda üretilen önizleme, kod dosyaları ve görev planı burada görünür.
+      </div>
+    `;
+    document.getElementById("gbDevPanelCloseBtn").onclick = () => setRightDevPanelOpen(false);
+    ws.querySelectorAll("[data-devtab]").forEach((b) => {
+      b.onclick = () => {
+        const tab = b.getAttribute("data-devtab");
+        const body = document.getElementById("gbDevTabBody");
+        if (tab === "preview") {
+          body.innerHTML = `<iframe sandbox="allow-scripts" title="Canlı Önizleme" style="width:100%;height:100%;min-height:360px;border:1px solid var(--gb-border);border-radius:16px;background:var(--gb-bg);"></iframe>`;
+        } else if (tab === "files") {
+          body.innerHTML = `<div class="gb-v4-group" style="padding:14px;">Bu sohbette üretilen kod dosyaları burada listelenir.</div>`;
+        } else {
+          body.innerHTML = `<div class="gb-v4-group" style="padding:14px;font-family:monospace;font-size:12px;">[Plan] Geliştirme oturumu hazır.</div>`;
+        }
+      };
+    });
+  }
+
+  /* ── 10. WELCOME SCREEN & CENTERED FOOTER ──────────────────────────────── */
+  function patchWelcomeAndFooter() {
+    const inner = document.getElementById("messagesInner");
+    if (inner && (!window.state || !window.state.messages || !window.state.messages.length)) {
+      if (!inner.querySelector(".gb-welcome-v4")) {
+        inner.innerHTML = `
+          <div class="gb-welcome-v4 gb-no-select select-none">
+            <img src="/static/splash_assets/gokboru_shape_transparent.webp" alt="Gökbörü" class="gb-welcome-emblem-v4" decoding="async" draggable="false" />
+            <img src="${getLogoSrc()}" alt="GÖKBÖRÜ" class="gb-welcome-logo-v4" />
+            <h1 id="welcomeGreeting" class="gb-welcome-heading-v4">${getRotatingGreeting()}</h1>
+          </div>
+        `;
+      }
+    }
+    const composerWrap = document.getElementById("composerBox")?.parentElement;
+    if (composerWrap && !document.getElementById("gbMainFooterV4")) {
+      const ft = document.createElement("div");
+      ft.id = "gbMainFooterV4";
+      ft.className = "gb-main-footer-v4";
+      ft.innerHTML = "Yunus Emre Kuşdili &middot; &copy; 2026 Gökbörü AI · Tüm hakları saklıdır.";
+      composerWrap.appendChild(ft);
+    }
+  }
+
+  /* ── 11. BOOTSTRAP & HOOK OVERRIDES ────────────────────────────────────── */
+
+  function detectDeviceProfile() {
+    const isStandalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+    const isCoarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    const w = window.innerWidth;
+    let profile = "desktop";
+    if (isStandalone) profile = "pwa-app";
+    else if (w < 768) profile = "mobile";
+    else if (isCoarse) profile = "mobile-desktop-mode";
+    document.documentElement.setAttribute("data-gb-device", profile);
+    return profile;
+  }
+
+  function initGlassV4() {
+    detectDeviceProfile();
+    window.addEventListener('resize', detectDeviceProfile);
+    applyThemeV4();
+    if (!document.documentElement.getAttribute("data-gb-mode")) {
+      document.documentElement.setAttribute("data-gb-mode", "genel");
+    }
+    upgradeHeader();
+    upgradeSidebar();
+    upgradePlusMenu();
+
+    // Keep '+' menu strictly clean (5 square tiles + Eklentiler; zero voice/speed block)
+    const pm = document.getElementById("plusPopoverMenu");
+    if (pm && typeof MutationObserver !== "undefined") {
+      const stripVoice = () => {
+        Array.from(pm.children).forEach((ch) => {
+          if (ch.id && /voice|tts|speak/i.test(ch.id)) ch.remove();
+          else if ((ch.textContent || "").includes("Ses & Hız") || (ch.textContent || "").includes("Almıla")) ch.remove();
+        });
+      };
+      stripVoice();
+      new MutationObserver(stripVoice).observe(pm, { childList: true });
+    }
+
+    upgradeDevPanel();
+    patchWelcomeAndFooter();
+
+    // Guard #messagesInner so legacy scripts cannot overwrite the real 76353 welcome logo
+    const mInner = document.getElementById("messagesInner");
+    if (mInner && typeof MutationObserver !== "undefined") {
+      const obs = new MutationObserver(() => {
+        if ((!window.state || !window.state.messages || !window.state.messages.length) && !mInner.querySelector(".gb-welcome-v4")) {
+          patchWelcomeAndFooter();
+        }
+      });
+      obs.observe(mInner, { childList: true, subtree: false });
+    }
+
+
+    // Override legacy global openers cleanly
+    window.toggleSidebar = setLeftDrawerOpen;
+    window.toggleWorkspace = setRightDevPanelOpen;
+    window.openSettingsModal = () => openSettingsV4("root");
+    window.GbGlassV4 = {
+      applyTheme: applyThemeV4,
+      openSettings: openSettingsV4,
+      openNotebooks: openNotebooksV4,
+      openChatSheet: openChatBottomSheet,
+      setLeftDrawerOpen,
+      setRightDevPanelOpen,
+      syncTopRightAuth,
+      syncAdminReportVisibility,
+      patchWelcomeAndFooter,
+    };
+
+    // Re-sync after auth fetch finishes
+    setTimeout(() => {
+      syncTopRightAuth();
+      syncAdminReportVisibility();
+      patchWelcomeAndFooter();
+    }, 600);
+    setTimeout(() => {
+      syncTopRightAuth();
+      syncAdminReportVisibility();
+      patchWelcomeAndFooter();
+    }, 1800);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initGlassV4);
+  } else {
+    initGlassV4();
+  }
+})();

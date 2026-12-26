@@ -84,7 +84,13 @@ from app.voice_tts import (
     synthesize_tts_mp3_with_meta,
 )
 from app.rag_processor import process_uploaded_file
-from app.google_auth import build_google_auth_router, resolve_effective_requester_profile
+from app.google_auth import (
+    build_google_auth_router,
+    get_session_from_request,
+    resolve_effective_requester_profile,
+    resolve_verified_admin_profile,
+)
+from app.dynamic_quota import GLOBAL_DYNAMIC_QUOTA
 from app.self_code_bridge import (
     build_live_code_manifest,
     create_github_pr_proposal,
@@ -311,24 +317,30 @@ PWA_ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 </svg>"""
 
 PWA_MANIFEST: Dict[str, Any] = {
-    "name": "GÖKBÖRÜ AI",
-    "short_name": "GÖKBÖRÜ",
-    "description": "Yunus Emre Kuşdil & Samet Temizer — Çoklu-Motorlu Analitik Yapay Zekâ",
+    "name": "Gökbörü",
+    "short_name": "Gökbörü",
+    "description": "GÖKBÖRÜ AI — Çoklu-Motorlu Analitik Yapay Zekâ",
     "start_url": "/",
     "display": "standalone",
-    "background_color": "#080a0f",
-    "theme_color": "#080a0f",
+    "background_color": "#000000",
+    "theme_color": "#000000",
     "icons": [
         {
-            "src": "/icon.svg",
-            "sizes": "any",
-            "type": "image/svg+xml",
+            "src": "/static/splash_assets/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
             "purpose": "any maskable",
-        }
+        },
+        {
+            "src": "/static/splash_assets/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any maskable",
+        },
     ],
 }
 
-PWA_SERVICE_WORKER_JS = """const CACHE_NAME = 'gokboru-v4-0-p3';
+PWA_SERVICE_WORKER_JS = """const CACHE_NAME = 'gokboru-v4-5-cloudrun';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (event) => {
@@ -422,9 +434,29 @@ def create_app(
     def serve_sw() -> Response:
         return Response(content=PWA_SERVICE_WORKER_JS, media_type="application/javascript")
 
+    @api.middleware("http")
+    async def add_search_engine_noindex_header(request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive, nosnippet, noimageindex"
+        return response
+
+    @api.get("/robots.txt")
+    def serve_robots_txt() -> Response:
+        return Response(content="User-agent: *\nDisallow: /\n", media_type="text/plain; charset=utf-8")
+
     @api.get("/icon.svg")
     def serve_icon() -> Response:
-        return Response(content=PWA_ICON_SVG, media_type="image/svg+xml")
+        icon_file = STATIC_DIR / "splash_assets" / "icon-512.png"
+        if icon_file.is_file():
+            return FileResponse(str(icon_file), media_type="image/png")
+        return Response(content=b"", status_code=404)
+
+    @api.get("/favicon.ico")
+    def serve_favicon() -> Response:
+        icon_file = STATIC_DIR / "splash_assets" / "icon-192.png"
+        if icon_file.is_file():
+            return FileResponse(str(icon_file), media_type="image/png")
+        return Response(content=b"", status_code=404)
 
     @api.get("/api/models")
     def list_models_and_tiers() -> Dict[str, Any]:
@@ -819,6 +851,16 @@ def create_app(
         mode = req_mode if req_mode in VALID_MODES else "fast"
         req_tier = (body.tier or "").strip().lower()
         tier = req_tier if req_tier in VALID_TIERS else None
+        _eff_tier_for_quota = tier or router.resolve_tier(mode=mode, tier=None)
+        _q_dec = GLOBAL_DYNAMIC_QUOTA.evaluate(
+            profile_id=pid,
+            tier=_eff_tier_for_quota,
+            is_admin=(pid == "yunus"),
+            provider_key_counts=router.provider_key_counts(),
+        )
+        if _q_dec.downgraded:
+            tier = _q_dec.effective_tier
+        GLOBAL_DYNAMIC_QUOTA.record_turn(profile_id=pid, tier=tier or _eff_tier_for_quota, is_admin=(pid == "yunus"))
         model_override = (body.model_override or "").strip() or None
 
         def event_generator() -> Iterator[str]:
@@ -1282,10 +1324,10 @@ def create_app(
     @api.get("/api/self-code")
     def list_self_code_files(
         request: Request,
-        requester_profile_id: str = Query(default=DEFAULT_PROFILE_ID),
+        requester_profile_id: str = Query(default="guest"),
     ) -> Dict[str, Any]:
-        req_pid = _resolve_profile(resolve_effective_requester_profile(request, requester_profile_id))
         try:
+            req_pid = _resolve_profile(resolve_verified_admin_profile(request, requester_profile_id))
             ensure_admin(database, req_pid)
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc))
@@ -1295,22 +1337,22 @@ def create_app(
     def get_self_code(
         filename: str,
         request: Request,
-        requester_profile_id: str = Query(default=DEFAULT_PROFILE_ID),
+        requester_profile_id: str = Query(default="guest"),
     ) -> Dict[str, str]:
-        req_pid = _resolve_profile(resolve_effective_requester_profile(request, requester_profile_id))
         try:
+            req_pid = _resolve_profile(resolve_verified_admin_profile(request, requester_profile_id))
             ensure_admin(database, req_pid)
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc))
         try:
             return {"filename": filename, "content": read_own_code(filename)}
-        except (ValueError, FileNotFoundError) as exc:
-            raise HTTPException(status_code=400, detail=str(exc))
+        except (ValueError, FileNotFoundError):
+            raise HTTPException(status_code=404, detail="İstenen kaynak dosyası bulunamadı.")
 
     @api.post("/api/self-code/patch")
     def patch_self_code(body: SelfPatchRequest, request: Request) -> Dict[str, Any]:
-        req_pid = _resolve_profile(resolve_effective_requester_profile(request, body.requester_profile_id))
         try:
+            req_pid = _resolve_profile(resolve_verified_admin_profile(request, body.requester_profile_id))
             ensure_admin(database, req_pid)
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc))
@@ -1318,6 +1360,36 @@ def create_app(
             filename=body.filename,
             new_content=body.new_content,
             apply_if_valid=body.apply_if_valid,
+        )
+
+    @api.get("/api/quota/status")
+    def get_dynamic_quota_status(
+        request: Request,
+        profile_id: str = Query(default="guest"),
+    ) -> Dict[str, Any]:
+        sess = get_session_from_request(request)
+        eff_pid = str(sess.get("profile_id")) if (sess and sess.get("profile_id")) else (profile_id or "guest")
+        email = str(sess.get("email") or "") if sess else ""
+        is_adm = bool(sess and sess.get("is_admin"))
+        return GLOBAL_DYNAMIC_QUOTA.user_status_payload(
+            profile_id=eff_pid,
+            email=email,
+            is_admin=is_adm,
+            provider_key_counts=router.provider_key_counts(),
+        )
+
+    @api.get("/api/admin/quota/overview")
+    def get_admin_quota_overview(
+        request: Request,
+        requester_profile_id: str = Query(default="guest"),
+    ) -> Dict[str, Any]:
+        try:
+            req_pid = _resolve_profile(resolve_verified_admin_profile(request, requester_profile_id))
+            ensure_admin(database, req_pid)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+        return GLOBAL_DYNAMIC_QUOTA.admin_overview_payload(
+            provider_key_counts=router.provider_key_counts(),
         )
 
     @api.get("/api/admin/code/manifest")
@@ -1694,3 +1766,6 @@ def _run_self_tests() -> None:
 
 if __name__ == "__main__":
     _run_self_tests()
+
+from .v4_part3_router import router as v4_part3_router
+app.include_router(v4_part3_router)

@@ -46,6 +46,7 @@
 
     if (typeof document !== "undefined" && document.documentElement) {
       document.documentElement.setAttribute("data-gb-mode", next);
+      if (global.GbGlassV4 && !silent) { global.GbGlassV4.setRightDevPanelOpen(next === "gelistirme"); }
     }
 
     var labelEl = document.getElementById("gbModeActiveLabel");

@@ -1240,3 +1240,248 @@ header .border-sky-500\/30,
 #settingsModal button.bg-sky-400:hover {
   background: #ffffff !important;
 }
+
+
+/* ============================================================================
+ * FAZ 8–11: GERÇEK PİKSEL 8 KATMANLI SPLASH, KURT GÖZÜ KIRPMA,
+ * ECONCHESS CAM GİRİŞ KARTI, DİNAMİK KOTA ROZETİ & MOBİL SEÇİM DÜZELTMESİ
+ * ============================================================================ */
+
+.gb-px-logo-stage {
+  position: relative;
+  width: clamp(300px, 88vw, 680px);
+  max-width: 92vw;
+  margin: 0 auto;
+  user-select: none;
+  pointer-events: none;
+}
+
+.gb-px-layer {
+  position: absolute;
+  display: block;
+  object-fit: contain;
+  will-change: transform, opacity, clip-path;
+}
+
+.gb-px-logo-stage.is-animated .gb-px-letter {
+  opacity: 0;
+  transform: translate3d(var(--gb-from-x, 0), var(--gb-from-y, 0), 0) scale(0.84);
+  filter: blur(6px);
+  animation: gbLetterFlyIn 0.78s cubic-bezier(0.16, 1, 0.3, 1) var(--gb-delay, 0s) forwards;
+}
+
+@keyframes gbLetterFlyIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--gb-from-x, 0), var(--gb-from-y, 0), 0) scale(0.84);
+    filter: blur(6px);
+  }
+  70% {
+    opacity: 1;
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+.gb-px-logo-stage.is-animated .gb-px-arc {
+  clip-path: inset(0 100% 0 0);
+  opacity: 0.98;
+  animation: gbRealArcReveal 1.1s cubic-bezier(0.28, 0, 0.18, 1) 1.5s forwards;
+}
+
+@keyframes gbRealArcReveal {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  100% {
+    clip-path: inset(0 0% 0 0);
+  }
+}
+
+/* Gerçekçi 3 çift kurt gözü kırpma (2.65s -> 3.25s) */
+.gb-wolf-eyelid {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.gb-eyelid-top,
+.gb-eyelid-bot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 55%;
+  background: #000000;
+  will-change: transform;
+}
+
+.gb-eyelid-top {
+  top: 0;
+  transform: translateY(-102%);
+  border-bottom-left-radius: 45% 25%;
+  border-bottom-right-radius: 45% 25%;
+  animation: gbWolfBlinkTop 0.62s cubic-bezier(0.45, 0.05, 0.25, 1) 2.65s 1 forwards;
+}
+
+.gb-eyelid-bot {
+  bottom: 0;
+  transform: translateY(102%);
+  border-top-left-radius: 45% 25%;
+  border-top-right-radius: 45% 25%;
+  animation: gbWolfBlinkBot 0.62s cubic-bezier(0.45, 0.05, 0.25, 1) 2.65s 1 forwards;
+}
+
+@keyframes gbWolfBlinkTop {
+  0%   { transform: translateY(-102%); }
+  38%  { transform: translateY(2%); }
+  52%  { transform: translateY(2%); }
+  100% { transform: translateY(-102%); }
+}
+
+@keyframes gbWolfBlinkBot {
+  0%   { transform: translateY(102%); }
+  38%  { transform: translateY(-2%); }
+  52%  { transform: translateY(-2%); }
+  100% { transform: translateY(102%); }
+}
+
+.gb-header-pixel-logo {
+  height: 24px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gb-px-logo-stage.is-animated .gb-px-letter,
+  .gb-px-logo-stage.is-animated .gb-px-arc,
+  .gb-eyelid-top,
+  .gb-eyelid-bot {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    clip-path: none !important;
+  }
+  .gb-eyelid-top { transform: translateY(-102%) !important; }
+  .gb-eyelid-bot { transform: translateY(102%) !important; }
+}
+
+/* Faz 9 — EconChess Referanslı OLED Glassmorphism Giriş Kartı */
+.gb-auth-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: radial-gradient(circle at 50% 25%, rgba(56, 189, 248, 0.08), rgba(0, 0, 0, 0.88) 65%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.gb-auth-card {
+  width: 100%;
+  max-width: 412px;
+  padding: 26px 24px 22px;
+  border-radius: 24px;
+  background: rgba(10, 12, 16, 0.78);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.gb-auth-logo-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.gb-auth-logo-img {
+  height: 44px;
+  width: auto;
+  object-fit: contain;
+}
+
+.gb-auth-btn-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #09090b;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.gb-auth-btn-google:hover {
+  opacity: 0.94;
+  transform: translateY(-1px);
+}
+
+/* Faz 10 — Doğal Mobil Metin Seçimi & Sadeleştirilmiş OLED Gönder/Durdur */
+.msg-bubble,
+.prose-gokboru,
+#messagesContainer {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+}
+
+#customContextMenu {
+  display: none !important;
+}
+
+/* Faz 11 — Dinamik Kota Göstergesi Rozeti */
+.gb-quota-pill-v4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #a1a1aa;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.gb-quota-pill-v4 strong {
+  color: #e4e4e7;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .gb-quota-pill-v4 {
+    display: none;
+  }
+}
+
+
+/* Faz 12 Görsel Denetim Düzeltmesi (gb-mobile-header-fix-v4): 390px mobilde üst çubuk çakışmasını önle */
+@media (max-width: 640px) {
+  #betaFeedbackBtn,
+  button[onclick*="openFeedbackModal"] {
+    display: none !important;
+  }
+  #tierSelectorBtn,
+  #gbModeTriggerV3 {
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+    gap: 4px !important;
+  }
+}

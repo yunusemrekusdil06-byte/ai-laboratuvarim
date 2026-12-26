@@ -1,9 +1,8 @@
-"""Faz 52 — Çift Eksenli Token Bucket (RPM+TPM+RPD) & Devre Kesici (gokboru/app/quota_guard.py).
+"""Faz 52 & Faz 2 — Çift Eksenli Token Bucket (RPM+TPM+RPD) & Devre Kesici (gokboru/app/quota_guard.py).
 
-14 Aralık 2026 Groq kota şoku (10 RPM / 100 RPD / 8.000 TPM) ve ücretsiz API
-havuzlarının gerçek sınırlarını yerel bellekte (<1 ms, sıfır LLM maliyeti)
-izler. Ardışık 2× 429/5xx veya TTFT > 8.0 sn durumunda sağlayıcıyı 60 saniye
-OPEN durumuna alarak sıralı devir (sequential failover) yapar.
+Aralık 2026 güncel 15-sağlayıcılı ücretsiz API havuzunun gerçek sınırlarını yerel
+bellekte (<1 ms, sıfır LLM maliyeti) izler. Ardışık 2× 429/5xx veya TTFT > 8.0 sn
+durumunda sağlayıcıyı 60 saniye OPEN durumuna alarak sıralı devir (sequential failover) yapar.
 """
 
 from __future__ import annotations
@@ -31,11 +30,21 @@ class QuotaLimits:
 def default_provider_limits() -> Dict[str, QuotaLimits]:
     or_rpd = 1000 if (os.getenv("OPENROUTER_PAID_CREDIT") or "0").strip() in ("1", "true", "yes") else 50
     return {
-        "groq": QuotaLimits(rpm=10, tpm=8000, rpd=100),
+        "groq": QuotaLimits(rpm=30, tpm=12000, rpd=1200),
         "openrouter": QuotaLimits(rpm=20, tpm=200000, rpd=or_rpd),
-        "gemini": QuotaLimits(rpm=15, tpm=250000, rpd=1000),
+        "gemini": QuotaLimits(rpm=15, tpm=250000, rpd=1500),
         "cloudflare": QuotaLimits(rpm=30, tpm=100000, rpd=500),
-        "nvidia": QuotaLimits(rpm=30, tpm=200000, rpd=1000),
+        "nvidia": QuotaLimits(rpm=40, tpm=200000, rpd=1000),
+        "mistral": QuotaLimits(rpm=30, tpm=150000, rpd=800),
+        "sambanova": QuotaLimits(rpm=20, tpm=200000, rpd=240),
+        "cohere": QuotaLimits(rpm=20, tpm=100000, rpd=35),
+        "zai": QuotaLimits(rpm=20, tpm=120000, rpd=300),
+        "upstage": QuotaLimits(rpm=25, tpm=150000, rpd=400),
+        "novita": QuotaLimits(rpm=20, tpm=120000, rpd=150),
+        "inference": QuotaLimits(rpm=20, tpm=120000, rpd=200),
+        "clod": QuotaLimits(rpm=15, tpm=200000, rpd=50),
+        "kilo": QuotaLimits(rpm=20, tpm=100000, rpd=200),
+        "pollinations": QuotaLimits(rpm=20, tpm=100000, rpd=300),
         "cerebras": QuotaLimits(rpm=20, tpm=60000, rpd=500),
         "bilge": QuotaLimits(rpm=20, tpm=100000, rpd=500),
     }

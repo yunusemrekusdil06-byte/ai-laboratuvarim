@@ -192,6 +192,56 @@ DEFAULT_MODEL_CHAINS: Dict[str, Dict[str, List[str]]] = {
         "alaz": ["@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
         "kun": ["@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
     },
+    "mistral": {
+        "yalin": ["mistral-small-latest", "mistral-large-latest"],
+        "alaz": ["mistral-large-latest", "codestral-latest"],
+        "kun": ["mistral-large-latest", "codestral-latest"],
+    },
+    "sambanova": {
+        "yalin": ["Meta-Llama-3.3-70B-Instruct"],
+        "alaz": ["Meta-Llama-3.3-70B-Instruct", "DeepSeek-V3-0324"],
+        "kun": ["DeepSeek-V3-0324", "Meta-Llama-3.3-70B-Instruct"],
+    },
+    "cohere": {
+        "yalin": ["command-a-03-2025"],
+        "alaz": ["command-a-03-2025"],
+        "kun": ["command-a-03-2025"],
+    },
+    "zai": {
+        "yalin": ["glm-4.5-flash"],
+        "alaz": ["glm-4.5-flash"],
+        "kun": ["glm-4.5-flash"],
+    },
+    "upstage": {
+        "yalin": ["solar-mini", "solar-pro"],
+        "alaz": ["solar-pro", "solar-mini"],
+        "kun": ["solar-pro"],
+    },
+    "novita": {
+        "yalin": ["deepseek/deepseek-v3-0324"],
+        "alaz": ["deepseek/deepseek-v3-0324"],
+        "kun": ["deepseek/deepseek-v3-0324"],
+    },
+    "inference": {
+        "yalin": ["meta-llama/llama-3.3-70b-instruct"],
+        "alaz": ["meta-llama/llama-3.3-70b-instruct"],
+        "kun": ["meta-llama/llama-3.3-70b-instruct"],
+    },
+    "clod": {
+        "yalin": ["meta-llama/llama-3.3-70b-instruct"],
+        "alaz": ["meta-llama/llama-3.3-70b-instruct"],
+        "kun": ["meta-llama/llama-3.3-70b-instruct"],
+    },
+    "kilo": {
+        "yalin": ["meta-llama/llama-3.3-70b-instruct"],
+        "alaz": ["meta-llama/llama-3.3-70b-instruct"],
+        "kun": ["meta-llama/llama-3.3-70b-instruct"],
+    },
+    "pollinations": {
+        "yalin": ["openai"],
+        "alaz": ["openai"],
+        "kun": ["openai"],
+    },
 }
 
 
@@ -266,8 +316,21 @@ def load_all_env_keys(extra_env_paths: Optional[Sequence[Path]] = None) -> Dict[
         "TAVILY_API_KEY",
         "EVDS_API_KEY",
         "TCMB_EVDS_API_KEY",
+        "TCMB_API_KEY",
         "FRED_API_KEY",
         "GOOGLE_CLOUD_API_KEY",
+        "MISTRAL_API_KEY",
+        "SAMBANOVA_API_KEY",
+        "COHERE_API_KEY",
+        "ZAI_API_KEY",
+        "UPSTAGE_API_KEY",
+        "NOVITA_API_KEY",
+        "INFERENCE_API_KEY",
+        "CLOD_API_KEY",
+        "KILO_API_KEY",
+        "POLLINATIONS_API_KEY",
+        "COVERR_API_KEY",
+        "GITHUB_TOKEN",
     )
     result: Dict[str, str] = {}
     for base in pool_bases:
@@ -915,8 +978,9 @@ class ModelRouter:
             supports_vision=True,
             max_tokens_cap=32768,
         )
+        gem_raw = self.keys.get("GEMINI_API_KEY", "") or self.keys.get("GOOGLE_CLOUD_API_KEY", "")
         self.gemini = GeminiProvider(
-            key_pool=ApiKeyPool(self.keys.get("GEMINI_API_KEY", "")),
+            key_pool=ApiKeyPool(gem_raw),
             custom_model=self.keys.get("GEMINI_MODEL", ""),
         )
         self.groq = OpenAICompatibleProvider(
@@ -973,12 +1037,104 @@ class ModelRouter:
             max_tokens_cap=8192,
         )
 
+        self.mistral = OpenAICompatibleProvider(
+            provider_id="mistral",
+            display_name="Mistral AI",
+            base_url="https://api.mistral.ai/v1",
+            key_pool=ApiKeyPool(self.keys.get("MISTRAL_API_KEY", "")),
+            tier_models=DEFAULT_MODEL_CHAINS["mistral"],
+            max_tokens_cap=16384,
+        )
+        self.sambanova = OpenAICompatibleProvider(
+            provider_id="sambanova",
+            display_name="SambaNova Cloud",
+            base_url="https://api.sambanova.ai/v1",
+            key_pool=ApiKeyPool(self.keys.get("SAMBANOVA_API_KEY", "")),
+            tier_models=DEFAULT_MODEL_CHAINS["sambanova"],
+            max_tokens_cap=16384,
+        )
+        self.cohere = OpenAICompatibleProvider(
+            provider_id="cohere",
+            display_name="Cohere",
+            base_url="https://api.cohere.ai/compatibility/v1",
+            key_pool=ApiKeyPool(self.keys.get("COHERE_API_KEY", "")),
+            tier_models=DEFAULT_MODEL_CHAINS["cohere"],
+            max_tokens_cap=8192,
+        )
+        self.zai = OpenAICompatibleProvider(
+            provider_id="zai",
+            display_name="Z.AI (GLM)",
+            base_url="https://api.z.ai/api/paas/v4",
+            key_pool=ApiKeyPool(self.keys.get("ZAI_API_KEY", "")),
+            tier_models=DEFAULT_MODEL_CHAINS["zai"],
+            max_tokens_cap=8192,
+        )
+        self.upstage = OpenAICompatibleProvider(
+            provider_id="upstage",
+            display_name="Upstage Solar",
+            base_url="https://api.upstage.ai/v1/solar",
+            key_pool=ApiKeyPool(self.keys.get("UPSTAGE_API_KEY", "")),
+            tier_models=DEFAULT_MODEL_CHAINS["upstage"],
+            max_tokens_cap=16384,
+        )
+        self.novita = OpenAICompatibleProvider(
+            provider_id="novita",
+            display_name="Novita AI",
+            base_url="https://api.novita.ai/v3/openai",
+            key_pool=ApiKeyPool(self.keys.get("NOVITA_API_KEY", "")),
+            tier_models=DEFAULT_MODEL_CHAINS["novita"],
+            max_tokens_cap=16384,
+        )
+        self.inference = OpenAICompatibleProvider(
+            provider_id="inference",
+            display_name="Inference.net",
+            base_url="https://api.inference.net/v1",
+            key_pool=ApiKeyPool(self.keys.get("INFERENCE_API_KEY", "")),
+            tier_models=DEFAULT_MODEL_CHAINS["inference"],
+            max_tokens_cap=16384,
+        )
+        self.clod = OpenAICompatibleProvider(
+            provider_id="clod",
+            display_name="CLōD Unified AI",
+            base_url="https://api.clod.io/v1",
+            key_pool=ApiKeyPool(self.keys.get("CLOD_API_KEY", "")),
+            tier_models=DEFAULT_MODEL_CHAINS["clod"],
+            supports_vision=True,
+            max_tokens_cap=16384,
+        )
+        self.kilo = OpenAICompatibleProvider(
+            provider_id="kilo",
+            display_name="Kilo Gateway",
+            base_url="https://api.kilo.ai/api/gateway",
+            key_pool=ApiKeyPool(self.keys.get("KILO_API_KEY", "")),
+            tier_models=DEFAULT_MODEL_CHAINS["kilo"],
+            max_tokens_cap=8192,
+        )
+        self.pollinations = OpenAICompatibleProvider(
+            provider_id="pollinations",
+            display_name="Pollinations AI",
+            base_url="https://text.pollinations.ai/openai",
+            key_pool=ApiKeyPool(self.keys.get("POLLINATIONS_API_KEY", "")),
+            tier_models=DEFAULT_MODEL_CHAINS["pollinations"],
+            max_tokens_cap=8192,
+        )
+
         self.providers: Dict[str, BaseProvider] = {
             "nvidia": self.nvidia,
             "gemini": self.gemini,
             "groq": self.groq,
             "openrouter": self.openrouter,
             "cloudflare": self.cloudflare,
+            "mistral": self.mistral,
+            "sambanova": self.sambanova,
+            "cohere": self.cohere,
+            "zai": self.zai,
+            "upstage": self.upstage,
+            "novita": self.novita,
+            "inference": self.inference,
+            "clod": self.clod,
+            "kilo": self.kilo,
+            "pollinations": self.pollinations,
             "bilge": self.bilge,
             "cerebras": self.cerebras,
         }
@@ -988,6 +1144,9 @@ class ModelRouter:
     @property
     def tavily_api_key(self) -> str:
         return self.tavily_pool.get_key()
+
+    def provider_key_counts(self) -> Dict[str, int]:
+        return {pid: prov.key_pool.count for pid, prov in self.providers.items() if prov.enabled}
 
     def resolve_tier(self, mode: str = "fast", tier: Optional[str] = None) -> str:
         tiers = self.config.get("tiers") or TIER_DEFINITIONS

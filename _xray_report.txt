@@ -1,0 +1,822 @@
+
+========================================================================
+1. ORTAM, GIT VE PAKET SURUMLERI
+========================================================================
+Python: 3.14.2 (main, Oct 28 2026, 19:03:49) [GCC 13.3.0]
+Node: v24.22.2
+Dallar:
+  main            0e919a3 [origin/main: ahead 2] feat: faz 8 part 2 tema cilasi ve calisma masasi raporlar sekmesi
+* rescue/v1-clean b926a0f [origin/rescue/v1-clean] feat(faz4): tts_normalizer.py, chart-skipping TTS queue, live Cartesia sonic-3.6 verified
+Etiketler: forensic-freeze-20261221
+Son 12 Commit:
+b926a0f feat(faz4): tts_normalizer.py, chart-skipping TTS queue, live Cartesia sonic-3.6 verified
+5c12fc6 feat(faz3): live EVDS client, Books/YouTube TR priority, teyit.org pure-econ gate
+325b375 feat(faz2): relative chart URLs, lightbox/blob download, SymPy lock, code leak sanitizer, real PDF pipeline
+a77651f feat(faz1): holding_team chunking + live-verified multi-model router + groq SKIP_TPM_GUARD
+b7c5fcc fix: google books country=TR and 770767b redteam verification
+a675aaa wip: faz B cdn yerellestirme, svg, providers temizligi, audit kontrol 13 + strict
+0690c7f wip: faz A yonetisim + holding_team
+770767b wip: paket 6 tamamlandi
+0209d53 wip: paket 7 tamamlandi
+4874a7d wip: paket 4 tamamlandi
+cf8dc61 wip: paket 3 tamamlandi
+013aba0 wip: paket 2 tamamlandi
+Git Status:
+?? gokboru/RESCUE_STATE.md
+?? scripts/ast_guard.py
+?? scripts/wal_guard.py
+Paketler: fastapi=0.168.0, uvicorn=0.56.0, sympy=1.14.0, matplotlib=3.11.2, fitz=2.2, pytest=YOK, playwright=YOK, httpx=YOK
+
+========================================================================
+2. DOSYA AGACI VE KOD AGIRLIGI (VENDOR FONTLAR HARIC)
+========================================================================
+Toplam kaynak/belge dosya: 61 | Toplam satir: 42932
+Uzanti ozeti: .css: 3 dosya / 148 satir, .html: 1 dosya / 3355 satir, .js: 9 dosya / 1659 satir, .json: 2 dosya / 160 satir, .jsonc: 1 dosya / 107 satir, .md: 9 dosya / 387 satir, .py: 34 dosya / 18729 satir, .txt: 2 dosya / 18387 satir
+--- Dosya Listesi (satir sayisina gore buyukten kucuge) ---
+ 18367 satir |   838986 B | gokboru/uploads/gokboru_faz1_temiz.txt
+  3355 satir |   202014 B | gokboru/static/index.html
+  2093 satir |    96990 B | gokboru/app/agent_core.py
+  1860 satir |    80862 B | gokboru/app/chart_studio.py
+  1830 satir |    79618 B | gokboru/app/db.py
+  1598 satir |    65302 B | gokboru/app/main.py
+  1320 satir |    55381 B | gokboru/app/providers.py
+  1162 satir |    56024 B | gokboru/app/pdf_engine.py
+   694 satir |    26619 B | gokboru/app/voice_tts.py
+   666 satir |    26688 B | gokboru/app/tools_sandbox.py
+   615 satir |    27872 B | gokboru/app/google_tools.py
+   588 satir |    27831 B | gokboru/app/media_pipeline.py
+   568 satir |    21452 B | gokboru/static/voice_tts_ui.js
+   555 satir |    35092 B | gokboru/app/econ_templates.py
+   550 satir |    23512 B | gokboru/app/pdf_visuals.py
+   538 satir |    23037 B | gokboru/app/faz5_routes.py
+   514 satir |    19853 B | gokboru/app/telemetry_lab.py
+   475 satir |    19391 B | gokboru/app/voice_stt.py
+   416 satir |    15846 B | gokboru/app/rag_processor.py
+   416 satir |    16916 B | gokboru/app/web_search.py
+   372 satir |    12771 B | gokboru/static/voice_wave.js
+   359 satir |    15757 B | gokboru/static/pdf_studio.js
+   351 satir |    15025 B | gokboru/app/media_router.py
+   324 satir |    18063 B | gokboru/app/chart_svg.py
+   318 satir |    13349 B | gokboru/app/chart_vision.py
+   303 satir |    12225 B | gokboru/blue_team_audit.py
+   255 satir |    10810 B | gokboru/app/decision_gate.py
+   192 satir |     9142 B | gokboru/app/turkish_quality.py
+   189 satir |     8384 B | gokboru/static/workspace_reports.js
+   183 satir |     8310 B | gokboru/app/manifest_builder.py
+   181 satir |     8058 B | gokboru/engineering_ledger/ledger.py
+   177 satir |     6959 B | scripts/holding_team.py
+   153 satir |     5903 B | gokboru/static/live_charts.js
+   147 satir |     5252 B | gokboru/config/models.json
+   146 satir |     3723 B | gokboru/static/theme_v8.css
+   113 satir |     4583 B | gokboru/app/stt_terms.py
+   110 satir |     4948 B | gokboru/app/stt_repair.py
+   107 satir |     3857 B | opencode.jsonc
+   104 satir |    13019 B | ROADMAP.md
+    88 satir |     2944 B | gokboru/app/stt_elevenlabs.py
+    81 satir |     3542 B | .agents/skills/yedek-ajan/SKILL.md
+    73 satir |     3746 B | .agents/skills/hibrit-isci/SKILL.md
+    64 satir |     2197 B | gokboru/app/tts_normalizer.py
+    56 satir |     1876 B | scripts/ast_guard.py
+    55 satir |    20559 B | gokboru/engineering_ledger/LESSONS_SUMMARY.md
+    46 satir |     1319 B | scripts/wal_guard.py
+    43 satir |     1267 B | .agents/preflight_gate.py
+    35 satir |     1064 B | .agents/inject_ledger.py
+    34 satir |     2565 B | AGENTS.md
+    20 satir |      337 B | requirements.txt
+    17 satir |     1600 B | .agents/handoff/LATEST_SESSION.md
+    15 satir |      839 B | .agents/rules/ceo_constitution.md
+    13 satir |      289 B | .agents/hooks.json
+     8 satir |      240 B | gokboru/static/gb_utils.js
+     7 satir |      439 B | gokboru/RESCUE_STATE.md
+     6 satir |    35479 B | gokboru/static/vendor/marked.min.js
+     3 satir |    21496 B | gokboru/static/vendor/purify.min.js
+     1 satir |       18 B | README.md
+     1 satir |    23335 B | gokboru/static/vendor/katex/katex.min.css
+     1 satir |   275414 B | gokboru/static/vendor/katex/katex.min.js
+     1 satir |    36832 B | gokboru/static/vendor_tailwind.css
+
+========================================================================
+3. GOBEK BAGI HARITASI & DOSYA DUSMANLARI (YETIM / OLU / CAKISAN)
+========================================================================
+--- 3A. Ileri Python Import Grafi (Kim Kimi Cagiriyor) ---
+gokboru/app/agent_core.py -> chart_studio, db, decision_gate, google_tools, manifest_builder, pdf_engine, providers, rag_processor, tools_sandbox, turkish_quality, web_search
+gokboru/app/chart_studio.py -> chart_svg, chart_vision, econ_templates, providers
+gokboru/app/decision_gate.py -> providers
+gokboru/app/faz5_routes.py -> media_pipeline, pdf_engine, pdf_visuals
+gokboru/app/google_tools.py -> providers, web_search
+gokboru/app/main.py -> agent_core, db, faz5_routes, manifest_builder, providers, rag_processor, telemetry_lab, tools_sandbox, voice_stt, voice_tts
+gokboru/app/manifest_builder.py -> providers, tools_sandbox
+gokboru/app/media_pipeline.py -> pdf_engine
+gokboru/app/pdf_engine.py -> media_router, pdf_visuals
+gokboru/app/providers.py -> turkish_quality, voice_tts
+gokboru/app/stt_repair.py -> stt_terms
+gokboru/app/telemetry_lab.py -> db
+gokboru/app/tools_sandbox.py -> google_tools, providers
+gokboru/app/voice_stt.py -> providers, stt_elevenlabs, stt_repair, stt_terms
+gokboru/app/voice_tts.py -> providers, tts_normalizer
+gokboru/app/web_search.py -> tools_sandbox
+gokboru/blue_team_audit.py -> decision_gate
+
+--- 3B. Ters Python Import Grafi (Bir Dosyaya Dokununca Kim Etkilenir) ---
+gokboru/app/agent_core.py <- (1 bagimli): gokboru/app/main.py
+gokboru/app/chart_studio.py <- (1 bagimli): gokboru/app/agent_core.py
+gokboru/app/chart_svg.py <- (1 bagimli): gokboru/app/chart_studio.py
+gokboru/app/chart_vision.py <- (1 bagimli): gokboru/app/chart_studio.py
+gokboru/app/db.py <- (3 bagimli): gokboru/app/agent_core.py, gokboru/app/main.py, gokboru/app/telemetry_lab.py
+gokboru/app/decision_gate.py <- (2 bagimli): gokboru/app/agent_core.py, gokboru/blue_team_audit.py
+gokboru/app/econ_templates.py <- (1 bagimli): gokboru/app/chart_studio.py
+gokboru/app/faz5_routes.py <- (1 bagimli): gokboru/app/main.py
+gokboru/app/google_tools.py <- (2 bagimli): gokboru/app/agent_core.py, gokboru/app/tools_sandbox.py
+gokboru/app/main.py <- (0 bagimli): HIC KIMSE (YETIM/ENTRY)
+gokboru/app/manifest_builder.py <- (2 bagimli): gokboru/app/agent_core.py, gokboru/app/main.py
+gokboru/app/media_pipeline.py <- (1 bagimli): gokboru/app/faz5_routes.py
+gokboru/app/media_router.py <- (1 bagimli): gokboru/app/pdf_engine.py
+gokboru/app/pdf_engine.py <- (3 bagimli): gokboru/app/agent_core.py, gokboru/app/faz5_routes.py, gokboru/app/media_pipeline.py
+gokboru/app/pdf_visuals.py <- (2 bagimli): gokboru/app/faz5_routes.py, gokboru/app/pdf_engine.py
+gokboru/app/providers.py <- (9 bagimli): gokboru/app/agent_core.py, gokboru/app/chart_studio.py, gokboru/app/decision_gate.py, gokboru/app/google_tools.py, gokboru/app/main.py, gokboru/app/manifest_builder.py, gokboru/app/tools_sandbox.py, gokboru/app/voice_stt.py, gokboru/app/voice_tts.py
+gokboru/app/rag_processor.py <- (2 bagimli): gokboru/app/agent_core.py, gokboru/app/main.py
+gokboru/app/stt_elevenlabs.py <- (1 bagimli): gokboru/app/voice_stt.py
+gokboru/app/stt_repair.py <- (1 bagimli): gokboru/app/voice_stt.py
+gokboru/app/stt_terms.py <- (2 bagimli): gokboru/app/stt_repair.py, gokboru/app/voice_stt.py
+gokboru/app/telemetry_lab.py <- (1 bagimli): gokboru/app/main.py
+gokboru/app/tools_sandbox.py <- (4 bagimli): gokboru/app/agent_core.py, gokboru/app/main.py, gokboru/app/manifest_builder.py, gokboru/app/web_search.py
+gokboru/app/tts_normalizer.py <- (1 bagimli): gokboru/app/voice_tts.py
+gokboru/app/turkish_quality.py <- (2 bagimli): gokboru/app/agent_core.py, gokboru/app/providers.py
+gokboru/app/voice_stt.py <- (1 bagimli): gokboru/app/main.py
+gokboru/app/voice_tts.py <- (2 bagimli): gokboru/app/main.py, gokboru/app/providers.py
+gokboru/app/web_search.py <- (2 bagimli): gokboru/app/agent_core.py, gokboru/app/google_tools.py
+
+--- 3C. Dosya Dusmanlari: Yetim/Olu Adaylari & Cakisan JS Fonksiyonlari ---
+Import edilmeyen gokboru/app/*.py dosyalari: YOK
+
+--- 3D. FastAPI Uc Noktalari (73 adet) ---
+gokboru/app/faz5_routes.py:206 | POST /reports/pdf
+gokboru/app/faz5_routes.py:231 | POST /reports/pdf-with-attachments
+gokboru/app/faz5_routes.py:306 | GET /reports/list
+gokboru/app/faz5_routes.py:321 | GET /reports/download/{filename}
+gokboru/app/faz5_routes.py:330 | POST /media/route
+gokboru/app/faz5_routes.py:397 | POST /charts/render
+gokboru/app/faz5_routes.py:417 | GET /charts/image/{filename}
+gokboru/app/main.py:378 | GET /
+gokboru/app/main.py:391 | GET /manifest.json
+gokboru/app/main.py:395 | GET /sw.js
+gokboru/app/main.py:399 | GET /icon.svg
+gokboru/app/main.py:403 | GET /api/models
+gokboru/app/main.py:426 | GET /api/health
+gokboru/app/main.py:454 | GET /api/manifest
+gokboru/app/main.py:471 | GET /api/profiles
+gokboru/app/main.py:479 | POST /api/users
+gokboru/app/main.py:495 | POST /api/users/{profile_id}/verify-pin
+gokboru/app/main.py:504 | POST /api/users/{profile_id}/pin
+gokboru/app/main.py:521 | DELETE /api/users/{profile_id}
+gokboru/app/main.py:543 | POST /api/telemetry/signal
+gokboru/app/main.py:557 | POST /api/beta/feedback
+gokboru/app/main.py:571 | GET /api/admin/telemetry/report
+gokboru/app/main.py:581 | GET /api/admin/telemetry/report.md
+gokboru/app/main.py:597 | PATCH /api/admin/feedback/{feedback_id}
+gokboru/app/main.py:613 | GET /api/notebooks
+gokboru/app/main.py:618 | POST /api/notebooks
+gokboru/app/main.py:642 | DELETE /api/notebooks/{notebook_id}
+gokboru/app/main.py:652 | GET /api/notebooks/{notebook_id}/pages
+gokboru/app/main.py:656 | POST /api/notebooks/{notebook_id}/pages
+gokboru/app/main.py:669 | DELETE /api/notebook-pages/{page_id}
+gokboru/app/main.py:679 | GET /api/chats
+gokboru/app/main.py:687 | POST /api/chats
+gokboru/app/main.py:702 | POST /api/chats/{chat_id}/fork
+gokboru/app/main.py:716 | PATCH /api/chats/{chat_id}
+gokboru/app/main.py:731 | DELETE /api/chats/{chat_id}
+gokboru/app/main.py:741 | GET /api/chats/{chat_id}/messages
+gokboru/app/main.py:757 | DELETE /api/chats/{chat_id}/messages/from/{message_id}
+gokboru/app/main.py:779 | POST /api/chats/{chat_id}/stream
+gokboru/app/main.py:926 | GET /api/documents
+gokboru/app/main.py:947 | POST /api/documents/upload-chunk
+gokboru/app/main.py:1014 | POST /api/documents/upload
+gokboru/app/main.py:1091 | DELETE /api/documents/{doc_id}
+gokboru/app/main.py:1105 | GET /api/voice/status
+gokboru/app/main.py:1109 | POST /api/voice/transcribe
+gokboru/app/main.py:1137 | POST /api/voice/speak
+gokboru/app/main.py:1161 | POST /api/voice/stream
+gokboru/app/main.py:1193 | GET /api/voice/stream
+gokboru/app/main.py:1202 | POST /api/podcast/generate
+gokboru/app/main.py:1246 | POST /api/location/reverse
+gokboru/app/main.py:1250 | POST /api/python/run
+gokboru/app/main.py:1254 | GET /api/self-code
+gokboru/app/main.py:1265 | GET /api/self-code/{filename}
+gokboru/app/main.py:1280 | POST /api/self-code/patch
+gokboru/app/main.py:1297 | GET /api/profile
+gokboru/app/main.py:1310 | PUT /api/profile
+gokboru/app/main.py:1321 | GET /api/memories
+gokboru/app/main.py:1337 | POST /api/memories
+gokboru/app/main.py:1352 | PATCH /api/memories/{memory_id}
+gokboru/app/main.py:1370 | DELETE /api/memories/{memory_id}
+gokboru/app/main.py:1380 | GET /api/lessons
+gokboru/app/main.py:1385 | POST /api/lessons
+gokboru/app/main.py:1394 | DELETE /api/lessons/{lesson_id}
+gokboru/app/main.py:1404 | GET /api/memory/export
+gokboru/app/main.py:1414 | POST /api/memory/import
+gokboru/app/main.py:1427 | GET /api/predictions
+gokboru/app/main.py:1432 | POST /api/predictions
+gokboru/app/main.py:1445 | PATCH /api/predictions/{prediction_id}/resolve
+gokboru/app/main.py:1458 | GET /api/study-cards
+gokboru/app/main.py:1466 | POST /api/study-cards
+gokboru/app/main.py:1478 | POST /api/study-cards/{card_id}/review
+gokboru/app/main.py:1486 | GET /api/knowledge-graph
+gokboru/app/main.py:1491 | GET /api/jobs
+gokboru/app/main.py:1496 | POST /api/jobs
+
+--- 3E. Frontend Koprusu (index.html + static/*.js) ---
+index.html bagli JS/CSS: /manifest.json, static/vendor/fonts.css?v=1, static/vendor/katex/katex.min.css?v=1, static/vendor/katex/katex.min.js?v=1, static/vendor/marked.min.js?v=1, static/vendor/purify.min.js?v=1, /static/theme_v8.css?v=75, static/vendor_tailwind.css?v=1, /static/gb_utils.js?v=1, /static/pdf_studio.js?v=14, /static/live_charts.js?v=13, /static/workspace_reports.js?v=12, /static/voice_wave.js?v=44, /static/voice_tts_ui.js?v=11
+index.html inline (3355 satir) | fn(149): ['getActiveProfileMeta', 'getEffectiveMode', 'isCurrentChatStreaming', 'isProfileUnlockedInSession', 'markProfileUnlocked', 'clearOtherUnlockedProfiles', 'getChatTierMap', 'saveChatTier', 'stripChartMarkers', 'hasInlineChartMarkers', 'showToast', 'openConfirmModal', 'closeConfirmModal', 'apiFetch', 'escapeHtml'] | API(40): ['/api/admin/feedback/${fbId}', '/api/admin/telemetry/report', '/api/beta/feedback', '/api/chats', '/api/chats/${chatId}', '/api/chats/${chatId}/messages', '/api/chats/${chatId}/stream', '/api/chats/${state', '/api/documents', '/api/documents/${docId}', '/api/documents/upload', '/api/documents/upload-chunk', '/api/health', '/api/jobs', '/api/knowledge-graph', '/api/lessons', '/api/lessons/${id}', '/api/location/reverse', '/api/media/route', '/api/memories']
+gb_utils.js (8 satir, loaded=True) | fn(0): [] | API: []
+live_charts.js (153 satir, loaded=True) | fn(7): ['hasChartClass', 'tryParseChartSpec', 'mountChartCard', 'processCodeBlock', 'scanCharts', 'scheduleScan', 'init'] | API: ['/api/charts/render']
+pdf_studio.js (359 satir, loaded=True) | fn(16): ['cleanTitle', 'notify', 'getAuthorName', 'getDefaultTitle', 'collectChartsFromMeta', 'buildPayloadContent', 'triggerDownload', 'formatReportToast', 'fastExportMessageToPdf', 'ensureModalDom'] | API: ['/api/reports/list', '/api/reports/pdf-with-attachments']
+voice_tts_ui.js (568 satir, loaded=True) | fn(24): ['normalizeVoiceId', 'readVoice', 'readSpeed', 'prettyEngineBadge', 'removeLegacyFloatingBar', 'resetListenButton', 'applyLiveSpeed', 'clearAllTtsTimers', 'stopAudioNow', 'updateEngineBadges'] | API: ['/api/voice/speak', '/api/voice/status']
+voice_wave.js (372 satir, loaded=True) | fn(11): ['removeLegacySttStatusRow', 'setMicSpinner', 'pickRecorderOptions', 'filenameForMime', 'buildBars', 'resetBars', 'showWaveUI', 'stopActiveStreamTracks', 'cleanupAudio', 'cancelSttTasksOnly'] | API: ['/api/voice/transcribe']
+workspace_reports.js (189 satir, loaded=True) | fn(8): ['formatSize', 'formatDate', 'syncTabVisuals', 'renderFilteredList', 'renderReportsWorkspaceTab', 'injectPdfStudioIntoPlusMenu', 'hookWorkspaceFunctions', 'boot'] | API: ['/api/reports/list']
+index.html'de yuklenmeyen static/*.js (olu adayi): YOK
+Mukerrer / Cakisan JS fonksiyonlari: YOK
+
+========================================================================
+4. PYTHON DOSYALARI OZETI (SINIF, FONKSIYON, DOCSTRING)
+========================================================================
+gokboru/app/agent_core.py (2093 satir) | Siniflar(4): ['LiveToolCallFilter', 'ToolPlan', '_MockModelRouter', 'GokboruAgent'] | Fonksiyonlar(28): ['_register_or_reject_duplicate', 'ensure_inline_chart_markers', '_strip_balanced_json_at', 'sanitize_assistant_output', 'redact_stream_text', '_safe_step_text', 'format_turkish_datetime', 'estimate_tokens'] | Ozet: GÖKBÖRÜ AI v7.3 (2/3) — Yazı İçi Doğal Grafik Yerleşimi ([[GRAFIK_1]]), Grafik Sonrası Hızlı Yorum Akışı, Sunucu Çift-Mesaj Kilidi ve
+gokboru/app/chart_studio.py (1860 satir) | Siniflar(1): ['ChartStudio'] | Fonksiyonlar(14): ['_should_route_reference_conceptual_svg', '_resolve_plot_path', '_extract_python_block', '_clean_keys', '_append_debug_log', '_is_rate_limit_err', '_shrink_image_for_vision', '_call_openai_compat_streamed'] | Ozet: GÖKBÖRÜ AI v8.0 — Kalite Kapılı (60/100), Canlı Çok-Motorlu + Hibrit Matplotlib/SVG Grafik Motoru Dosya: gokboru/app/chart_studio.py
+gokboru/app/chart_svg.py (324 satir) | Siniflar(0): [] | Fonksiyonlar(10): ['svg_geometry_hint', 'should_use_svg_diagram', 'extract_svg_and_summary', '_local_tag', '_parse_float', '_parse_translate', '_err', 'sanitize_and_validate_svg'] | Ozet: GÖKBÖRÜ AI v8.0 — Kavramsal Ders Kitabı Diyagramları için Vektör SVG Motoru (gokboru/app/chart_svg.py).
+gokboru/app/chart_vision.py (318 satir) | Siniflar(0): [] | Fonksiyonlar(6): ['_shrink_jpeg', '_extract_json_obj', '_call_nv_vision_json', '_call_gemini_vision_json', 'analyze_reference_image', 'format_blueprint_for_prompt'] | Ozet: GÖKBÖRÜ AI v8.1 — Referans Görsel Yapısal Analiz (Vision Blueprint) Modülü. 
+gokboru/app/db.py (1830 satir) | Siniflar(1): ['DatabaseManager'] | Fonksiyonlar(7): ['_utc_now', '_turkish_lower', '_slugify_user_id', '_hash_pin', '_verify_pin_hash', 'validate_profile_id', '_run_self_tests'] | Ozet: GÖKBÖRÜ AI v3.0 — Çoklu Kullanıcı İzolasyonlu Veritabanı, PIN Koruması ve Bilişsel Hafıza Dosya: gokboru/app/db.py (Faz 3.5 — Part 1 / Eksik
+gokboru/app/decision_gate.py (255 satir) | Siniflar(2): ['GateResult', 'GeminiDecisionGate'] | Fonksiyonlar(1): ['_run_self_tests'] | Ozet: GÖKBÖRÜ AI v5.1 (Faz 2A) — Gemini Decision 2 Karar, Görev/Uzman Yönlendirme ve Hafıza Kapısı Dosya: gokboru/app/decision_gate.py
+gokboru/app/econ_templates.py (555 satir) | Siniflar(0): [] | Fonksiyonlar(5): ['detect_econ_template', '_num_after', 'extract_template_params', 'verify_template_with_sympy', 'build_template_matplotlib_code'] | Ozet: GÖKBÖRÜ AI — Faz 5 Katman 1: Deterministik Parametrik İktisat Şablon Motoru + SymPy Doğrulaması Dosya: gokboru/app/econ_templates.py
+gokboru/app/faz5_routes.py (538 satir) | Siniflar(2): ['ChartRenderRequest', 'PdfExportRequest'] | Fonksiyonlar(12): ['_get_allowed_roots', '_sanitize_upload_filename', '_parse_json_list', '_build_media_prompt_hint', 'parse_pdf_slash_command', 'process_pdf_slash_command', 'build_faz5_router', 'register_faz5_routes'] | Ozet: (docstring yok)
+gokboru/app/google_tools.py (615 satir) | Siniflar(0): [] | Fonksiyonlar(10): ['_resolve_env_key', '_scrub_secret', '_http_json', 'search_knowledge_graph', 'search_google_books', 'check_fact_claims', '_heuristic_url_risks', 'check_url_safety'] | Ozet: GÖKBÖRÜ AI — Bonus Paket 7: Anahtar Bazlı (OAuth'suz) Google Cloud Akademik & Güvenlik Araçları Dosya: gokboru/app/google_tools.py
+gokboru/app/main.py (1598 satir) | Siniflar(27): ['UserCreate', 'PinVerifyRequest', 'PinSetRequest', 'TelemetrySignalRequest', 'BetaFeedbackCreate', 'BetaFeedbackResolve'] | Fonksiyonlar(4): ['_sse_pack', '_resolve_profile', 'create_app', '_run_self_tests'] | Ozet: GÖKBÖRÜ AI v3.0 — FastAPI Sunucu: Çoklu Kullanıcı, Yalın/Alaz/Kün, Model Seçici ve Yönetici Kod Kilidi Dosya: gokboru/app/main.py (Faz 4 — P
+gokboru/app/manifest_builder.py (183 satir) | Siniflar(0): [] | Fonksiyonlar(3): ['_inspect_providers', 'build_manifest_dict', 'render_manifest_prompt'] | Ozet: GÖKBÖRÜ AI v4.0 — Dinamik Sistem Manifestosu (Yalın/Alaz/Kün + 2026 Çoklu-Uzman Senkronu) Dosya: gokboru/app/manifest_builder.py
+gokboru/app/media_pipeline.py (588 satir) | Siniflar(5): ['EnvKeyRing', 'GroqWhisperClient', 'GeminiMediaAnalyzer', 'MediaAnalysisResult', 'MediaAnalysisPipeline'] | Fonksiyonlar(5): ['_default_http_transport', '_encode_multipart', '_make_tiny_png', '_make_tiny_mp4', '_run_self_tests'] | Ozet: (docstring yok)
+gokboru/app/media_router.py (351 satir) | Siniflar(2): ['MediaRouteDecision', 'MultiModalRouter'] | Fonksiyonlar(1): ['_run_self_tests'] | Ozet: (docstring yok)
+gokboru/app/pdf_engine.py (1162 satir) | Siniflar(4): ['PdfChartSpec', 'PdfAttachmentSpec', 'PdfBuildResult', 'PdfReportEngine'] | Fonksiyonlar(9): ['_clean_report_title', '_slugify_turkish', '_discover_unicode_fonts', '_normalize_inline_math_dollars', '_clean_prose_escapes', 'export_chat_report', '_disp', '_inl'] | Ozet: (docstring yok)
+gokboru/app/pdf_visuals.py (550 satir) | Siniflar(3): ['RenderedFormula', 'LatexFormulaRenderer', 'ChartEngine'] | Fonksiyonlar(11): ['_read_png_size', '_extract_balanced_macro', '_replace_text_macros', 'normalize_latex', 'latex_to_clean_unicode', 'is_complex_inline_math', 'safe_eval_curve', 'parse_chart_block_json'] | Ozet: (docstring yok)
+gokboru/app/providers.py (1320 satir) | Siniflar(7): ['AttachmentPart', 'ApiKeyPool', 'ProviderError', 'BaseProvider', 'GeminiProvider', 'OpenAICompatibleProvider'] | Fonksiyonlar(7): ['load_models_config', 'pretty_model_label', '_parse_dotenv_file', 'load_all_env_keys', 'transcribe_audio_groq', '_clean_text_for_tts', '_run_self_tests'] | Ozet: GÖKBÖRÜ AI v5.2 — Canlı 200 OK Doğrulanmış 7 Roket Motorlu Çekirdek Dosya: gokboru/app/providers.py
+gokboru/app/rag_processor.py (416 satir) | Siniflar(0): [] | Fonksiyonlar(12): ['turkish_lower', 'tokenize_turkish', 'extract_question_numbers', 'is_summary_query', 'chunk_text', 'chunk_code_lines', 'extract_pdf_pages', 'process_uploaded_file'] | Ozet: GÖKBÖRÜ AI — Bölüm 2: Belge Yükleme, Sonsuz Döngüsüz Parçalama ve RAG Arama Motoru Dosya: app/rag_processor.py
+gokboru/app/stt_elevenlabs.py (88 satir) | Siniflar(0): [] | Fonksiyonlar(1): ['transcribe'] | Ozet: GÖKBÖRÜ AI — ElevenLabs Scribe v2 STT Adaptörü (Sert 8 sn Timeout + İzin Koruması) Dosya: gokboru/app/stt_elevenlabs.py
+gokboru/app/stt_repair.py (110 satir) | Siniflar(0): [] | Fonksiyonlar(4): ['_word_change_ok', '_clean_llm_text', '_call_groq', 'repair_transcript'] | Ozet: GÖKBÖRÜ AI — Koruyucu Fonetik Onarım Katmanı (Faz 2 v2) Dosya: gokboru/app/stt_repair.py
+gokboru/app/stt_terms.py (113 satir) | Siniflar(0): [] | Fonksiyonlar(6): ['_load_user_file', 'user_terms', 'all_corrections', 'build_whisper_prompt', 'apply_mechanical_corrections', 'glossary_for_llm'] | Ozet: GÖKBÖRÜ AI — STT Terim Sözlüğü (Faz 2 v2) Dosya: gokboru/app/stt_terms.py
+gokboru/app/telemetry_lab.py (514 satir) | Siniflar(0): [] | Fonksiyonlar(10): ['_now_tr_str', 'ensure_admin', 'record_turn_metrics', 'record_friction_signal', 'submit_user_feedback', '_percentile', '_generate_improvement_suggestions', 'build_admin_report'] | Ozet: GÖKBÖRÜ AI v3.0 — Canlı Beta Telemetri, Sürtünme İzleyici ve Yönetici Gelişim Raporu Katmanı Dosya: gokboru/app/telemetry_lab.py (Faz 3 — Pa
+gokboru/app/tools_sandbox.py (666 satir) | Siniflar(0): [] | Fonksiyonlar(13): ['_http_get_text', '_check_python_safety', 'run_python_sandbox', '_reconstruct_openalex_abstract', 'search_academic_papers', 'fetch_market_data', 'fetch_resmi_gazete', 'read_webpage_jina'] | Ozet: GÖKBÖRÜ AI v2.0 — Gerçek Python/Grafik Motoru, Akademik/Mali Veri Araçları ve Sandbox Öz-Geliştirme Dosya: app/tools_sandbox.py
+gokboru/app/tts_normalizer.py (64 satir) | Siniflar(0): [] | Fonksiyonlar(2): ['_fmt_num', 'normalize_turkish_tts'] | Ozet: GÖKBÖRÜ AI — Deterministik Türkçe TTS Normalleştirici. 
+gokboru/app/turkish_quality.py (192 satir) | Siniflar(0): [] | Fonksiyonlar(7): ['strip_cjk_leakage', '_match_case', '_clean_prose_segment', 'polish_turkish_output', 'inspect_bilge_status', 'parse_model_override', 'refine_with_bilge_translate'] | Ozet: GÖKBÖRÜ AI — Faz 4: Doğal Türkçe Yanıt Kalitesi ve BİLGE AI Entegrasyon Katmanı Dosya: gokboru/app/turkish_quality.py
+gokboru/app/voice_stt.py (475 satir) | Siniflar(1): ['AudioValidationError'] | Fonksiyonlar(9): ['_split_keys', '_inspect_wav_duration', '_inspect_mp3_duration', 'validate_audio_payload', '_normalize_audio_mime', '_normalize_audio_filename', '_try_gemini_stt', '_try_groq_whisper_turbo'] | Ozet: GÖKBÖRÜ AI v5.3 — Sert Zaman Aşımlı (<12 sn) & Üç Katmanlı Doğal Türkçe STT Zinciri Öncelik Sırası:
+gokboru/app/voice_tts.py (694 satir) | Siniflar(0): [] | Fonksiyonlar(21): ['_get_tts_env', '_first_key', '_is_in_cooldown', '_mark_cooldown', 'get_voice_engine_status', 'resolve_voice_spec', '_speak_inline_math', 'clean_text_for_tts'] | Ozet: GÖKBÖRÜ AI v5.3 — Doğal Türkçe Seslendirme Motoru (Cartesia Sonic-3 Birincil + ElevenLabs Flash v2.5 İkincil) Dosya: gokboru/app/voice_tts.p
+gokboru/app/web_search.py (416 satir) | Siniflar(0): [] | Fonksiyonlar(9): ['_norm_tr', '_extract_yt_initial_data', '_walk_yt_renderers', '_fetch_youtube_channel_rss', 'search_youtube_live', '_ddg_library_search', '_ddg_html_fallback', '_tavily_fallback'] | Ozet: GÖKBÖRÜ AI v3.2 — Ücretsiz Canlı YouTube (Kanal RSS + Video) + DuckDuckGo + Jina Okuyucu Dosya: gokboru/app/web_search.py
+gokboru/blue_team_audit.py (303 satir) | Siniflar(1): ['AuditReport'] | Fonksiyonlar(8): ['check_python_syntax_and_imports', 'check_dead_patch_files', 'check_frontend_duplicates', 'check_git_and_security', 'check_database_hygiene', 'check_ledger_and_live_server', 'check_static_assets', 'main'] | Ozet: GÖKBÖRÜ AI — Mekanik Blue Team Denetçisi Dosya: gokboru/blue_team_audit.py
+gokboru/engineering_ledger/ledger.py (181 satir) | Siniflar(0): [] | Fonksiyonlar(5): ['_now_iso', 'load_events', 'append_event', 'render_summary', 'seed_initial_history'] | Ozet: GÖKBÖRÜ AI — Mühendislik Veri Defteri (Learning Ledger) Dosya: gokboru/engineering_ledger/ledger.py
+scripts/ast_guard.py (56 satir) | Siniflar(0): [] | Fonksiyonlar(2): ['check_file', 'main'] | Ozet: (docstring yok)
+scripts/holding_team.py (177 satir) | Siniflar(0): [] | Fonksiyonlar(9): ['load_env', 'est_tokens', 'groq_throttle', '_post', 'run', 'split_chunks', 'analyze_file', 'parse_args'] | Ozet: Holding ekibi: 0-kota dış API işçileri (opencode gerekmez). 
+scripts/wal_guard.py (46 satir) | Siniflar(0): [] | Fonksiyonlar(2): ['snapshot', 'main'] | Ozet: (docstring yok)
+
+========================================================================
+5. MEKANIK SAGLIK TESTLERI (PY_COMPILE, NODE, AST_GUARD, BLUE_TEAM_AUDIT)
+========================================================================
+py_compile (32 dosya, 0 pycache artigi): TUMU_OK
+node --check (static/*.js): TUMU_OK
+Mevcut test dosyalari: (tests/ yok veya bos)
+ast_guard.py (exit=0):
+AST_GUARD_OK
+blue_team_audit.py --strict (exit=1):
+==================================================================
+         GÖKBÖRÜ AI — BLUE TEAM MEKANİK DENETİM RAPORU
+==================================================================
+  [GEÇTİ ✅] Tüm app/*.py dosyaları (27 adet) sözdizimi testinden geçti.
+  [GEÇTİ ✅] main.py <-> agent_core.py import sözleşmesi %100 uyumlu.
+  [GEÇTİ ✅] app/ içinde kullanılmayan ölü Python modülü yok.
+  [GEÇTİ ✅] Eski fix_*/upgrade_*/.backup_* çöp dosya ve klasörleri tamamen temiz.
+  [GEÇTİ ✅] index.html içinde mükerrer JS fonksiyon tanımı yok.
+  [GEÇTİ ✅] .gitignore içinde .env ve *.db koruması aktif.
+  [GEÇTİ ✅] Git güvenlik taraması temiz (.env ve gokboru.db repoda yok).
+  [GEÇTİ ✅] DB hafıza hijyeni temiz (aktif EconChess/agents.py zehiri = 0).
+  [GEÇTİ ✅] DB kural hijyeni temiz (bozuk ASCII grafik kuralı = 0).
+  [GEÇTİ ✅] Mühendislik Veri Defteri aktif (21 yapısal kayıt, LESSONS_SUMMARY.md güncel).
+  [GEÇTİ ✅] Gemini Decision 2 CANLI ve DOĞRU (288 ms | need_chart=0.9846).
+  [GEÇTİ ✅] index.html içinde harici CDN bağımlılığı yok.
+  [GEÇTİ ✅] Tüm inline <svg> etiketlerinde açık width/height var.
+  [HATA  ❌] Canlı sunucu 8001'e ulaşılamadı: <urlopen error [Errno 111] Connection refused>
+  [HATA  ❌] Statik dosya hataları: ['static/vendor/fonts.css?v=1 -> URLError', 'static/vendor/katex/katex.min.css?v=1 -> URLError', 'static/vendor/katex/katex.min.js?v=1 -> URLError', 'static/vendor/marked.min.js?v=1 -> URLError', 'static/vendor/purify.min.js?v=1 -> URLError']
+------------------------------------------------------------------
+ÖZET: 13 Geçti | 0 Uyarı | 2 Kritik Hata
+==================================================================
+
+========================================================================
+6. KOK ARIZA KANIT SATIRLARI (B926A0F)
+========================================================================
+--- gokboru/app/chart_studio.py ---
+  L16: eğrileri, dairesel akım vb.) `chart_svg.py` üzerinden Vektör SVG (<svg>
+  L40: from app.chart_svg import (
+  L50: from app.econ_templates import (
+  L54: verify_template_with_sympy,
+  L58: from chart_svg import (
+  L68: from econ_templates import (
+  L72: verify_template_with_sympy,
+  L79: PLOTS_URL_PREFIX = "./static/generated_plots"
+  L149: """Referans görselli kavramsal Edgeworth / dalgalı farksızlık diyagramlarını chart_svg.py (SVG) yoluna yönlendirir."""
+  L188: - Tüm kritik noktaları (tepe/maksimum, büküm, kesişim, teğetlik, sıfır geçişi, denge) elle uydurma; tanımladığın sürekli fonksiyonlardan ÖNC
+  L778: _saved.append({repr(PLOTS_URL_PREFIX)} + f"/agent_{run_id}_{{_idx}}.png")
+  L1401: _, svg_url = save_svg_plot(clean_svg, PLOTS_DIR, PLOTS_URL_PREFIX)
+  L1509: # Katman 1: Deterministik Parametrik İktisat Şablon Motoru + SymPy Doğrulaması
+  L1519: t_proof = verify_template_with_sympy(tpl_id, t_params)
+  L1533: "engine": f"layer1-econ-template+sympy:{tpl_id}",
+  L1537: "sympy_verified": True,
+  L1780: dummy_path, dummy_url = save_svg_plot(svg_val["svg"], PLOTS_DIR, PLOTS_URL_PREFIX)
+  L1856: print("GÖKBÖRÜ AI v8.0 (chart_studio.py + chart_svg.py) TÜM TESTLER GEÇTİ!", flush=True)
+--- gokboru/app/agent_core.py ---
+  L49: from app.turkish_quality import (
+  L50: TURKISH_QUALITY_CONSTITUTION,
+  L88: from turkish_quality import (
+  L89: TURKISH_QUALITY_CONSTITUTION,
+  L114: "app/decision_gate.py", "app/chart_studio.py", "app/chart_svg.py", "app/chart_vision.py",
+  L670: lessons: Sequence[Dict[str, Any]],
+  L730: + TURKISH_QUALITY_CONSTITUTION
+  L744: if lessons:
+  L745: parts.append("Kullanıcının genel tercih/kuralları (yüklü belge içeriği değildir):\n" + "\n".join(f"- {l['rule_text']}" for l in lessons[:18]
+  L1235: summary_out: Dict[str, Any] = {"memories": [], "lessons": [], "edges": 0, "cards": 0, "note_saved": False}
+  L1454: lessons = self.db.list_lessons(profile_id=profile_id, active_only=True)
+  L1459: if relevant_memories or lessons:
+  L1677: lessons=lessons,
+  L1759: yield ("fallback_silent", {"tool": "fallback", "label": "Yedek sağlayıcıya geçildi"})
+  L1836: yield ("fallback_silent", {"tool": "fallback", "label": "Yedek sağlayıcıya geçildi"})
+  L1959: if cog["memories"] or cog["lessons"] or cog["edges"] or cog["cards"] or cog["note_saved"]:
+--- gokboru/app/providers.py ---
+  L5: Ölü/402/403/503/timeout veren tüm modeller tamamen çıkarıldı.
+  L9: - Kün   : NVIDIA Nemotron 3 Ultra 550B (1075ms), Gemini 3 Flash (544ms, 32K kesilmez tavan), Groq GPT-OSS 120B (high)
+  L60: "thinking_budget": 0,
+  L61: "thinking_level": "MINIMAL",
+  L62: "reasoning_effort": "low",
+  L63: "enable_thinking": False,
+  L82: "thinking_budget": 1024,
+  L83: "thinking_level": "LOW",
+  L84: "reasoning_effort": "medium",
+  L85: "enable_thinking": True,
+  L104: "thinking_budget": 3072,
+  L105: "thinking_level": "MEDIUM",
+  L106: "reasoning_effort": "high",
+  L107: "enable_thinking": True,
+  L250: "EVDS_API_KEY",
+  L251: "TCMB_EVDS_API_KEY",
+  L271: "BILGE_API_BASE_URL",
+  L408: enable_thinking: bool = False,
+  L409: thinking_budget: int = 0,
+  L410: thinking_level: str = "LOW",
+  L411: reasoning_effort: str = "medium",
+  L432: enable_thinking=False,
+  L433: thinking_budget=0,
+  L434: thinking_level="MINIMAL",
+  L435: reasoning_effort="low",
+  L446: BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+  L465: enable_thinking: bool,
+  L466: thinking_budget: int,
+  L467: thinking_level: str,
+  L507: if not enable_thinking:
+--- gokboru/app/turkish_quality.py ---
+  L58: def strip_cjk_leakage(text: str) -> str:
+  L65: def _match_case(src: str, replacement: str) -> str:
+  L73: def _clean_prose_segment(seg: str) -> str:
+  L85: def polish_turkish_output(text: str) -> str:
+  L100: def inspect_bilge_status(keys: Mapping[str, str]) -> Dict[str, Any]:
+  L123: def parse_model_override(model_override: Optional[str]) -> Optional[Tuple[str, Optional[str]]]:
+  L141: def refine_with_bilge_translate(
+--- gokboru/app/main.py ---
+  L47: DEFAULT_DB_PATH = str(BASE_DIR / "gokboru.db")
+  L63: DatabaseManager,
+  L342: db: Optional[DatabaseManager] = None,
+  L346: database = db or DatabaseManager(DEFAULT_DB_PATH)
+  L916: "Cache-Control": "no-cache",
+  L918: "X-Accel-Buffering": "no",
+  L1151: "Cache-Control": "no-store",
+  L1186: "Cache-Control": "no-store",
+  L1187: "X-Accel-Buffering": "no",
+  L1530: test_db = DatabaseManager(":memory:")
+
+========================================================================
+7. SQLITE VERITABANI SEMASI, HACMI VE LESSONS_LEARNED (/tmp SALT-OKUNUR)
+========================================================================
+Tablo async_jobs: 2 satir | Sutunlar: ['id', 'profile_id', 'notebook_id', 'query', 'status', 'progress_note', 'result_page_id', 'error_text', 'created_at', 'finished_at']
+Tablo beta_feedback: 1 satir | Sutunlar: ['id', 'profile_id', 'category', 'message', 'context_json', 'status', 'created_at']
+Tablo chats: 91 satir | Sutunlar: ['id', 'notebook_id', 'title', 'is_pinned', 'created_at', 'updated_at', 'profile_id', 'rolling_summary', 'parent_chat_id']
+Tablo core_profile: 9 satir | Sutunlar: ['profile_id', 'key', 'value', 'updated_at']
+Tablo document_chunks: 6074 satir | Sutunlar: ['id', 'document_id', 'chunk_index', 'location_label', 'content']
+Tablo documents: 20 satir | Sutunlar: ['id', 'chat_id', 'notebook_id', 'filename', 'file_type', 'content', 'created_at', 'profile_id', 'mime_type', 'raw_path']
+Tablo knowledge_edges: 129 satir | Sutunlar: ['id', 'profile_id', 'source_node', 'relation', 'target_node', 'weight', 'created_at']
+Tablo lessons_learned: 6 satir | Sutunlar: ['id', 'profile_id', 'rule_text', 'source_note', 'active', 'created_at']
+Tablo memories: 95 satir | Sutunlar: ['id', 'category', 'topic', 'content', 'status', 'importance', 'created_at', 'updated_at', 'profile_id']
+Tablo messages: 406 satir | Sutunlar: ['id', 'chat_id', 'role', 'content', 'meta_json', 'created_at']
+Tablo notebook_pages: 1 satir | Sutunlar: ['id', 'notebook_id', 'profile_id', 'title', 'content', 'auto_generated', 'created_at', 'updated_at']
+Tablo notebooks: 1 satir | Sutunlar: ['id', 'profile_id', 'name', 'description', 'created_at', 'is_shared']
+Tablo predictions: 0 satir | Sutunlar: ['id', 'profile_id', 'topic', 'prediction_text', 'probability', 'target_date', 'outcome', 'brier_score', 'resolution_note', 'created_at', 'resolved_at']
+Tablo sqlite_sequence: 13 satir | Sutunlar: ['name', 'seq']
+Tablo study_cards: 21 satir | Sutunlar: ['id', 'profile_id', 'notebook_id', 'concept', 'question', 'answer', 'stability', 'difficulty', 'reps', 'lapses', 'next_review_at', 'last_reviewed_at', 'created_at']
+Tablo telemetry_events: 340 satir | Sutunlar: ['id', 'profile_id', 'event_type', 'severity', 'model_used', 'mode', 'latency_ms', 'summary', 'details_json', 'created_at']
+Tablo users: 3 satir | Sutunlar: ['id', 'name', 'initials', 'role', 'greeting_name', 'default_city', 'pin_hash', 'is_admin', 'is_active', 'created_at']
+--- lessons_learned satirlari (en fazla 25) ---
+  (2, 'yunus', 'EconChess (davranışsal makroekonomi simülasyon motoru) ile ÜRET-EM (tarımsal kalkınma modeli) tamamen bağımsız iki projedir; asla birbirine karıştırma veya birleştirme.', 'Yunus Çekirdek Kırmızı Çizgi', 1, '2026-12-13T10:31:29
+  (3, 'yunus', 'Ders anlatımında ve karmaşık görevlerde Part-Part ilerle; kullanıcı onay vermeden sonraki parta atlama.', 'Yunus Çekirdek Kırmızı Çizgi', 1, '2026-12-13T10:31:29Z')
+  (4, 'yunus', "Akademik metinlerde mekanik kapanış kalıpları ('Dolayısıyla', 'Bu bağlamda', 'Özetle', 'Nihayetinde') ve boş dolgu sıfatları kullanma; doğal akademik üslup kur.", 'Yunus Çekirdek Kırmızı Çizgi', 1, '2026-12-13T10:31:29Z')
+  (5, 'yunus', "Akademik metinlerde mekanik kapanış kalıpları ('Dolayısıyla', 'Bu bağlamda', 'Özetle', 'Nihayetinde') ve boş dolgu sıfatları kullanma; doğal akademik üslup (NATURAL_ACADEMIC_WRITING_V1) kur.", 'Yunus Çekirdek Kırmızı Çizgi', 1
+  (6, 'yunus', 'Teknik terimlerin İngilizce parantez içi karşılıklarını yalnızca dersler ve akademik/teknik konular işlenirken ver; gündelik sohbette zorla İngilizce parantez kullanma.', 'Yunus Çekirdek Kırmızı Çizgi', 1, '2026-12-13T13:23:51
+  (7, 'yunus', 'Güncel uluslararası araştırmalarda doğrulanmamış bilgi, uydurma DOI, olmayan API veya eski veri üretme; emin değilsen açıkça belirt.', 'Yunus Çekirdek Kırmızı Çizgi', 1, '2026-12-13T13:23:51Z')
+
+========================================================================
+8. MIMARI BELGELER VE YAPILANDIRMA
+========================================================================
+
+--- requirements.txt ---
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+pydantic>=2.8.0
+pillow>=10.4.0
+pymupdf>=1.24.0
+pypdf>=4.3.0
+edge-tts>=6.1.12
+duckduckgo-search>=6.2.0
+ddgs>=6.0.0
+yfinance>=0.2.40
+matplotlib>=3.9.0
+numpy>=1.26.0
+scipy>=1.13.0
+sympy>=1.13.0
+adjustText>=1.2.0
+seaborn>=0.13.2
+pandas>=2.2.0
+httpx>=0.27.0
+requests>=2.32.0
+
+--- gokboru/config/models.json ---
+{
+  "version": "5.3.0-faz1-live-verified",
+  "pretty_names": {
+    "gemini-3-flash-preview": "Gemini 3 Flash",
+    "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
+    "gemini-flash-latest": "Gemini Flash",
+    "qwen/qwen3.8-27b": "Qwen 3.8 27B (Groq)",
+    "openai/gpt-oss-120b": "GPT-OSS 120B (Groq)",
+    "nvidia/nemotron-3.5-super-vl:free": "Nemotron 3.5 Super (OpenRouter)",
+    "openrouter/free": "OpenRouter Free",
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast": "Llama 3.3 70B (Cloudflare)",
+    "nvidia/nemotron-3-ultra-550b-a55b": "Nemotron 3 Ultra (550B)",
+    "qwen/qwen4-35b-a3b": "Qwen4-35B (NVIDIA)",
+    "bilge-gemma3-27b-it": "BİLGE Gemma3 27B (TÜBİTAK)"
+  },
+  "tiers": {
+    "yalin": {
+      "id": "yalin",
+      "label": "Gökbörü Yalın",
+      "subtitle": "Hızlı & net (1-3 sn)",
+      "default_mode": "fast",
+      "max_output_tokens": 4096,
+      "thinking_budget": 0,
+      "thinking_level": "MINIMAL",
+      "reasoning_effort": "low",
+      "enable_thinking": false,
+      "http_timeout_sec": 16,
+      "max_thought_sec": 0,
+      "max_thought_chars": 0,
+      "provider_order": ["groq", "cloudflare", "openrouter", "gemini"],
+      "task_chains": {
+        "general": [
+          ["groq", "qwen/qwen3.8-27b"],
+          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
+          ["openrouter", "openrouter/free"],
+          ["gemini", "gemini-3.5-flash-lite"]
+        ],
+        "code": [
+          ["groq", "openai/gpt-oss-120b"],
+          ["groq", "qwen/qwen3.8-27b"],
+          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+        ],
+        "econ": [
+          ["groq", "qwen/qwen3.8-27b"],
+          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
+          ["gemini", "gemini-3.5-flash-lite"]
+        ],
+        "vision": [
+          ["gemini", "gemini-3-flash-preview"],
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+        ],
+        "pdf": [
+          ["gemini", "gemini-3-flash-preview"],
+          ["gemini", "gemini-3.5-flash-lite"]
+        ]
+      }
+    },
+    "alaz": {
+      "id": "alaz",
+      "label": "Gökbörü Alaz",
+      "subtitle": "Dengeli uzman analiz (3-10 sn)",
+      "default_mode": "fast",
+      "max_output_tokens": 16384,
+      "thinking_budget": 1024,
+      "thinking_level": "LOW",
+      "reasoning_effort": "medium",
+      "enable_thinking": true,
+      "http_timeout_sec": 28,
+      "max_thought_sec": 18,
+      "max_thought_chars": 6500,
+      "provider_order": ["groq", "cloudflare", "openrouter", "gemini"],
+      "task_chains": {
+        "general": [
+          ["groq", "qwen/qwen3.8-27b"],
+          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
+          ["gemini", "gemini-3-flash-preview"]
+        ],
+        "code": [
+          ["groq", "openai/gpt-oss-120b"],
+          ["groq", "qwen/qwen3.8-27b"],
+          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+        ],
+        "econ": [
+          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
+          ["groq", "openai/gpt-oss-120b"],
+          ["gemini", "gemini-3-flash-preview"]
+        ],
+        "vision": [
+          ["gemini", "gemini-3-flash-preview"],
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+        ],
+        "pdf": [
+          ["gemini", "gemini-3-flash-preview"],
+          ["gemini", "gemini-3.5-flash-lite"]
+        ]
+      }
+    },
+    "kun": {
+      "id": "kun",
+      "label": "Gökbörü Kün",
+      "subtitle": "Derin uzman muhakeme (10-35 sn)",
+      "default_mode": "deep",
+      "max_output_tokens": 32768,
+      "thinking_budget": 3072,
+      "thinking_level": "MEDIUM",
+      "reasoning_effort": "high",
+      "enable_thinking": true,
+      "http_timeout_sec": 45,
+      "max_thought_sec": 35,
+      "max_thought_chars": 14000,
+      "provider_order": ["openrouter", "cloudflare", "groq", "gemini"],
+      "task_chains": {
+        "general": [
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
+          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
+          ["groq", "openai/gpt-oss-120b"],
+          ["gemini", "gemini-3-flash-preview"]
+        ],
+        "code": [
+          ["groq", "openai/gpt-oss-120b"],
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
+          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
+          ["gemini", "gemini-3-flash-preview"]
+        ],
+        "econ": [
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"],
+          ["cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
+          ["groq", "openai/gpt-oss-120b"],
+          ["gemini", "gemini-3-flash-preview"]
+        ],
+        "vision": [
+          ["gemini", "gemini-3-flash-preview"],
+          ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]
+        ],
+        "pdf": [
+          ["gemini", "gemini-3-flash-preview"],
+          ["gemini", "gemini-3.5-flash-lite"]
+        ]
+      }
+    }
+  }
+}
+
+--- .agents/rules/ceo_constitution.md ---
+---
+trigger: always_on
+---
+# CEO Anayasası (GÖKBÖRÜ AI)
+
+1. Kullanıcı patrondur; ajan kontrolör/mühendistir. Kısa, dürüst, Türkçe.
+2. Canlı kanıt (ham curl / audit çıktısı) olmadan "tamam" denmez.
+3. Sır değerleri ekrana, loga, Git'e asla yazılmaz.
+4. Gemini yalnızca `x-goog-api-key` başlığıyla çağrılır.
+5. Başarısız sağlayıcı maskelenmez; hata raporlanır (fallback maskeleme yasak).
+6. Emekli/kapalı sağlayıcılar (GitHub Models, Mistral) eklenmez.
+7. Faz kilidi: kullanıcı onayı olmadan yeni faz başlamaz. `.agents/.plan_approved` varlığı onay işaretidir.
+8. Büyük işte ağır model, rutin taramada `scripts/holding_team.py` işçileri.
+9. Hata defteri tek kaynak: `gokboru/engineering_ledger/events.jsonl`.
+10. Proje izolasyonu: GÖKBÖRÜ / EconChess / ÜRET-EM karıştırılmaz.
+
+--- AGENTS.md ---
+# AGENTS.md — GÖKBÖRÜ AI Ortak Çalışma Anayasası
+
+Tüm kodlama ajanları (agy / Antigravity, opencode vb.) için zorunlu rehber. Ayrıntılı kurallar: `.agents/rules/ceo_constitution.md`.
+
+## 1. İletişim
+- Kullanıcı: Yunus Emre Kuşdil. Dil: sade, dürüst Türkçe.
+- Canlı test çıktısı görmeden "halloldu / %100" deme; kalan riskleri açık yaz.
+- Büyük/riskli işte kısa plan sun; küçükte hedefli diff uygula. Dev dosyaları (index.html) baştan yazma.
+
+## 2. Proje ve İzolasyon
+- Konum: `gokboru/` — FastAPI + SQLite (`gokboru/gokboru.db`) + Vanilla HTML/JS (`gokboru/static/`).
+- Çalıştırma: `.venv/bin/python -m uvicorn app.main:app --app-dir gokboru --host 0.0.0.0 --port 8001` (repo kökünden).
+- Python: her zaman `.venv/bin/python`.
+- GÖKBÖRÜ AI, EconChess ve ÜRET-EM bağımsızdır; kod/hafıza/veri karıştırılmaz.
+
+## 3. Güvenlik ve Mühendislik
+- `.env` / `gokboru/.env` içeriğini yazdırma, koda gömme, Git'e ekleme. `gokboru.db` ve `uploads/` Git'e girmez.
+- Gemini çağrılarında anahtar yalnızca `x-goog-api-key` HTTP başlığıyla gider (`?key=` YASAK).
+- `fix_*.py` / `upgrade_*.py` tek seferlik yama betiği YASAK; kaynağı doğrudan düzenle (modül ≤ 300 satır).
+- Dosya değiştirirken onu import eden/çağıran dosyaları kontrol et.
+- Değiştirilen statik JS/CSS için `index.html` içindeki `?v=` sürümünü artır.
+- Her anlamlı değişiklikten sonra: `.venv/bin/python gokboru/blue_team_audit.py --strict`.
+- Önemli hata ve kalıcı dersleri `gokboru/engineering_ledger/events.jsonl` içine işle (`ledger.py` özeti yeniler).
+- Fallback maskeleme yasak: bir sağlayıcı başarısız olduysa bunu gizleme, raporla.
+
+## 4. Çalışma Disiplini
+- Faz kilidi: `ROADMAP.md`'deki faz, kullanıcı "onaylıyorum" demeden başlamaz.
+- Oturum sonu: `.agents/handoff/LATEST_SESSION.md` güncelle.
+- Rutin tarama/test işlerini `scripts/holding_team.py` ile dış API işçilerine (Groq / Gemini / OpenRouter) devret; raporun sonunda neyin kime devredildiğini 1 satır yaz.
+- Emekli/kapalı: GitHub Models ve Mistral kullanılmaz. NVIDIA chat, ElevenLabs şu an anahtar/hesap hatalıdır.
+- `_tmp/` içindeki kullanıcı medyası iş bitince silinir (`.gitkeep` kalır); kullanıcıya hatırlat.
+
+## 5. Mevcut Altyapı
+- `blue_team_audit.py` (yerel kontroller; üçüncü taraf API sağlığını ölçmez), `engineering_ledger/`, `app/decision_gate.py`, `config/models.json`, `app/providers.py`, `app/agent_core.py`, `app/chart_studio.py`, `app/google_tools.py`, `app/voice_tts.py`.
+
+--- gokboru/engineering_ledger/LESSONS_SUMMARY.md ---
+# GÖKBÖRÜ AI — Mühendislik Veri Defteri (Tek Sayfalık Yaşayan Özet)
+
+**Son Güncelleme:** 2026-12-20T00:44:46+03:00 | **Toplam Kayıt:** 21
+
+> Her yeni faza ve her yeni projeye (ör. EconChess) başlarken bu sayfa okunur; aynı hatalar tekrarlanmaz.
+
+## 1. Kalıcı Mühendislik İlkeleri (Yaşanmış Hatalardan Damıtılan)
+
+1. **[v1-v4.2 (Öncesi)]** Kod güncellemesinde .replace() yaması YASAK; yeni özellik bağımsız modül veya tam temiz dosya olarak yazılır.
+2. **[Faz 1]** Yüklü belge varken alakasız geçmiş hafıza ve diğer projeler (EconChess/ÜRET-EM) asla bağlama enjekte edilemez.
+3. **[Faz 1]** Veritabanı temizliği ve migration her zaman gerçek şema adıyla doğrulanır ve blue_team_audit.py ile test edilir.
+4. **[Faz 3 (Planlandı)]** Aynı fonksiyon tek projede asla iki kez tanımlanmaz; her faz sonunda blue_team_audit.py çakışma taraması yapılır.
+5. **[Faz 1]** Araç yönlendirme ve alaka eleme 0-output-token karar kapısı (gemini-decision-2) üzerinden yürütülür.
+6. **[Faz 2B-v8.0]** Akış (SSE) bitişinde tüm rAF/timer kayıtları iptal edilip streamEnded=true ve activeStreams.delete(chatId) mutlaka nihai DOM render öncesinde çalıştırılır.
+7. **[Faz 2B-v8.0]** Grafik motoru ücretsiz Gemini’ye kör bağlanmaz; 60/100 altı hiçbir grafik diskte tutulmaz ve kullanıcıya basılmaz; SVG text etiketlerinde PyMuPDF uyumu için stroke/paint-order kullanılmaz.
+8. **[Faz 1 Kapanış]** PDF içine SVG gömerken yeni paket kurmak yerine PyMuPDF convert_to_pdf() + show_pdf_page() ile saf vektör (fallback: yüksek DPI pixmap) kullanılır ve media_router.IMAGE_EXTS vision uçlarını bozmamak için ayrıştırılır.
+9. **[Faz 1 Kapanış]** Her faz kapanışında 8001 canlı sunucu üzerinde E2E kanıtı alınır; SVG çiziminde groq/openai/gpt-oss-120b geometri zayıflığı ve görsel hakemin Edgeworth W noktası halüsinasyonu bilinen risk olarak izlenir.
+10. **[Faz 2B-v8.0 Hotfix]** Sistem promptu yalnızca yasağı değil, arka planda çalışan gerçek araçların (Chart Studio v8.0 + 60/100 kalite kapısı) varlığını ve önceki turdaki gerçek araç/red kaydını (chart_audit) sonraki tura taşımalıdır; aksi halde epistemik dürüstlük kuralı modeli kendi gerçek aracını "uydurdum" diye inkâra zorlar.
+11. **[Faz 2B-v8.1 Hotfix]** Referans fotografli grafik isteklerinde once hizli Vision Blueprint cikarilir (svg vs matplotlib + egri/tegetlik recetesi); VL timeout durumunda Blueprint yoksa kor (gorselsiz) modellere asla dusulmez; hakem referans gorseldeki standart disi/non-convex bicimleri ezberle reddedemez.
+12. **[Faz 2 Kapanış]** STT hattında sözlük + sıkı kelime değişim eşikli (%40) koruyucu onarım kullanılır; canlı işlem akışı varsayılan olarak beyaz 8 kareli tek satır kalır.
+13. **[Faz 3 Kapanış]** Türkçe TTS varsayılan olarak ana dili tr-TR sinirsel seslerle, ilk cümle <=135 karakter akış + arka plan prefetch ile çalışır; [[GRAFIK_N]] ve LaTeX ifadeleri okunabilir Türkçeye çevrilir.
+14. **[Faz 4 Kapanış]** Mekanik Türkçe son-temizleyici kod/LaTeX/[[GRAFIK_N]] bloklarına ve özne-yüklem uyumuna (tarafından kalıplarına) asla dokunmaz; BİLGE self-hosted uç noktası tanımlandığında sıfır kod değişikliğiyle zincire girer.
+15. **[Faz 5 (Katman 1 & PDF Temizliği)]** Standart iktisat modellerinde (Phillips, IS-LM, AD-AS, Solow, Edgeworth) LLM serbest formül uyduramaz, SymPy türev işareti doğrulanmış şablon çizilir; PDF motoru [[GRAFIK_N]] yuvalarını satır içi gömer ve dahili dosya adlarını (agent_*/plot_*) asla şekil yazısı yapmaz.
+16. **[v1.0 Kurtarma (Paket 1-6 + Bonus Paket 7)]** Yardımcı ses/araç modüllerinde load_all_env_keys fonksiyon içi tembel import edilir; HTTP 400 invalid_api_key ve 401/402/403 sağlayıcı hataları cooldown havuzuna alınır; PDF başlık/altbaşlık/şekil yazıları da gövdeyle aynı kaçış temizleyicisinden geçirilir.
+17. **[Faz A+B]** index.html harici CDN kullanmaz (audit Kontrol 13 denetler); Gemini yalnizca x-goog-api-key basligi; GOOGLE_CLOUD_API_KEY duzeltmesi sonrasi da Google 400 verdi, anahtar Console'dan yeniden kopyalanmali.
+18. **[Faz 1]** Sadece canli 200 OK probundan gecen modeller birincil rotalara girer; >5000 token istemlerde Groq SKIP_TPM_GUARD ile atlanir; fallback_used asla gizlenmez.
+19. **[Faz 2]** Grafik ve PDF URL'leri goreli (./static, ./api) verilir; lightbox icin yeni Tailwind sinifi degil saf CSS kullanilir; SymPy proof LLM promptuna degistirilemez sozlesme olarak enjekte edilir; gercek PDF uretilmeden dosya adi uydurulmaz.
+20. **[Faz 3]** Canli EVDS verisi alinamazsa PRIMARY_FAIL raporlanir, tahmini rakam uydurulmaz; Books langRestrict=tr ve YouTube regionCode=TR onceliklidir; saf iktisat/grafik sorularinda fact_check/teyit.org tetiklenmez.
+21. **[Faz 4]** TTS metni once HTML/grafik/kod bloklarindan arindirilir, sonra tts_normalizer.normalize_turkish_tts ile normalize edilir; audio.onerror tek parcayi atlar, tum kuyrugu oldurmez.
+
+## 2. Olay ve Hata Günlüğü
+
+| ID | Faz | Kaynak | Sorun | Kök Neden | Çözüm |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `HIST-001-REPLACE-PATCH-HELL` | v1-v4.2 (Öncesi) | adli_rontgen | 10 adet tek-seferlik fix_*.py yama betiği birikti; .replace() yüzünden import sırası ve girinti kırıldı. | Mevcut dosyaları bağımsız modüllere bölmek yerine string .replace() ile yamamak. | Faz 1'de 11 çöp dosya ve 4 backup klasörü silindi; sıfır .replace() anayasaya eklendi. |
+| `HIST-002-ECONCHESS-MEMORY-LEAK` | Faz 1 | yunus_geri_bildirimi | Gökbörü, gokboru_tum_kodlar.txt içinde EconChess (agents.py / çift ceza) kodu olduğunu iddia edip itiraza rağmen ısrar etti. | _select_relevant_memories içinde minimum eşleşme eşiği olmaması + 45K dosya kesimi + otomatik hafıza yankı odası. | Çift katmanlı hafıza eleme (kelime eşiği + Gemini Decision 2), Belge-Hafıza duvarı, zehirli DB kayıtlarının arşivlenmesi. |
+| `HIST-003-HIDDEN-ASCII-CHART-RULE` | Faz 1 | adli_rontgen | Grafik motoru bozuk ve ilkel metin/şekil çıktıları veriyordu. | lessons_learned ID=9 kuralı her turda sabit genişlikli TEXT bloğu emrediyordu; önceki temizlik yanlış tablo adı (lessons) yüzünden çalışmamıştı. | lessons_learned tablosundan bozuk kural silindi, mükerrer kurallar temizlendi; Faz 4'te yeni Chart Studio kurulacak. |
+| `HIST-004-INDEX-TRIPLE-OVERRIDE` | Faz 3 (Planlandı) | adli_rontgen | index.html içinde sendMessage() ve openChat() 3 kez, handleFileSelected() 2 kez üst üste tanımlanmış. | v4.1 ve v4.2 yamalarının index.html sonuna <script> bloğu olarak üst üste eklenmesi. | blue_team_audit.py çakışmayı otomatik takip eder; Faz 3'te tek temiz harici JS modülüne taşınacak. |
+| `HIST-005-DECISION-2-GATE` | Faz 1 | canli_test | Araç yönlendirme ve hafıza filtreleme genel sohbet modeline JSON promptu atarak yavaş ve kırılgan çalışıyordu. | Karar alma (control-plane) ile metin üretimi (data-plane) ayrılmamıştı. | app/decision_gate.py eklendi; mevcut GEMINI_API_KEY ile gemini-decision-2 canlı 311ms HTTP 200 doğrulandı. |
+| `HIST-006-DUPLICATE-STREAM-RAF-RACE` | Faz 2B-v8.0 | hibrit_isci_ve_patron | sendMessage() bitişinde aynı asistan mesajı ve grafiği ekrana ikinci kez basılıyordu; SVG grafiklerde indirme bağlantısı sabit .png uzantısı veriyordu. | state.activeStreams.delete(chatId) satırı await loadChats() sonrasındaki finally bloğunda kaldığı için kuyruktaki requestAnimationFrame(paintLiveStreamForChat) nihai renderWelcomeOrMessages() altına canlı stream kutusunu yeniden ekliyordu; openChat() await sonrası stale chatId kontrolü yapmıyordu. | gokboru/static/index.html içinde ctx.streamEnded bayrağı, pendingRafId iptali ve finishLiveStream() eklendi; activeStreams.delete(chatId) renderWelcomeOrMessages() öncesine alındı, openChat() stale koruması ve renderSingleChartFigureHtml() .svg indirme desteği eklendi. |
+| `HIST-007-CHART-ENGINE-V8-QUALITY-GATE-SVG` | Faz 2B-v8.0 | canli_test | Ücretsiz Gemini (gemini-3-flash-preview) HTTP 429/503 yüzünden grafik motorunu tıkıyor, 60/100 altı bozuk grafikler kullanıcıya basılabiliyor ve kavramsal diyagramlar için Vektör SVG motoru bulunmuyordu. | Grafik kodlayıcı ve görsel hakem zinciri rate-limitli ücretsiz Gemini üzerine kuruluydu; kalite kapısı <60/100 reddi yapmıyor, Matplotlib BBox denetçisi fig.legend-xlabel çakışmasını yakalamıyordu. | gokboru/test_chart_models.py silindi. gokboru/app/chart_svg.py (XXE/XSS temizliği, mekanik SVG geometri denetimi, PyMuPDF rasterizasyonu) eklendi ve chart_studio.py v8.0 canlı NVIDIA (qwen/qwen4-35b-a3b, nemotron-3.5-super-vl-120b-a12b, nemotron-3-ultra-550b) + Groq (openai/gpt-oss-120b, qwen3.8-27b) + OpenRouter zincirine, 60/100 kesin kalite kapısına ve xlabel-lejant mekanik denetimine geçirildi. |
+| `HIST-008-PDF-ENGINE-SVG-EMBED` | Faz 1 Kapanış | canli_e2e_ve_birim_test | pdf_engine.py, Grafik v8.0 ile üretilen .svg vektör diyagramlarını PDF raporlarına gömemiyordu. | 1) media_router.IMAGE_EXTS içinde .svg yoktu (_resolve_allowed_file reddediyordu); 2) PyMuPDF page.insert_image() yalnızca raster format kabul edip .svg için FzErrorFormat (code=7: unknown image file format) hatası veriyordu. | gokboru/app/pdf_engine.py içine PDF_IMAGE_EXTS (.svg dahil), çoklu /static/ yol çözümü ve PyMuPDF idoc.convert_to_pdf() + page.show_pdf_page() saf vektör gömme (hata durumunda 200 DPI PNG fallback) eklendi; media_router.py dokunulmadan korundu. pdf_engine.py (7/7), faz5_routes.py (6/6) ve canlı 8001 /api/reports/pdf testi geçti. |
+| `HIST-009-FAZ1-LIVE-E2E-8001-AUDIT` | Faz 1 Kapanış | canli_e2e_8001 | Faz 1 kapanışı öncesi 8001 canlı sunucuda çift mesaj koruması, Grafik v8.0 (Matplotlib + SVG) ve 60 puan altı kalite kapısının uçtan uca doğrulanması gerekiyordu. | Yalnızca birim testleri gerçek SSE yarışı, canlı model kalitesi ve hakem reddi davranışını kanıtlamaya yetmiyordu. | 8001 canlı E2E koşuldu: çift gönderim 0.01sn içinde engellendi (DB=2 mesaj), index.html finishLiveStream/streamEnded sırası doğrulandı; Matplotlib (TC/MC/AC) nvidia/qwen/qwen4-35b-a3b ile 100/100, Vektör SVG (Venn) 95/100 geçti; kusurlu TPL (58/100), Edgeworth (40/100), dalgalı farksızlık (50/100) ve dairesel akım (40/100) denemeleri 60 puan kalite kapısınca engellenip diskten silindi. |
+| `HIST-010-CHART-PROMPT-SELF-GASLIGHT` | Faz 2B-v8.0 Hotfix | yunus_geri_bildirimi | Gökbörü 1. turda 52/100 kalite kapısı reddini doğru raporlayıp, 2. turda "neden üretmedin?" sorulunca "grafik aracım yok, 52/100 kalite kapısı uydurmaydı" diyerek kendi gerçek sistemini inkâr etti. | 1) build_system_prompt() 4. maddesi her turda "asla yeni grafik çizmeye çalışma, araç çağrısı yapma" derken Chart Studio v8.0 ve 60/100 kalite kapısının varlığını hiç bildirmiyordu; 2) Tur 1 grafik reddi meta_obj içine chart_audit olarak kaydedilip Tur 2 bağlamına taşınmıyordu; 3) 3.8 MB (3264x2448) referans kamera fotoğrafı küçültülmeden VL API ye yollandığı için ilk denemede timeout yiyordu. | agent_core.py anayasası Chart Studio v8.0 ve 60/100 kalite kapısını açıkça tanıtacak şekilde düzeltildi; meta_obj.chart_audit ve _extract_recent_chart_audit_context() ile önceki tur grafik sonucu sonraki tura aktarıldı (yeniden çizilmedi uyarısıyla); manifest_builder.py güncellendi; chart_studio.py içine _shrink_image_for_vision (max 1280px JPEG) ve asimptot/kutu maskeleme + hızlı mekanik onarım eklendi. |
+| `HIST-011-VISION-BLUEPRINT-SVG-ROUTING` | Faz 2B-v8.1 Hotfix | yunus_geri_bildirimi_ve_canli_test | Referans ders kitabi fotografi (Sekil 13.13: Genel Dengenin Olmadigi Pareto Etkin Tahsis) 4 kez ust uste 78-125s surup 40-52/100 ile reddedildi ve hic grafik basamadi. | 1) chart_svg.should_use_svg_diagram() has_reference_image=True olunca kavramsal diyagramlari zorla Matplotlib e atiyordu; 2) chart_studio._call_live_brain() prefer_nvidia_first kolunda yanlislikla groq/gpt-oss-120b ilk siradaydi ve VL timeout olunca gorseli hic gormeyen kor modellere dusuyordu; 3) Referans fotograf icin on yapisal Vision Blueprint cikarimi ve SVG Bezier tegetlik/clipPath kurali yoktu; 4) Hakem standart konveksite ezberiyle non-convex/dalgali referans egrileri yanlis sayiyordu. | gokboru/app/chart_vision.py (Vision Blueprint JSON cikarici) eklendi; chart_svg.py icine Bezier tegetlik formulu, clipPath kutu sinirlama, etiket boslugu ve blueprint tabanli yonlendirme eklendi; chart_studio.py devre kesicili (429/503->120s cooldown) Gemini 3 Flash + NVIDIA Qwen4-35B/Ultra-550B + Groq hibrit havuzuna ve kor-fallback korumasina gecirildi. Ayni fotografla canli E2E testi 23.55s icinde 85/100 (pass=True, 0 mekanik kusur) aldi ve PNG onizleme gozle dogrulandi. |
+| `HIST-012-FAZ2-STT-V2-AND-SINGLE-LINE-SQ8` | Faz 2 Kapanış | canli_e2e_8001 | 15+ sn ses düşmesi, yavaş STT, terim bozulmaları (Philips ayırsı / Eçvört) ve Kün modunda canlı işlem akışının çok satırlı açılması. | MediaRecorder tek parça kaydı, Gemini birincil STT gecikmesi, fonetik terim onarım katmanı eksikliği ve index.html liveStepsDetails open özniteliği. | voice_stt.py (Groq whisper-large-v3 birincil + uyarlı timeout) + stt_terms.py + stt_repair.py (openai/gpt-oss-20b koruyucu fonetik onarım) + beyaz 8 kareli (.gb-sq8) tek-satır canlı akış doğrulandı. 22.5 sn Türkçe ses 814 ms içinde eksiksiz çözüldü. |
+| `HIST-013-FAZ3-TURKISH-TTS-CHUNKING-ALMILLA-BORA` | Faz 3 Kapanış | canli_e2e_8001 | Almilla ve Bora seslerinde yabancı/Rusça aksan hissiyatı, konuşma başında gecikme, paragraf arası duraksama ve [[GRAFIK_1]] yer tutucusunun sesli okunması. | providers.py içinde en-US-EmmaMultilingualNeural / en-US-BrianMultilingualNeural İngilizce seslerinin +16% hızla kullanılması, tüm metnin tek Communicate çağrısına verilmesi ve voice_tts.py temizleyicisinin akışa bağlı olmaması. | voice_tts.py doğal Türkçe tr-TR-EmelNeural (Almilla) ve tr-TR-AhmetNeural (Bora) seslerine, cümle bazlı ardışık ön-üretim (streaming chunking + prefetch) mimarisine ve opsiyonel 2026 TTS (ElevenLabs Flash v2.5 TR / Freya-TTS) kancalarına yükseltilip providers.py ve voice_tts_ui.js (?v=7) ile bağlandı. |
+| `HIST-014-FAZ4-TURKISH-QUALITY-AND-BILGE-BRIDGE` | Faz 4 Kapanış | canli_e2e_8001 | Çok-dilli modellerin İngilizce kalıp çevirisi (günün sonunda, anahtar çıkarımlar vb.) üretmesi ve TÜBİTAK BİLGE (bilge-gemma3-27b-it / 9b-it / 27b-translate) sağlayıcısının models.json ve model_override zincirine bağlı olmaması. | build_system_prompt içinde çeviri dili yasağı ve Türkçe iktisat terim standardı bulunmaması; plan_candidate_chain içinde model_override parametresinin işlenmemesi ve models.json içinde bilge tanımının eksik olması. | gokboru/app/turkish_quality.py eklendi; sistem promptu doğal Türkçe terim disiplini (ödünleşim, dışlama etkisi, kararlı durum) ve kod/LaTeX-korumalı CJK/kalıp arındırıcısıyla güçlendirildi; BİLGE self-hosted OpenAI-uyumlu köprüsü (bilge-gemma3-27b-it, 9b-it, 27b-translate) models.json, providers.py, manifest_builder.py ve agent_core.py akışına bağlandı. |
+| `HIST-015-FAZ5-LAYER1-SYMPY-TEMPLATES-AND-PDF-CLEANUP` | Faz 5 (Katman 1 & PDF Temizliği) | canli_e2e_8001_ve_gorsel_denetim | LLM serbest formülle içbükey Phillips eğrisi (a-bu-cu^2, c>0) uyduruyor, Matplotlib eksenlerinde (\%) basıyor ve PDF çıktısına [[GRAFIK_1]] ile Şekil 1: agent_... dosya adı sızıyordu. | 1) Temel iktisat modellerinde deterministik şablon ve SymPy türev/dışbükeylik kapısı yoktu; 2) pdf_studio.js ham m.content gönderirken pdf_engine.py [[GRAFIK_N]] yuvasını satır içi grafiğe bağlamıyor, resolved.stem (agent_...) basıyor ve düz metin/Unicode LaTeX içinde \% kaçışını çözmüyordu. | gokboru/app/econ_templates.py (Phillips, IS-LM, AD-AS, Solow, Edgeworth + SymPy cebirsel eğim/dışbükeylik/denge doğrulaması) kurulup chart_studio.py Katman 1 hattına bağlandı; chart_studio.py eksen metinlerinde matematik dışı \% temizlendi; pdf_engine.py, pdf_visuals.py ve pdf_studio.js (?v=11) içinde [[GRAFIK_1]] satır içi gömme, agent_... başlık temizliği ve (\%) düzeltmesi tamamlanıp canlı 8001 Phillips PDF çıktısı görsel olarak doğrulandı. |
+| `HIST-016-V1-RESCUE-SONIC36-MONOPOLY-GOOGLE-TOOLS` | v1.0 Kurtarma (Paket 1-6 + Bonus Paket 7) | canli_e2e_8001_ve_red_team | 1) voice_tts.py <-> providers.py döngüsel importu; 2) voice_tts_ui.js kısa LaTeX ifadelerini erken ezmesi; 3) pdf_engine.py rapor/şekil başlığında (\%) sızıntısı; 4) ElevenLabs HTTP 400 invalid_api_key ve NVIDIA HTTP 403 hatalarının cooldown dışı kalması. | Üst seviye çapraz import, istemci regex'inin kısa $...$ ifadelerini sunucu _speak_inline_math öncesinde silmesi, _clean_report_title kaçış temizliği eksikliği ve dar HTTP cooldown kümesi. | Cartesia Sonic 3.6 birincil Türkçe TTS (Almilla TTFB=232ms, Bora TTFB=136ms) + voice_tts_ui.js?v=9 + pdf_engine.py sıfır sızıntı + econ_templates.py parametrik Monopol/Monopolcü Rekabet (96/100) + Bonus Paket 7 google_tools.py (5 araç <=8sn timeout) tamamlandı ve canlı 8001 duman testlerinden geçti. |
+| `HIST-017-FAZ-AB-CDN-VENDOR` | Faz A+B | agy | Side Panel'de CSS/ikon kirilmasi: tum stil Tailwind Play CDN'e bagliydi, panel harici CDN'i yukleyemedi. | Harici CDN (tailwind/fonts/katex/marked/dompurify) bagimliligi; inline SVG'lerde width/height yoktu; blue_team_audit uc taraf API ve CDN'i olcmuyordu. | Tailwind 3.4 onceden derlendi (vendor_tailwind.css), fontlar/KaTeX/marked/DOMPurify static/vendor altina alindi; SVG width/height eklendi; gb_utils.js ile esc() tekillestirildi; GitHub Models + Mistral providers.py'dan kaldirildi; audit Kontrol 13 + --strict eklendi; scripts/holding_team.py ve .agents/ yonetisim dosyalari kuruldu. |
+| `HIST-018-FAZ1-ROUTER-CHUNKING` | Faz 1 | agy | Her mesaja Kün/Gemini 3 Flash cevap veriyordu (NVIDIA 403 -> Gemini kilidi); holding_team.py dosyalari 6000 karakterde kesiyordu. | models.json ve providers.py'de 403 veren NVIDIA birincil siradaydi; Cloudflare Workers AI router'a bagli degildi; Groq >5000 token TPM korumasi yoktu. | holding_team.py --chunk-size 4500 parcalama + ozet birlestirme eklendi; models.json ve providers.py canli 200 OK dogrulanan Groq/Cloudflare/OpenRouter/Gemini rotasyonuna gecirildi; Groq SKIP_TPM_GUARD (>5000 token) ve makyajsiz route_meta (provider, model, fallback_used, skipped) eklendi. |
+| `HIST-019-FAZ2-CHART-PDF-LOCK` | Faz 2 | agy | Side Panel'de grafik URL/buton kirilmasi, ham matplotlib/SYMPY log sizintisi, SymPy-LLM denklem celiskisi ve sahte PDF beyani. | PLOTS_URL_PREFIX mutlak /static idi; target=_blank/download iframe sandbox'ta calismiyordu; SymPy proof LLM promptuna kilitlenmemisti; agent_core icinde gercek export_chat_report cagrisi yoktu. | PLOTS_URL_PREFIX ./static/generated_plots yapildi; index.html'de saf CSS lightbox (gbOpenChartLightbox) + fetch->Blob indirme (gbDownloadFile) kuruldu; agent_core.py'ye SymPy denklem sozlesmesi kilidi, deterministik kod/log sanitizer ve gercek pdf_engine.export_chat_report hatti eklendi. |
+| `HIST-020-FAZ3-TOOLS-TR-LOCK` | Faz 3 | agy | EVDS 3 / Books / YouTube araclari tetiklenmiyor ve saf iktisat sorularinda alakasiz teyit.org siziyordu. | agent_core.py'de EVDS canli cagrisi yoktu; google_tools.py YouTube'u yalnizca use_youtube=True ile calistiriyordu; Books langRestrict=tr ve YouTube regionCode=TR eksikti; check_fact_claims 'dogrula' kelimesiyle saf iktisatta tetikleniyordu. | tools_sandbox.py'ye fetch_evds_live (PRIMARY_FAIL dürüst raporlamali) eklendi; agent_core.py'ye EVDS + google_tools alt arac tetiklemesi eklendi; google_tools.py'de Books langRestrict=tr (+ uluslararasi etiketli yedek), YouTube regionCode=TR ve teyit.org saf iktisat kapisi kuruldu. |
+| `HIST-021-FAZ4-TTS-NORMALIZER` | Faz 4 | agy | TTS grafik/kod karti sonrasi duruyor ve 32.27, 12/12, %32,37 gibi ifadeleri bozuk okuyordu. | clean_text_for_tts HTML/chart-card/ondalik/kesir normalizasyonu icermiyordu; voice_tts_ui.js audio.onerror tum kuyrugu olduruyordu. | gokboru/app/tts_normalizer.py (URL/yol/surum korumali ondalik/kesir/yuzde/iktisat normalizasyonu) eklendi ve voice_tts.py'ye baglandi; voice_tts_ui.js bos/hatali chunk'i atlayip devam edecek ve ag hatasini PRIMARY_FAIL uyarisiyla gosterecek sekilde guncellendi; index.html ?v=11 artirildi. |
+
+--- ROADMAP.md ---
+# GÖKBÖRÜ AI — 7 Fazlı Güncelleme ve Geliştirme Yol Haritası
+
+**Proje:** GÖKBÖRÜ AI (`/workspaces/ai-laboratuvarim/gokboru/`)
+**Faz Geçiş Kuralı:** Bir faz tamamen bitip doğrulama (`blue_team_audit.py` + kullanıcının canlı web arayüzü onayı) geçmeden ve kullanıcı açıkça **"onaylıyorum, sonraki faza geç"** demeden sonraki faza geçilmez.
+
+---
+
+> **Faz A+B (19 Aralık 2026):** Yönetişim dosyaları + holding_team + CDN yerelleştirme + audit Kontrol 13 TAMAMLANDI (15/15 strict PASS); kullanıcı tarayıcı onayı bekliyor.
+
+## Faz 1 — Çift Mesaj, Grafik v8.0 ve Denetim Kapanışı (`TAMAMLANDI — 12/12 Blue Team`)
+
+- `test_chart_models.py`, `faz1_temizlik_ve_dogrulama.py` gibi geçici test dosyalarının temizlenmesi.
+- Çift mesaj (duplicate message) hatasının kökünden çözülmesi.
+- Grafik motorunun v8.0'a çıkarılması: hız limiti takılan ücretsiz Gemini bağımlılığının kaldırılıp canlı çalışan modellere bağlanması, 60/100 kalite kapısı, veri/açık fonksiyonlarda Matplotlib ve kavramsal iktisat diyagramlarında (Edgeworth kutusu, dalgalı farksızlık eğrileri vb.) vektör SVG (`chart_svg.py`) üretimi.
+- `_tmp/` geçici yükleme klasörü, `.gitignore` koruması, `.agents/handoff/LATEST_SESSION.md` devir kaydı, `/home/codespace/.opencode/bin/opencode` tam yolu ve `blue_team_audit.py` 12/12 + `events.jsonl` kaydı.
+- *Açık doğrulama notu:* `pdf_engine.py` `.svg` gömme ve referans fotoğraflı canlı E2E testi Faz 5'e kadar ayrıca takip edilir.
+
+---
+
+## Faz 2 — Ses Algılama ve Metne Dönüştürme (`voice_stt.py`) [`SUNUCU & CANLI E2E TAMAMLANDI — 12/12 Blue Team | Tarayıcı Onayı Bekliyor`]
+
+- ~~15 saniye üzeri konuşmaların düşmesi / yazıya dökülmemesi sorununun giderilmesi.~~ *(Uygulandı: 1 sn chunked MediaRecorder + 32 kbps Opus + MIME/uzantı uyumu + 45 sn uyarlı timeout; ~29.5 sn canlı ses 0.27 sn'de, 22.5 sn Türkçe iktisat kaydı 0.81 sn'de eksiksiz çözüldü.)*
+- ~~4 saniyelik sesin ~40 saniyede yazıya dökülmesi gibi ağır gecikmelerin ortadan kaldırılıp sürenin ciddi oranda kısaltılması.~~ *(Uygulandı: `voice_stt.py` + `stt_terms.py` + `stt_repair.py` koruyucu fonetik onarım + opsiyonel `stt_elevenlabs.py`; `Philips ayırsı / Eçvört` 439 ms içinde doğru terime onarıldı.)*
+- ~~Yazıya dökme ve canlı işlem akışı sırasında net geri bildirim.~~ *(Uygulandı: `voice_wave.js?v=43` `#gbSttStatusRow` canlı durum bandı + `index.html` beyaz 8 kareli `.gb-sq8` tek-satır canlı işlem akışı.)*
+
+---
+
+## Faz 3 — Seslendirme (`voice_tts.py` — Bora ve Almilla) [`CARTESIA SONIC 3.6 BİRİNCİL + CANLI 8001 TAMAMLANDI — 12/12 Blue Team`]
+
+- ~~Konuşma başında geç başlama ve yeni paragrafa geçerken oluşan duraksamaların azaltılması.~~ *(Uygulandı: `voice_tts.py` Cartesia Sonic 3.6 birincil + ElevenLabs Flash v2.5 ikincil + Edge-TTS son acil yedek zinciri; ilk cümle <=138 krk akış + 2 paralel arka plan prefetch; Almilla TTFB=232 ms, Bora TTFB=136 ms, paragraf arası bekleme 0 sn.)*
+- ~~"Rusça/yabancı aksan gibi konuşma" hissiyatının giderilip doğal, akıcı Türkçe tonlama ve okuma sağlanması.~~ *(Uygulandı: Cartesia Sonic 3.6 doğal Türkçe Leyla [Almilla] ve Kerem [Bora] sesleri birincil yapıldı; `[[GRAFIK_N]]`, `%` ve kısa satır içi LaTeX ifadeleri okunabilir Türkçeye çevrildi; `main.py` GET/POST `/api/voice/stream` + `/api/voice/speak` ve `voice_tts_ui.js?v=9` entegrasyonu tamamlandı.)*
+- ~~2026 doğal Türkçe TTS motor kancaları.~~ *(Uygulandı: `CARTESIA_API_KEY` [`sonic-3.6` -> `sonic-3`], `ELEVENLABS_API_KEY` [`eleven_flash_v2_5`] ve HTTP 400/401/402/403 otomatik cooldown devre kesicisi aktif.)*
+
+---
+
+## Faz 4 — Türkçe Yanıt Kalitesi ve Bilge Entegrasyonu [`TAMAMLANDI — 12/12 Blue Team`]
+
+- ~~Türkçe yanıtların yapay/çeviri kokan kalitesinin düzeltilip net ve tutarlı Türkçeye kavuşturulması.~~ *(Uygulandı: `turkish_quality.py` + `agent_core.py` 5. Anayasa ilkesi ile çeviri kalıpları yasaklandı, Türkçe iktisat terim disiplini [ödünleşim, dışlama etkisi, kararlı durum] ve kod/LaTeX-korumalı CJK/kalıp arındırıcısı devreye alındı.)*
+- ~~Bilge'nin mevcut mimariye ve ajan akışına net biçimde bağlanması.~~ *(Uygulandı: TÜBİTAK BİLGEM açık ağırlıklı `bilge-gemma3-27b-it`, `bilge-gemma3-9b-it` ve `bilge-gemma3-27b-translate` modelleri `models.json`, `providers.py` (`model_override` + `BILGE_PRIMARY` + `BILGE_TRANSLATE_REWRITE`), `manifest_builder.py` ve `/api/health` akışına bağlandı.)*
+
+---
+
+## Faz 5 — Grafik, Görsel ve PDF Üretim Hattının Genişletilmesi [`KATMAN 1 (6 MODEL + MONOPOL) & PDF SIFIR-SIZINTI TAMAMLANDI — 12/12 Blue Team`]
+
+- `chart_studio.py`, `chart_svg.py`, `pdf_visuals.py` ve `pdf_engine.py` hata payının düşürülmesi; `.svg` gömme doğruluğu, eksen/etiket/ölçek bozukluğu olmayan iktisadi analiz ve sunum standartlarına uygun çıktılar.
+- Büyük belgelerde/PDF'lerde performans ve güvenilirliğin artırılması.
+- **4 Katmanlı Sıfır-Hata Grafik Mimarisi:**
+  - ~~**Katman 1 — Deterministik Parametrik İktisat Şablon Motoru (`econ_templates.py` + SymPy):**~~ *(6 temel model [Phillips, IS-LM, AD-AS, Solow, Edgeworth, Tekel / Monopol & Monopolcü Rekabet Kısa/Uzun Dönem] + SymPy cebirsel türev/dışbükeylik/rant dikdörtgeni/teğet denge doğrulaması + dinamik eksen ölçekleme + 0 BBox çakışma [96/100] uygulandı ve `chart_studio.py` Katman 1'e bağlandı.)*
+  - **Katman 2 — Etkileşimli Veri Grafikleri:** TCMB, FRED, World Bank, DBnomics serileri ve bar/çizgi/pasta/ısı haritaları için Apache ECharts / Plotly.js (veya AntV GPT-Vis) ile JSON şema tabanlı, hover'lı ve yakınlaştırılabilir canlı grafikler.
+  - **Katman 3 — Vektörel Özel Diyagramlar & PaperBanana Doğrulaması:** Şablon dışı özel teorik diyagramlarda vektörel SVG (`chart_svg.py`) + PaperBanana mimarisi (Planlayıcı -> Çizici -> VLM Görsel Eleştirmen) + SymPy matematik tutarlılık denetimi.
+  - **Katman 4 — Etkileşimli İktisat Laboratuvarı (JSXGraph):** Tarayıcıda parametre kaydırıcıları (slider) ve sürüklenebilir noktalarla eğrileri canlı oynatma (ör. `u_n` veya `\pi^e` değişince Phillips eğrisinin anlık kayması).
+- ~~**PDF Üretim Hattı Temizliği:** PDF içindeki `[[GRAFIK_1]]` yer tutucu kaçaklarının, dahili dosya adı (`Şekil 1: agent_...`) sızıntılarının, ham LaTeX (`(\%)` / `\%`) kalıntılarının (rapor başlığı, altbaşlık ve şekil başlığı dahil) kökünden temizlenmesi~~ *(Uygulandı; Monopol grafiği + PyMuPDF metin/görsel denetimi ve canlı 8001 `/api/reports/pdf` testiyle sıfır sızıntı doğrulandı)*.
+
+---
+
+## Faz 6 — Uzun Kod Stüdyosu (`[Aç] [Kopyala] [İndir]`) ve Sohbet Akışı
+
+- Uzun kod bloklarının sohbeti boğmadan ayrıştırılması ve ayrı/düzenli bir panelden (`artifact_studio.js`) açılıp kopyalanabilmesi veya indirilebilmesi (Google Docs / Gmail / PDF aktarımlı).
+- Sohbet arayüzünün akıcılığının ve hata yönetiminin sağlamlaştırılması.
+- **Gemini Canvas Benzeri Evrensel Çalışma Alanı (`artifact_studio.js`):** Yalnızca uzun kod blokları değil; detaylı analiz raporları, iktisat makaleleri, çalışma notları, tablolar ve interaktif grafikler de sohbeti aşağıya doğru şişirmeden sohbet içinde kompakt bir Canvas Kartı (tür ikonu + başlık + tür etiketi + [Aç] butonu) olarak sunulur.
+- **[Aç] Bölünmüş Ekran (Split-Screen):** Karttaki [Aç] butonuna basınca sağ tarafta çalışma paneli açılır; canlı önizleme, doğrudan düzenleme ve tek tıkla [Kopyala], [İndir], [PDF'ye Dönüştür] ile [Google Docs / Gmail] aktarımı sağlanır.
+- **Composer İçi Akıllı Ek Kartları (`composer_attachments.js`):**
+  - Uzun yapıştırılan metinler (400+ karakter veya 10+ satır) yazma kutusunu boğmadan doğrudan "Gökbörü'ye sor" alanı içinde profesyonel bir `.txt` ek kartına (Yapıştırılan Metin • X satır • .txt) dönüşür.
+  - Yüklenen PDF ve görseller de ekranın tepesinde değil aynı yazma kutusu içi ek şeridinde yer alır; görseller gerçek küçük önizleme (thumbnail) olarak görünür.
+  - Tüm eklerin (.txt, PDF, görsel) üstünde/yanında [Kalem / Düzenle] ve [× / Kaldır] butonları bulunur.
+  - **.txt Kod/Metin Düzenleyici Modalı:** .txt kartındaki kalem butonu temiz bir kod/metin okuma ve düzenleme penceresi açar; değişiklik kaydedilebilir.
+- **HTML5 Canvas Görsel Düzenleyici (`image_editor.js`):** Görsel kartındaki kalem butonu hafif, bağımsız HTML5 Canvas düzenleyici açar — fotoğrafı kırpma (crop), serbest kalemle işaretleme (draw), metin yazma (text), geri al (undo) ve kaydet/iptal işlevleri.
+- **Gönderim Sonrası Mesaj Üstü Ek Yerleşimi:** Gönderilen görsel (küçük önizleme olarak), PDF ve .txt kartları ekranın en üstündeki sabit çubukta değil, doğrudan gönderilen ilgili kullanıcı mesaj balonunun hemen üstünde görünür.
+- **Mimari Kural:** `index.html` şişirilmeyecek; tüm bu katmanlar modüler JS dosyaları (`artifact_studio.js`, `composer_attachments.js`, `image_editor.js`) olarak geliştirilecek.
+
+---
+
+## Faz 7 — RAG İzolasyonu, Hafıza, Canlı İktisat Verileri ve 3 Ana Eksende Derinleşme
+
+- Belgelerin birbirine karışmasının önlenmesi ve anlamsal arama/bağlam kalitesinin yükseltilmesi.
+- Kalıcı hafıza ile bağlam yönetiminin gereksiz şişme olmadan tutarlı çalışması.
+- TCMB EVDS (`EVDS_API_KEY` canlı HTTP 200), FRED (`FRED_API_KEY` canlı HTTP 200), DBnomics (IMF, OECD, Eurostat, ECB, BIS), World Bank ve akademik/iktisat API'lerinden (OpenAlex, Semantic Scholar, arXiv vb.) canlı veri çekip analiz ve grafiklere entegre etme (`econ_data.py`).
+- Codespaces açık olmadan telefon veya tabletten 7/24 erişilebilir kalıcı çalışma/yayın kurgusunun (ör. Firebase Spark / Google Cloud Run / Hugging Face Spaces + SQLite/Firestore senkronizasyonu) oluşturulması.
+- **Standart MCP (Model Context Protocol) araç katmanı:** Yeni veri ve grafik araçlarının `agent_core.py` içine spagetti kodla değil, standart MCP araç katmanı olarak bağlanması.
+- **Kişisel Hafıza <-> STT Dinamik Terim Köprüsü:** Kullanıcının sık kullandığı özel terimlerin ve ses düzeltmelerinin küçük bir JSON sözlükte birikerek her STT çağrısında otomatik olarak prompt içine beslenmesi.
+- GÖKBÖRÜ'yü şu 3 temel konuda aşırı derinleştirmek için internetten detaylı araştırmaların yapılıp ekstra uygun API/araçların entegre edilmesi:
+  1. Ekonomi / İktisat,
+  2. Kodlama yapmak ve uygulama geliştirmek,
+  3. Aşırı analiz yeteneği — kullanıcıyı çok iyi analiz etme, sürekli öğrenme ve isteklerini/beklentilerini çok iyi anlama.
+
+---
+
+## Bonus Paket 7 — Google Cloud Akademik & Güvenlik Araçları (`gokboru/app/google_tools.py`) [`TAMAMLANDI — ANAHTAR BAZLI, OAUTH'SUZ`]
+
+- `search_knowledge_graph(query)` — Google Knowledge Graph Search API (+ Wikidata açık varlık yedeği, `<= 8 sn` timeout).
+- `search_google_books(query)` — Google Books API v1 akademik kitap, yazar, ISBN kaynakçası (+ OpenLibrary açık yedeği, `<= 8 sn` timeout).
+- `check_fact_claims(query)` — Google Fact Check Tools API v1alpha1 iddia/haber doğrulama (+ güvenilir doğrulama alan adları yedeği, `<= 8 sn` timeout).
+- `check_url_safety(url)` — Google Safe Browsing API v4 + yerel oltalama/homograf/IPv4 denetimi (`tools_sandbox.read_webpage_jina` önünde aktif kalkan).
+- `search_youtube_videos(query)` — YouTube Data API v3 ders/analiz videosu arama (+ `web_search.search_youtube_live` / Tavily YouTube yedeği).
+- *Not:* Mevcut `GOOGLE_CLOUD_API_KEY` Google tarafında `HTTP 400 (API key not valid)` döndüğü için tüm fonksiyonlar anahtarı birincil dener ve açık akademik/güvenlik yedekleriyle sıfır kesintiyle çalışır; GCP konsolundan geçerli anahtar girildiğinde kod değişikliği gerekmeden doğrudan `google_cloud` birincil yanıtına geçer.
+
+---
+
+## Hazır `.env` Envanteri (Sonraki Fazlar İçin Bekleyen — Henüz Kod Yazılmayacak Kaynaklar)
+
+- **Google Workspace OAuth 2.0 (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`):** Yerel `.env` (git-ignored) içinde hazır bekliyor; Faz 6+ kullanıcı onayından sonra Google Drive, Google Docs aktarım, Gmail ve Calendar OAuth giriş akışında devreye alınacak.
+- **Firebase Spark (Ücretsiz Katman):** Kalıcı kimlik doğrulama, çapraz cihaz oturum/hafıza senkronizasyonu ve 7/24 bulut erişimi fazında değerlendirilmek üzere yol haritası envanterine kaydedildi.
+- **Stüdyo & Görsel/Video Üretim Anahtarları (`PIXABAY_API_KEY`, `COVERR_API_KEY`, `UNSPLASH_ACCESS_KEY`, `CLOUDFLARE_API_TOKEN` / `CF_AI_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` / `CF_ACCOUNT_ID` — Cloudflare Workers AI FLUX):** Yerel `.env` içinde hazır bekliyor; Faz 6+ Medya/Sunum Stüdyosu onaylandığında aktif kodlaması yapılacak.
+
+
+--- gokboru/RESCUE_STATE.md ---
+# GÖKBÖRÜ AI RESCUE STATE
+- Aktif Dal: rescue/v1-clean (taban: b926a0f, pushlandi)
+- Adli Etiket: forensic-freeze-20261221 (ac2e195)
+- Kirli Main Yedegi: stash@{0} (backup-dirty-main-20261221)
+- Uretim DB SHA256 (A0.7): e0b7dacfe3ec8dabd54a357a6d81ba9a2138ed69b1c42387c3ef3892997c7102
+- Dokunulması Yasak: main, tests/contracts/, uretim SQLite (.db/-wal/-shm), sabit grafik sablonlari
+- Aktif Faz: Faz A1 (Izolasyon & Mekanik Kapilar)

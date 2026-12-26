@@ -1,0 +1,1700 @@
+/* ============================================================================
+ * GÖKBÖRÜ AI — Glassmorphism V4 Design System (Dark OLED + Light Frosted Glass)
+ * Zero legacy blue/sky accents · 90% translucent glass panels · Real 76353 logo
+ * ============================================================================ */
+
+:root,
+html.dark,
+html[data-theme="dark"] {
+  --gb-bg: #000000;
+  --gb-bg-elevated: rgba(16, 16, 20, 0.72);
+  --gb-glass: rgba(16, 16, 20, 0.72);
+  --gb-glass-strong: rgba(12, 12, 16, 0.82);
+  --gb-glass-soft: rgba(255, 255, 255, 0.055);
+  --gb-glass-hover: rgba(255, 255, 255, 0.11);
+  --gb-border: rgba(255, 255, 255, 0.10);
+  --gb-border-strong: rgba(255, 255, 255, 0.18);
+  --gb-text: #f5f5f7;
+  --gb-text-muted: #9898a2;
+  --gb-text-dim: #63636e;
+  --gb-cta-bg: #ffffff;
+  --gb-cta-text: #000000;
+  --gb-cta-hover: #e4e4e7;
+  --gb-blur: blur(28px) saturate(160%);
+  --gb-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  --gb-wave-bar: #f5f5f7;
+  --gb-bar-track: rgba(255, 255, 255, 0.12);
+  --gb-bar-fill: #ffffff;
+}
+
+html.light,
+html[data-theme="light"] {
+  --gb-bg: #f5f5f7;
+  --gb-bg-elevated: rgba(255, 255, 255, 0.76);
+  --gb-glass: rgba(255, 255, 255, 0.76);
+  --gb-glass-strong: rgba(255, 255, 255, 0.86);
+  --gb-glass-soft: rgba(0, 0, 0, 0.045);
+  --gb-glass-hover: rgba(0, 0, 0, 0.085);
+  --gb-border: rgba(0, 0, 0, 0.09);
+  --gb-border-strong: rgba(0, 0, 0, 0.16);
+  --gb-text: #111113;
+  --gb-text-muted: #55555e;
+  --gb-text-dim: #8a8a94;
+  --gb-cta-bg: #111113;
+  --gb-cta-text: #ffffff;
+  --gb-cta-hover: #27272a;
+  --gb-blur: blur(28px) saturate(160%);
+  --gb-shadow: 0 24px 60px rgba(0, 0, 0, 0.12);
+  --gb-wave-bar: #111113;
+  --gb-bar-track: rgba(0, 0, 0, 0.10);
+  --gb-bar-fill: #111113;
+}
+
+html, body {
+  background-color: var(--gb-bg) !important;
+  color: var(--gb-text) !important;
+}
+
+main, #appRoot {
+  background-color: var(--gb-bg) !important;
+  color: var(--gb-text) !important;
+}
+
+/* ============================================================================
+ * 1. TOTAL PURGE OF LEGACY BLUE / SKY / CYAN / AMBER ACCENTS
+ * ============================================================================ */
+[class*="bg-sky-400"],
+[class*="bg-sky-500"],
+#sendBtn {
+  background-color: var(--gb-cta-bg) !important;
+  color: var(--gb-cta-text) !important;
+  border-color: transparent !important;
+}
+[class*="bg-sky-400"]:hover,
+[class*="bg-sky-500"]:hover,
+#sendBtn:hover {
+  background-color: var(--gb-cta-hover) !important;
+}
+[class*="bg-sky-500/"],
+[class*="bg-sky-400/"] {
+  background-color: var(--gb-glass-soft) !important;
+  color: var(--gb-text) !important;
+}
+[class*="text-sky-"] {
+  color: var(--gb-text) !important;
+}
+[class*="border-sky-"] {
+  border-color: var(--gb-border-strong) !important;
+}
+header button[onclick*="openFeedbackModal"] {
+  background: var(--gb-glass-soft) !important;
+  color: var(--gb-text) !important;
+  border: 1px solid var(--gb-border) !important;
+  backdrop-filter: var(--gb-blur);
+  -webkit-backdrop-filter: var(--gb-blur);
+}
+header button[onclick*="openFeedbackModal"]:hover {
+  background: var(--gb-glass-hover) !important;
+}
+header button[onclick*="startNewChat"] {
+  background: var(--gb-glass-soft) !important;
+  color: var(--gb-text) !important;
+  border: 1px solid var(--gb-border) !important;
+  backdrop-filter: var(--gb-blur);
+  -webkit-backdrop-filter: var(--gb-blur);
+}
+header button[onclick*="startNewChat"]:hover {
+  background: var(--gb-glass-hover) !important;
+}
+
+/* Hide legacy neural mesh & legacy starter cards / engine pills / G bubbles */
+#neuralMeshCanvas,
+.gb-starter-grid,
+.gb-assistant-avatar-g,
+.gb-engine-footer-tag {
+  display: none !important;
+}
+
+/* ============================================================================
+ * 2. TOP BAR (HEADER) — CLEAN GLASS, HAMBURGER ALWAYS AVAILABLE, ZERO USER NAME
+ * ============================================================================ */
+header.glass-panel {
+  background: var(--gb-glass) !important;
+  backdrop-filter: var(--gb-blur) !important;
+  -webkit-backdrop-filter: var(--gb-blur) !important;
+  border-bottom: 1px solid var(--gb-border) !important;
+  color: var(--gb-text) !important;
+  height: 58px !important;
+  padding: 0 14px !important;
+}
+
+#gbHamburgerBtn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--gb-glass-soft);
+  border: 1px solid var(--gb-border);
+  color: var(--gb-text);
+  transition: background 0.16s ease, transform 0.12s ease;
+  cursor: pointer;
+}
+#gbHamburgerBtn:hover {
+  background: var(--gb-glass-hover);
+}
+
+#tierMenuTrigger {
+  background: var(--gb-glass-soft) !important;
+  border: 1px solid var(--gb-border) !important;
+  border-radius: 999px !important;
+  padding: 6px 13px !important;
+  backdrop-filter: var(--gb-blur);
+  -webkit-backdrop-filter: var(--gb-blur);
+  color: var(--gb-text) !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+#tierMenuTrigger:hover {
+  background: var(--gb-glass-hover) !important;
+}
+#activeTierLabel {
+  color: var(--gb-text) !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+}
+#healthDot {
+  background: #22c55e !important;
+  width: 7px !important;
+  height: 7px !important;
+}
+
+#tierDropdownMenu {
+  background: var(--gb-glass-strong) !important;
+  backdrop-filter: var(--gb-blur) !important;
+  -webkit-backdrop-filter: var(--gb-blur) !important;
+  border: 1px solid var(--gb-border-strong) !important;
+  box-shadow: var(--gb-shadow) !important;
+  color: var(--gb-text) !important;
+}
+
+/* Dev mode right panel toggle button — ONLY visible when Geliştirme mode active */
+#gbDevPanelToggleBtn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--gb-glass-soft);
+  border: 1px solid var(--gb-border);
+  color: var(--gb-text);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+html[data-gb-mode="gelistirme"] #gbDevPanelToggleBtn {
+  display: inline-flex !important;
+}
+#gbDevPanelToggleBtn:hover {
+  background: var(--gb-glass-hover);
+}
+
+/* ============================================================================
+ * 3. LEFT HAMBURGER DRAWER — 90% GLASS, 100vw MOBILE / 36-40% DESKTOP
+ * ============================================================================ */
+#sidebarBackdrop {
+  background: rgba(0, 0, 0, 0.45) !important;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+#sidebar {
+  position: fixed !important;
+  inset: 0 auto 0 0 !important;
+  z-index: 65 !important;
+  width: 100vw !important;
+  max-width: 100vw !important;
+  background: var(--gb-glass) !important;
+  backdrop-filter: var(--gb-blur) !important;
+  -webkit-backdrop-filter: var(--gb-blur) !important;
+  border-right: 1px solid var(--gb-border) !important;
+  box-shadow: var(--gb-shadow) !important;
+  color: var(--gb-text) !important;
+  transform: translateX(-104%) !important;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+#sidebar.gb-drawer-open {
+  transform: translateX(0) !important;
+}
+@media (min-width: 768px) {
+  #sidebar {
+    width: clamp(320px, 36vw, 420px) !important;
+    max-width: 42vw !important;
+  }
+}
+
+.gb-sb-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--gb-border);
+  flex-shrink: 0;
+}
+.gb-sb-logo-img {
+  height: 36px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+html.light .gb-sb-logo-img,
+html[data-theme="light"] .gb-sb-logo-img {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35)) contrast(1.12);
+}
+
+.gb-sb-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gb-glass-soft);
+  border: 1px solid var(--gb-border);
+  color: var(--gb-text);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.gb-sb-icon-btn:hover {
+  background: var(--gb-glass-hover);
+}
+
+.gb-sb-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 4px;
+}
+.gb-sb-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--gb-text);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.gb-sb-row:hover {
+  background: var(--gb-glass-soft);
+  border-color: var(--gb-border);
+}
+.gb-sb-row svg {
+  width: 19px;
+  height: 19px;
+  color: var(--gb-text-muted);
+  flex-shrink: 0;
+}
+
+.gb-sb-section-label {
+  padding: 12px 22px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gb-text-dim);
+}
+
+/* Sticky bottom bar of Left Drawer (Gemini 78677 / 78679 style) */
+.gb-sb-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--gb-border);
+  background: var(--gb-glass-strong);
+  backdrop-filter: var(--gb-blur);
+  -webkit-backdrop-filter: var(--gb-blur);
+  flex-shrink: 0;
+}
+.gb-sb-settings-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gb-glass-soft);
+  border: 1px solid var(--gb-border);
+  color: var(--gb-text);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.gb-sb-settings-btn:hover {
+  background: var(--gb-glass-hover);
+}
+.gb-sb-newchat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border-radius: 999px;
+  background: var(--gb-glass-soft);
+  border: 1px solid var(--gb-border-strong);
+  backdrop-filter: var(--gb-blur);
+  -webkit-backdrop-filter: var(--gb-blur);
+  color: var(--gb-text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+.gb-sb-newchat-pill:hover {
+  background: var(--gb-glass-hover);
+  transform: translateY(-1px);
+}
+
+/* ============================================================================
+ * 4. WELCOME SCREEN — REAL 76353 LOGO + DYNAMIC GREETING (ZERO 4 CARDS)
+ * ============================================================================ */
+.gb-welcome-v4 {
+  padding-top: min(18vh, 140px);
+  padding-bottom: 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.gb-welcome-logo-v4 {
+  width: min(72vw, 310px);
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+html.light .gb-welcome-logo-v4,
+html[data-theme="light"] .gb-welcome-logo-v4 {
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.32)) contrast(1.12);
+}
+.gb-welcome-heading-v4 {
+  font-size: clamp(22px, 3.2vw, 30px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--gb-text);
+  margin: 0;
+}
+
+.gb-main-footer-v4 {
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--gb-text-dim);
+  padding: 4px 12px 8px;
+  user-select: none;
+}
+
+/* ============================================================================
+ * 5. COMPOSER, '+' GLASS MENU (5 SQUARES + PLUGINS), VOICE WAVE, ATTACHMENTS
+ * ============================================================================ */
+#composerBox {
+  background: var(--gb-glass) !important;
+  backdrop-filter: var(--gb-blur) !important;
+  -webkit-backdrop-filter: var(--gb-blur) !important;
+  border: 1px solid var(--gb-border-strong) !important;
+  border-radius: 26px !important;
+  box-shadow: var(--gb-shadow) !important;
+}
+#messageInput {
+  color: var(--gb-text) !important;
+}
+#messageInput::placeholder {
+  color: var(--gb-text-dim) !important;
+}
+#gbWaveBars > div,
+#gbWaveBars span {
+  background: var(--gb-wave-bar) !important;
+  min-width: 3px;
+  border-radius: 999px;
+}
+
+/* 90% Glass '+' Sheet */
+#plusPopoverMenu {
+  background: var(--gb-glass-strong) !important;
+  backdrop-filter: var(--gb-blur) !important;
+  -webkit-backdrop-filter: var(--gb-blur) !important;
+  border: 1px solid var(--gb-border-strong) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--gb-shadow) !important;
+  color: var(--gb-text) !important;
+  width: min(360px, calc(100vw - 24px)) !important;
+  padding: 14px !important;
+}
+.gb-plus-tiles-v4 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.gb-plus-tile-v4 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 4px;
+  border-radius: 16px;
+  background: var(--gb-glass-soft);
+  border: 1px solid var(--gb-border);
+  color: var(--gb-text);
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+.gb-plus-tile-v4:hover {
+  background: var(--gb-glass-hover);
+  transform: translateY(-1px);
+}
+.gb-plus-tile-v4 svg {
+  width: 20px;
+  height: 20px;
+  color: var(--gb-text);
+}
+
+/* ============================================================================
+ * 6. RIGHT DEV PANEL — ONLY IN GELİŞTİRME MODE, 90% GLASS
+ * ============================================================================ */
+#workspaceDrawer {
+  position: fixed !important;
+  inset: 0 0 0 auto !important;
+  z-index: 64 !important;
+  width: 100vw !important;
+  max-width: 100vw !important;
+  background: var(--gb-glass) !important;
+  backdrop-filter: var(--gb-blur) !important;
+  -webkit-backdrop-filter: var(--gb-blur) !important;
+  border-left: 1px solid var(--gb-border) !important;
+  box-shadow: var(--gb-shadow) !important;
+  color: var(--gb-text) !important;
+}
+@media (min-width: 768px) {
+  #workspaceDrawer {
+    width: clamp(360px, 38vw, 520px) !important;
+    max-width: 44vw !important;
+  }
+}
+html:not([data-gb-mode="gelistirme"]) #workspaceDrawer {
+  display: none !important;
+}
+
+/* ============================================================================
+ * 7. OVERLAYS: SETTINGS (78686/78688/78690), CHAT ACTION SHEET (78681),
+ *    NOTEBOOKS VIEW, HALF-SCREEN CAMERA, CANVAS CARD
+ * ============================================================================ */
+.gb-v4-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: none;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.gb-v4-overlay.open {
+  display: flex;
+}
+.gb-v4-sheet-panel {
+  width: 100vw;
+  height: 100dvh;
+  background: var(--gb-glass-strong);
+  backdrop-filter: var(--gb-blur);
+  -webkit-backdrop-filter: var(--gb-blur);
+  color: var(--gb-text);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-right: 1px solid var(--gb-border);
+  box-shadow: var(--gb-shadow);
+}
+@media (min-width: 768px) {
+  .gb-v4-sheet-panel {
+    width: clamp(360px, 38vw, 480px);
+  }
+}
+
+.gb-v4-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--gb-border);
+  flex-shrink: 0;
+}
+.gb-v4-sheet-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--gb-text);
+}
+.gb-v4-sheet-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Grouped iOS/Gemini/ChatGPT Settings Card */
+.gb-v4-group {
+  background: var(--gb-glass-soft);
+  border: 1px solid var(--gb-border);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.gb-v4-group-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--gb-border);
+  color: var(--gb-text);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+.gb-v4-group-row:last-child {
+  border-bottom: none;
+}
+.gb-v4-group-row:hover {
+  background: var(--gb-glass-hover);
+}
+.gb-v4-group-sub {
+  font-size: 12.5px;
+  color: var(--gb-text-muted);
+}
+
+/* Quota Percentage Bars inside Settings -> Kullanım Sınırları */
+.gb-quota-bar-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--gb-bar-track);
+  overflow: hidden;
+  margin-top: 8px;
+}
+.gb-quota-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--gb-bar-fill);
+  transition: width 0.35s ease;
+}
+
+/* Gemini Long-Press Chat Action Bottom Sheet (78681.jpg) */
+.gb-v4-bottomsheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+}
+.gb-v4-bottomsheet-backdrop.open {
+  display: flex;
+}
+.gb-v4-bottomsheet {
+  width: min(460px, 100vw);
+  background: var(--gb-glass-strong);
+  backdrop-filter: var(--gb-blur);
+  -webkit-backdrop-filter: var(--gb-blur);
+  border: 1px solid var(--gb-border-strong);
+  border-bottom: none;
+  border-radius: 26px 26px 0 0;
+  padding: 10px 14px 26px;
+  box-shadow: var(--gb-shadow);
+  color: var(--gb-text);
+}
+.gb-v4-bottomsheet-handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--gb-border-strong);
+  margin: 0 auto 12px;
+}
+.gb-v4-bs-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: transparent;
+  border: none;
+  color: var(--gb-text);
+  font-size: 14.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.gb-v4-bs-item:hover {
+  background: var(--gb-glass-hover);
+}
+.gb-v4-bs-item.danger {
+  color: #f87171;
+}
+
+/* Half-Screen Camera Overlay (keeps chat visible behind) */
+.gb-v4-camera-sheet {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(560px, 100vw);
+  height: 50dvh;
+  z-index: 92;
+  background: var(--gb-glass-strong);
+  backdrop-filter: var(--gb-blur);
+  -webkit-backdrop-filter: var(--gb-blur);
+  border: 1px solid var(--gb-border-strong);
+  border-bottom: none;
+  border-radius: 26px 26px 0 0;
+  box-shadow: var(--gb-shadow);
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+}
+.gb-v4-camera-sheet.open {
+  display: flex;
+}
+
+/* 3-Step Monochrome Sliders (78688.jpg Çalışma Biçimi) */
+.gb-v4-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 130px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--gb-bar-track);
+  outline: none;
+}
+.gb-v4-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--gb-cta-bg);
+  border: 2px solid var(--gb-border-strong);
+  cursor: pointer;
+}
+
+/* Light theme readability adjustments for Tailwind zinc classes */
+html.light .text-zinc-100,
+html.light .text-zinc-200,
+html[data-theme="light"] .text-zinc-100,
+html[data-theme="light"] .text-zinc-200 {
+  color: #111113 !important;
+}
+html.light .text-zinc-300,
+html.light .text-zinc-400,
+html[data-theme="light"] .text-zinc-300,
+html[data-theme="light"] .text-zinc-400 {
+  color: #52525b !important;
+}
+html.light .markdown-body p,
+html.light .markdown-body h1,
+html.light .markdown-body h2,
+html.light .markdown-body h3,
+html[data-theme="light"] .markdown-body p,
+html[data-theme="light"] .markdown-body h1,
+html[data-theme="light"] .markdown-body h2,
+html[data-theme="light"] .markdown-body h3 {
+  color: #111113 !important;
+}
+html.light .bg-surface,
+html.light .bg-obsidian,
+html.light .bg-sidebar,
+html[data-theme="light"] .bg-surface,
+html[data-theme="light"] .bg-obsidian,
+html[data-theme="light"] .bg-sidebar {
+  background-color: var(--gb-glass) !important;
+}
+
+
+/* V4 Polish: Hide header quota pill (lives in Settings -> Kullanım Sınırları %) & fix Light mode header contrast */
+.gb-quota-pill-v4,
+#gbQuotaPillV4,
+#gbVoiceTtsPlusSection,
+#plusPopoverMenu input[type="range"] {
+  display: none !important;
+}
+html.light #gbModeSwitchWrap,
+html.light #gbModeSwitchWrap *,
+html[data-theme="light"] #gbModeSwitchWrap,
+html[data-theme="light"] #gbModeSwitchWrap *,
+html.light header button,
+html[data-theme="light"] header button {
+  color: #111113 !important;
+}
+html.light #gbHeaderSignInBtn,
+html[data-theme="light"] #gbHeaderSignInBtn {
+  color: #ffffff !important;
+  background: #111113 !important;
+}
+
+
+/* ============================================================================
+ * V4.2 BESPOKE THEME ART DIRECTION + TRUE 90% GLASS + 4 DEVICE PROFILES
+ * ============================================================================ */
+
+/* Dark OLED: Deep obsidian with ultra-subtle atmospheric bloom so 90% glass visibly refracts */
+html.dark,
+html[data-theme="dark"] {
+  --gb-glass: rgba(14, 14, 19, 0.54);
+  --gb-glass-strong: rgba(12, 12, 17, 0.68);
+  --gb-glass-soft: rgba(255, 255, 255, 0.06);
+  --gb-glass-hover: rgba(255, 255, 255, 0.12);
+  --gb-blur: blur(34px) saturate(185%);
+  --gb-inner-rim: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+html.dark main,
+html[data-theme="dark"] main {
+  background: radial-gradient(ellipse 70% 42% at 50% 22%, rgba(255, 255, 255, 0.04) 0%, #000000 72%) !important;
+}
+
+/* Light Nordic Frosted Glass: Bespoke layered cool-alabaster canvas (NOT inverted dark!) */
+html.light,
+html[data-theme="light"] {
+  --gb-bg: #eef1f6;
+  --gb-glass: rgba(255, 255, 255, 0.56);
+  --gb-glass-strong: rgba(255, 255, 255, 0.72);
+  --gb-glass-soft: rgba(15, 23, 42, 0.045);
+  --gb-glass-hover: rgba(15, 23, 42, 0.085);
+  --gb-border: rgba(15, 23, 42, 0.09);
+  --gb-border-strong: rgba(15, 23, 42, 0.16);
+  --gb-text: #0f1115;
+  --gb-text-muted: #4b5262;
+  --gb-text-dim: #7b8294;
+  --gb-cta-bg: #0f1115;
+  --gb-cta-text: #ffffff;
+  --gb-cta-hover: #242933;
+  --gb-blur: blur(34px) saturate(185%);
+  --gb-shadow: 0 20px 54px rgba(15, 23, 42, 0.09);
+  --gb-inner-rim: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 1px 0 0 rgba(255, 255, 255, 0.65);
+}
+html.light main,
+html[data-theme="light"] main {
+  background:
+    radial-gradient(ellipse 75% 48% at 50% 10%, rgba(224, 232, 245, 0.85) 0%, transparent 68%),
+    radial-gradient(ellipse 60% 45% at 85% 90%, rgba(215, 224, 238, 0.55) 0%, transparent 70%),
+    linear-gradient(180deg, #f5f7fb 0%, #ebeff5 100%) !important;
+}
+html.light .gb-sb-logo-img,
+html[data-theme="light"] .gb-sb-logo-img,
+html.light .gb-welcome-logo-v4,
+html[data-theme="light"] .gb-welcome-logo-v4 {
+  filter: none !important; /* Dedicated zero-halo logo_header_light.webp needs zero hack filters! */
+}
+
+/* Specular glass rim on all translucent surfaces */
+#sidebar,
+#workspaceDrawer,
+#composerBox,
+#plusPopoverMenu,
+.gb-v4-sheet-panel,
+.gb-v4-bottomsheet,
+#tierDropdownMenu {
+  box-shadow: var(--gb-shadow), var(--gb-inner-rim) !important;
+}
+
+/* Proud, bold GÖKBÖRÜ logo in Left Drawer header (no longer tiny!) */
+.gb-sb-top {
+  padding: 16px 18px !important;
+}
+.gb-sb-logo-img {
+  height: 54px !important;
+  max-width: 220px !important;
+  width: auto !important;
+}
+
+/* 4 Adaptive Device Profiles */
+html[data-gb-device="pwa-app"] header.glass-panel {
+  padding-top: env(safe-area-inset-top, 0px) !important;
+  height: calc(58px + env(safe-area-inset-top, 0px)) !important;
+}
+html[data-gb-device="pwa-app"] .gb-sb-bottom,
+html[data-gb-device="pwa-app"] .gb-main-footer-v4 {
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 12px)) !important;
+}
+html[data-gb-device="mobile-desktop-mode"] #sidebar {
+  width: clamp(320px, 40vw, 440px) !important;
+}
+html[data-gb-device="mobile-desktop-mode"] button,
+html[data-gb-device="mobile"] .gb-sb-row,
+html[data-gb-device="mobile"] .gb-v4-group-row {
+  min-height: 44px;
+}
+html[data-gb-device="desktop"] #sidebar {
+  width: clamp(330px, 36vw, 430px) !important;
+}
+
+
+html.light [class*="from-obsidian"],
+html[data-theme="light"] [class*="from-obsidian"] {
+  background: linear-gradient(to top, rgba(235, 239, 245, 0.92), rgba(235, 239, 245, 0.45), transparent) !important;
+}
+
+
+/* ============================================================================
+ * V4.3 WARM ALABASTER LIGHT THEME + 90% GLASS LOGIN CARD + NEON ARC SHADOW
+ * ============================================================================ */
+
+/* Warm Architectural Alabaster & Pearl Glass (Distinct luxury Light Theme — NOT flat white!) */
+html.light,
+html[data-theme="light"] {
+  --gb-bg: #ebe7df;
+  --gb-glass: rgba(255, 253, 249, 0.56);
+  --gb-glass-strong: rgba(255, 253, 249, 0.72);
+  --gb-glass-soft: rgba(28, 25, 20, 0.048);
+  --gb-glass-hover: rgba(28, 25, 20, 0.09);
+  --gb-border: rgba(28, 25, 20, 0.10);
+  --gb-border-strong: rgba(28, 25, 20, 0.17);
+  --gb-text: #171614;
+  --gb-text-muted: #5a564e;
+  --gb-text-dim: #858075;
+  --gb-cta-bg: #171614;
+  --gb-cta-text: #fbfaf7;
+  --gb-cta-hover: #2d2b27;
+  --gb-shadow: 0 22px 58px rgba(34, 30, 22, 0.10);
+  --gb-inner-rim: inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 1px 0 0 rgba(255, 255, 255, 0.72);
+}
+html.light main,
+html[data-theme="light"] main {
+  background:
+    radial-gradient(ellipse 72% 48% at 50% 18%, rgba(255, 252, 245, 0.92) 0%, transparent 66%),
+    radial-gradient(ellipse 65% 45% at 15% 88%, rgba(220, 214, 202, 0.65) 0%, transparent 68%),
+    radial-gradient(ellipse 60% 42% at 88% 82%, rgba(214, 221, 232, 0.45) 0%, transparent 68%),
+    linear-gradient(180deg, #f3f0e9 0%, #e7e3da 100%) !important;
+}
+html.light [class*="from-obsidian"],
+html[data-theme="light"] [class*="from-obsidian"] {
+  background: linear-gradient(to top, rgba(235, 231, 223, 0.94), rgba(235, 231, 223, 0.4), transparent) !important;
+}
+html.light #composerBox,
+html[data-theme="light"] #composerBox {
+  background: rgba(255, 254, 250, 0.68) !important;
+  border: 1px solid rgba(28, 25, 20, 0.14) !important;
+  box-shadow: 0 14px 40px rgba(34, 30, 22, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+/* Large, Centered, 90% Translucent EconChess Google Login Modal (Backdrop + Card BOTH translucent!) */
+#gbAuthModal, #gbGoogleAuthModal,
+.gb-auth-modal-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 120 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 20px !important;
+  background: rgba(0, 0, 0, 0.30) !important;
+  backdrop-filter: blur(10px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(140%) !important;
+}
+#gbAuthModal, #gbGoogleAuthModal.hidden,
+.gb-auth-modal-backdrop.hidden {
+  display: none !important;
+}
+html.light #gbAuthModal, #gbGoogleAuthModal,
+html[data-theme="light"] #gbAuthModal, #gbGoogleAuthModal {
+  background: rgba(28, 25, 20, 0.16) !important;
+}
+.gb-auth-glass-card,
+#gbAuthModal, #gbGoogleAuthModal > div {
+  width: min(92vw, 480px) !important;
+  max-width: 480px !important;
+  min-height: 360px !important;
+  padding: 40px 34px !important;
+  border-radius: 30px !important;
+  background: rgba(16, 16, 22, 0.42) !important;
+  backdrop-filter: blur(36px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(36px) saturate(185%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 32px 84px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  gap: 18px !important;
+  color: var(--gb-text) !important;
+}
+html.light .gb-auth-glass-card,
+html[data-theme="light"] .gb-auth-glass-card,
+html.light #gbAuthModal, #gbGoogleAuthModal > div,
+html[data-theme="light"] #gbAuthModal, #gbGoogleAuthModal > div {
+  background: rgba(255, 253, 249, 0.48) !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 32px 84px rgba(34, 30, 22, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+.gb-auth-glass-card img,
+#gbAuthModal, #gbGoogleAuthModal img {
+  width: min(70vw, 240px) !important;
+  height: auto !important;
+  margin-bottom: 4px !important;
+}
+
+/* Splash Animation: Neon-Blue Curved Shadow Drawn Left -> Right Immediately After Metallic Arc */
+.gb-splash-arc-neon-glow {
+  position: absolute;
+  left: 6%;
+  top: 76%;
+  width: 88%;
+  height: 18%;
+  pointer-events: none;
+  z-index: 4;
+  border-top: 3px solid rgba(56, 189, 248, 0.92);
+  border-radius: 50% / 100% 100% 0 0;
+  background: radial-gradient(ellipse 68% 72% at 50% 0%, rgba(56, 189, 248, 0.62) 0%, rgba(14, 165, 233, 0.28) 45%, transparent 78%);
+  filter: blur(8px) drop-shadow(0 0 18px rgba(56, 189, 248, 0.85));
+  clip-path: inset(0 100% 0 0);
+  opacity: 0;
+  animation: gbNeonArcSweep 1.05s cubic-bezier(0.22, 1, 0.36, 1) 2.35s forwards;
+}
+@keyframes gbNeonArcSweep {
+  0% {
+    opacity: 0.25;
+    clip-path: inset(0 100% 0 0);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.95;
+    clip-path: inset(0 0% 0 0);
+  }
+}
+
+
+/* V4.3b Explicit .gb-auth-modal & .gb-auth-card 90% Translucent EconChess Glass */
+.gb-auth-modal {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 120 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 20px !important;
+  background: rgba(0, 0, 0, 0.28) !important;
+  backdrop-filter: blur(10px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(140%) !important;
+}
+html.light .gb-auth-modal,
+html[data-theme="light"] .gb-auth-modal {
+  background: rgba(28, 25, 20, 0.14) !important;
+}
+.gb-auth-card {
+  position: relative !important;
+  flex: none !important;
+  width: min(92vw, 480px) !important;
+  max-width: 480px !important;
+  height: auto !important;
+  min-height: 380px !important;
+  max-height: 90dvh !important;
+  overflow-y: auto !important;
+  padding: 36px 32px !important;
+  border-radius: 28px !important;
+  background: rgba(16, 16, 22, 0.36) !important;
+  backdrop-filter: blur(36px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(36px) saturate(185%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 32px 84px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  text-align: left !important;
+  gap: 8px !important;
+  color: var(--gb-text) !important;
+}
+html.light .gb-auth-card,
+html[data-theme="light"] .gb-auth-card {
+  background: rgba(255, 253, 249, 0.44) !important;
+  border: 1px solid rgba(255, 255, 255, 0.88) !important;
+  box-shadow: 0 32px 84px rgba(34, 30, 22, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+.gb-auth-card .gb-auth-logo-wrap {
+  display: flex !important;
+  justify-content: center !important;
+  margin-bottom: 10px !important;
+}
+.gb-auth-card .gb-auth-logo-img {
+  width: min(64vw, 220px) !important;
+  height: auto !important;
+}
+
+
+/* V4.3c Dead-Center 100vw Overlay + Zero Blue inside Login Card */
+#gbAuthModal,
+.gb-auth-modal {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  margin: 0 !important;
+  transform: none !important;
+}
+.gb-auth-card .gb-auth-btn-primary,
+.gb-auth-card button[type="submit"] {
+  background: var(--gb-cta-bg) !important;
+  color: var(--gb-cta-text) !important;
+  border: none !important;
+}
+.gb-auth-card .gb-auth-tab.active,
+.gb-auth-card .gb-auth-tab[aria-selected="true"] {
+  background: var(--gb-glass-hover) !important;
+  color: var(--gb-text) !important;
+  border-color: var(--gb-border-strong) !important;
+}
+
+
+/* ============================================================================
+ * V4.4 PIXEL-EXACT SPLASH LETTERS + TRUE 90% SEE-THROUGH GLASS (NO DOUBLE BLUR)
+ * ============================================================================ */
+
+/* Exact 1:1 pixel alignment for all 8 uniform-baseline splash layers */
+.gb-px-layer {
+  object-fit: fill !important;
+}
+
+/* TRUE 90% TRANSPARENCY (10-18% surface tint, single clean frosted blur so background is clearly visible!) */
+html.dark,
+html[data-theme="dark"] {
+  --gb-glass: rgba(16, 16, 22, 0.16);
+  --gb-glass-strong: rgba(16, 16, 22, 0.22);
+  --gb-glass-soft: rgba(255, 255, 255, 0.06);
+  --gb-glass-hover: rgba(255, 255, 255, 0.12);
+  --gb-blur: blur(12px) saturate(145%);
+}
+html.light,
+html[data-theme="light"] {
+  --gb-glass: rgba(255, 253, 249, 0.20);
+  --gb-glass-strong: rgba(255, 253, 249, 0.26);
+  --gb-glass-soft: rgba(28, 25, 20, 0.05);
+  --gb-glass-hover: rgba(28, 25, 20, 0.10);
+  --gb-blur: blur(12px) saturate(145%);
+}
+
+/* Backdrop behind overlays/modals: NO heavy blur, NO dark wash — let the real app shine clearly behind! */
+#sidebarBackdrop,
+.gb-v4-overlay,
+.gb-v4-bottomsheet-backdrop,
+#gbAuthModal,
+.gb-auth-modal {
+  background: rgba(0, 0, 0, 0.12) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.light #sidebarBackdrop,
+html.light .gb-v4-overlay,
+html.light #gbAuthModal,
+html.light .gb-auth-modal {
+  background: rgba(28, 25, 20, 0.06) !important;
+}
+
+/* Every Floating Panel, Drawer, Settings & EconChess Login Card = TRUE 90% SEE-THROUGH GLASS! */
+#sidebar,
+#workspaceDrawer,
+.gb-v4-sheet-panel,
+.gb-v4-bottomsheet,
+#plusPopoverMenu,
+#tierDropdownMenu,
+.gb-auth-card {
+  background: var(--gb-glass) !important;
+  backdrop-filter: blur(12px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(150%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+}
+html.light #sidebar,
+html.light #workspaceDrawer,
+html.light .gb-v4-sheet-panel,
+html.light .gb-v4-bottomsheet,
+html.light #plusPopoverMenu,
+html.light #tierDropdownMenu,
+html.light .gb-auth-card {
+  background: rgba(255, 253, 249, 0.22) !important;
+  border: 1px solid rgba(255, 255, 255, 0.78) !important;
+}
+
+/* Kill remaining blue tab/inputs inside login card */
+.gb-auth-card .gb-auth-tab,
+.gb-auth-card button[data-auth-tab],
+.gb-auth-card [class*="bg-sky-"] {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: var(--gb-text) !important;
+}
+.gb-auth-card .gb-auth-tab.is-active,
+.gb-auth-card .gb-auth-tab.active {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(255, 255, 255, 0.34) !important;
+}
+.gb-auth-card .gb-auth-btn-primary,
+.gb-auth-card button[type="submit"] {
+  background: var(--gb-cta-bg) !important;
+  color: var(--gb-cta-text) !important;
+}
+
+
+html.light .gb-auth-card input,
+html[data-theme="light"] .gb-auth-card input {
+  background: rgba(255, 255, 255, 0.58) !important;
+  color: #171614 !important;
+  border: 1px solid rgba(28, 25, 20, 0.16) !important;
+}
+html.light .gb-auth-card input::placeholder,
+html[data-theme="light"] .gb-auth-card input::placeholder {
+  color: #6b665d !important;
+}
+html.light .gb-auth-card .gb-auth-logo-img,
+html[data-theme="light"] .gb-auth-card .gb-auth-logo-img {
+  filter: none !important;
+}
+
+
+/* ============================================================================
+ * V4.5 WOLF EYES 100% RADIANT + ZERO DOUBLE-LOGO CLASH + CLEAN LIGHT LOGIN
+ * ============================================================================ */
+
+/* Crisp, fast natural eyelid blink: 100% open before 3.35s and 100% open after 3.75s */
+.gb-wolf-eyelid .gb-eyelid-top,
+.gb-wolf-eyelid .gb-eyelid-bot {
+  transform: scaleY(0) !important;
+  animation: gbWolfBlinkFast 0.42s ease-in-out 3.35s 1 both !important;
+}
+@keyframes gbWolfBlinkFast {
+  0%   { transform: scaleY(0); }
+  45%  { transform: scaleY(1); }
+  100% { transform: scaleY(0); }
+}
+
+/* Prevent double-logo collision when Login Modal is open over empty welcome screen */
+body:has(#gbAuthModal) .gb-welcome-v4 {
+  opacity: 0 !important;
+  transition: opacity 0.18s ease !important;
+}
+
+/* Clean Light Theme Login Card Notice & Inputs (zero dark gray block or black inputs!) */
+html.light .gb-auth-card .bg-obsidian\/60,
+html.light .gb-auth-card [class*="bg-obsidian"],
+html[data-theme="light"] .gb-auth-card [class*="bg-obsidian"] {
+  background: rgba(28, 25, 20, 0.05) !important;
+  border-color: rgba(28, 25, 20, 0.12) !important;
+  color: #4a463f !important;
+}
+html.light .gb-auth-card .gb-auth-tab,
+html[data-theme="light"] .gb-auth-card .gb-auth-tab {
+  background: rgba(28, 25, 20, 0.04) !important;
+  border-color: rgba(28, 25, 20, 0.12) !important;
+  color: #171614 !important;
+}
+html.light .gb-auth-card .gb-auth-tab.is-active,
+html.light .gb-auth-card .gb-auth-tab.active,
+html[data-theme="light"] .gb-auth-card .gb-auth-tab.is-active,
+html[data-theme="light"] .gb-auth-card .gb-auth-tab.active {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border-color: rgba(28, 25, 20, 0.22) !important;
+}
+
+
+/* ============================================================================
+ * PART 4 (FAZ 19–23): CANVAS CARDS, CLEAN STREAM, THINKING, VOICE & DEV PANEL
+ * ============================================================================ */
+.gb-canvas-card-v4 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--gb-glass-panel, rgba(16, 18, 22, 0.22));
+  border: 1px solid var(--gb-border, rgba(255, 255, 255, 0.14));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  max-width: 420px;
+}
+.gb-canvas-card-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gb-glass-soft, rgba(255, 255, 255, 0.08));
+  border: 1px solid var(--gb-border, rgba(255, 255, 255, 0.12));
+  color: var(--gb-text, #f4f4f5);
+  flex-shrink: 0;
+}
+.gb-canvas-card-meta { flex: 1; min-width: 0; }
+.gb-canvas-card-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--gb-text, #f4f4f5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gb-canvas-card-sub {
+  font-size: 11.5px;
+  color: var(--gb-text-muted, #a1a1aa);
+  margin-top: 2px;
+}
+.gb-canvas-open-btn {
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: none;
+  background: var(--gb-cta-bg, #ffffff);
+  color: var(--gb-cta-text, #09090b);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.gb-canvas-open-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+
+/* 90% Glass Canvas Viewer Overlay */
+.gb-canvas-overlay-v4 {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.34);
+}
+html[data-theme="light"] .gb-canvas-overlay-v4 {
+  background: rgba(24, 24, 28, 0.18);
+}
+.gb-canvas-overlay-v4.open { display: flex; }
+
+.gb-canvas-shell-v4 {
+  width: min(860px, 94vw);
+  height: min(88dvh, 840px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 26px;
+  background: rgba(14, 16, 20, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+html[data-theme="light"] .gb-canvas-shell-v4 {
+  background: rgba(255, 255, 255, 0.28);
+  border-color: rgba(17, 17, 20, 0.14);
+  box-shadow: 0 24px 70px rgba(17, 17, 20, 0.14);
+}
+.gb-canvas-head-v4 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--gb-border, rgba(255, 255, 255, 0.1));
+}
+.gb-canvas-head-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.gb-canvas-title-wrap { min-width: 0; }
+.gb-canvas-title { font-size: 14.5px; font-weight: 600; color: var(--gb-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gb-canvas-sub { font-size: 11.5px; color: var(--gb-text-muted); margin-top: 1px; }
+
+.gb-canvas-menu-v4 {
+  position: absolute;
+  top: 44px;
+  right: 0;
+  min-width: 224px;
+  padding: 6px;
+  border-radius: 16px;
+  background: rgba(16, 18, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.48);
+  z-index: 20;
+}
+html[data-theme="light"] .gb-canvas-menu-v4 {
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(17, 17, 20, 0.12);
+}
+.gb-canvas-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--gb-text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+}
+.gb-canvas-menu-item:hover { background: var(--gb-glass-soft); }
+
+.gb-canvas-body-v4 {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 28px;
+}
+.gb-canvas-paper-v4 {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 32px 36px;
+  border-radius: 18px;
+  background: #ffffff;
+  color: #111318;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.26);
+}
+.gb-canvas-paper-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #525866;
+  margin-bottom: 8px;
+}
+.gb-canvas-paper-title {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0b0d12;
+  margin: 0 0 6px;
+}
+.gb-canvas-paper-sub {
+  font-size: 13.5px;
+  color: #525866;
+  margin: 0 0 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e4e6ec;
+}
+.gb-canvas-paper-body.markdown-body,
+.gb-canvas-paper-body.markdown-body p,
+.gb-canvas-paper-body.markdown-body li {
+  color: #1a1d24 !important;
+}
+.gb-canvas-paper-body.markdown-body h1,
+.gb-canvas-paper-body.markdown-body h2,
+.gb-canvas-paper-body.markdown-body h3 {
+  color: #0b0d12 !important;
+}
+.gb-canvas-code-v4 {
+  margin: 0;
+  padding: 18px;
+  border-radius: 16px;
+  background: rgba(8, 10, 14, 0.72);
+  border: 1px solid var(--gb-border);
+  color: #e4e4e7;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12.5px;
+  line-height: 1.65;
+  overflow-x: auto;
+}
+
+/* Faz 20: Clean Message Stream & Attachments Above User Bubble */
+.gb-user-attachments-above {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 6px;
+  max-width: 85%;
+}
+.gb-att-thumb-v4 {
+  width: 92px;
+  height: 70px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--gb-border);
+  background: var(--gb-glass-soft);
+}
+.gb-att-thumb-v4 img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gb-att-pill-v4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--gb-glass-panel);
+  border: 1px solid var(--gb-border);
+  backdrop-filter: blur(10px);
+  font-size: 12px;
+  color: var(--gb-text);
+}
+.gb-att-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--gb-glass-soft);
+  letter-spacing: 0.05em;
+}
+.gb-msg-actions-v4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.gb-act-btn-v4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--gb-text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.gb-act-btn-v4:hover {
+  background: var(--gb-glass-soft);
+  border-color: var(--gb-border);
+  color: var(--gb-text);
+}
+
+/* Faz 21: Clean Frameless Inline Charts & Live Thinking Trace */
+.gb-inline-chart-v4 {
+  margin: 14px 0;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--gb-border);
+  background: var(--gb-glass-soft);
+  padding: 10px;
+}
+.gb-inline-chart-v4 img,
+.gb-inline-chart-v4 svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+}
+.gb-thinking-live-v4 {
+  margin: 8px 0 12px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--gb-glass-soft);
+  border: 1px solid var(--gb-border);
+}
+.gb-thinking-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gb-text);
+  margin-bottom: 6px;
+}
+.gb-thinking-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gb-thinking-step { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--gb-text-muted); }
+.gb-thinking-dot { width: 5px; height: 5px; border-radius: 999px; background: var(--gb-text-dim); flex-shrink: 0; }
+.gb-thinking-step.is-active .gb-thinking-dot { background: var(--gb-text); }
+
+/* Faz 22: Monochrome Voice Dictation Waveform (Dark & Light) */
+.gb-voice-bars-v4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 6px;
+}
+.gb-voice-bars-v4 i {
+  display: block;
+  width: 2.5px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--gb-text, #ffffff);
+  animation: gbVoiceWaveV4 0.9s ease-in-out infinite;
+}
+@keyframes gbVoiceWaveV4 {
+  0%, 100% { height: 5px; opacity: 0.45; }
+  50% { height: 20px; opacity: 1; }
+}
+
+/* Faz 23: Interactive Geliştirme Modu Dev Panel */
+.gb-dev-tab-active {
+  background: var(--gb-cta-bg) !important;
+  color: var(--gb-cta-text) !important;
+  border-color: transparent !important;
+}
+.gb-dev-toolbar-v4 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.gb-dev-pill-btn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--gb-glass-soft);
+  border: 1px solid var(--gb-border);
+  color: var(--gb-text);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.gb-dev-pill-btn.active {
+  background: var(--gb-cta-bg);
+  color: var(--gb-cta-text);
+  border-color: transparent;
+}
+.gb-dev-frame-stage {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  height: calc(100dvh - 190px);
+  min-height: 360px;
+}
+.gb-dev-iframe-v4 {
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--gb-border);
+  border-radius: 16px;
+  background: #0a0b0e;
+  transition: width 0.2s ease;
+}
+.gb-dev-frame-stage.is-mobile .gb-dev-iframe-v4 {
+  width: 390px;
+  max-width: 100%;
+}
+
+/* Light Mode Header Brand Contrast Fix */
+html[data-theme="light"] header.glass-panel .text-zinc-100,
+html[data-theme="light"] header.glass-panel .text-white,
+html[data-theme="light"] header.glass-panel .font-display,
+html[data-theme="light"] header.glass-panel .font-bold {
+  color: #111114 !important;
+}
+
+html[data-theme="light"] .gb-mode-brand-v3 { color: #111114 !important; }
+
+/* Voice Dictation Bar Contrast (Dark OLED & Light Alabaster) */
+#gbWaveBars > span,
+#gbWaveBars > div:not(.gb-voice-bars-v4) {
+  background-color: var(--gb-text, #ffffff) !important;
+}
+html[data-theme="light"] #composerWaveRow button[onclick*="stopVoiceRecording(false)"] {
+  background: rgba(17, 17, 20, 0.08) !important;
+  border-color: rgba(17, 17, 20, 0.16) !important;
+  color: #111114 !important;
+}
+html[data-theme="light"] #composerWaveRow button[onclick*="stopVoiceRecording(true)"] {
+  background: #111114 !important;
+  color: #ffffff !important;
+}
+
+/* ============================================================================
+ * GÖKBÖRÜ ŞEKLİ LOGO (ECONCHESS-ORANLI SPLASH + KARŞILAMA + 42px SOHBET AVATARI)
+ * ============================================================================ */
+.gb-splash-stack-v4 {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: min(92vw, 680px) !important;
+  max-width: 92vw !important;
+  padding: 0 !important;
+  gap: 0 !important;
+}
+.gb-splash-emblem-v4 {
+  width: clamp(168px, 32vw, 250px);
+  height: clamp(168px, 32vw, 250px);
+  object-fit: contain;
+  position: relative;
+  z-index: 4;
+  filter: drop-shadow(0 0 36px rgba(56, 189, 248, 0.42)) drop-shadow(0 10px 24px rgba(0, 0, 0, 0.65));
+  animation: gbEmblemInV4 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  user-select: none;
+  pointer-events: none;
+}
+.gb-splash-stack-v4 .gb-px-logo-stage {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: clamp(-74px, -9.2vw, -42px) auto 0 auto !important;
+}
+@keyframes gbEmblemInV4 {
+  0% { opacity: 0; transform: scale(0.84) translateY(10px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* Karşılama (Günaydın / Hemen başlayalım) ekranı: Şekli Logo + Yazılı Logo */
+.gb-welcome-emblem-v4 {
+  width: clamp(86px, 16vw, 122px);
+  height: clamp(86px, 16vw, 122px);
+  object-fit: contain;
+  display: block;
+  margin: 0 auto -14px auto;
+  filter: drop-shadow(0 0 22px rgba(56, 189, 248, 0.32));
+  user-select: none;
+  pointer-events: none;
+}
+html.light .gb-welcome-emblem-v4,
+html[data-theme="light"] .gb-welcome-emblem-v4 {
+  filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.16));
+}
+
+/* Sohbet mesajları ve görsel çıktıları yanı: 42x42 yüksek-DPI (160x160 kaynak) */
+.gb-asst-emblem-v4 {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  min-height: 42px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: -2px;
+  background: transparent;
+}
+.gb-asst-emblem-v4 img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 10px rgba(56, 189, 248, 0.26));
+}
+html.light .gb-asst-emblem-v4 img,
+html[data-theme="light"] .gb-asst-emblem-v4 img {
+  filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.18));
+}

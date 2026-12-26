@@ -1,6 +1,6 @@
-# GÖKBÖRÜ AI — Render Free Tier Tek Tıkla Yayın Şablonu
-# Kredi kartı gerekmez (plan: free). Tüm gizli anahtarlar Render panelindeki
-# Environment Variables bölümünden girilir; Git'e asla yazılmaz (sync: false).
+# GÖKBÖRÜ AI — Render Free Tier Tek Tıkla Yayın Şablonu (Faz 4)
+# Tüm gizli anahtarlar Render panelindeki Environment Variables bölümünden girilir;
+# Git deposuna asla yazılmaz (sync: false).
 
 services:
   - type: web
@@ -22,17 +22,55 @@ services:
         sync: false
       - key: TURSO_AUTH_TOKEN
         sync: false
+      - key: GOKBORU_SESSION_SECRET
+        sync: false
+      - key: GOKBORU_ADMIN_EMAILS
+        value: "yunusemrekusdil06@gmail.com"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: GEMINI_API_KEY_2
+        sync: false
       - key: GROQ_API_KEY
+        sync: false
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN_2
+        sync: false
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: MISTRAL_API_KEY
+        sync: false
+      - key: SAMBANOVA_API_KEY
+        sync: false
+      - key: COHERE_API_KEY
+        sync: false
+      - key: ZAI_API_KEY
+        sync: false
+      - key: UPSTAGE_API_KEY
+        sync: false
+      - key: NOVITA_API_KEY
+        sync: false
+      - key: INFERENCE_API_KEY
+        sync: false
+      - key: CLOD_API_KEY
+        sync: false
+      - key: KILO_API_KEY
+        sync: false
+      - key: POLLINATIONS_API_KEY
         sync: false
       - key: CARTESIA_API_KEY
         sync: false
       - key: ELEVENLABS_API_KEY
-        sync: false
-      - key: OPENROUTER_API_KEY
-        sync: false
-      - key: NVIDIA_API_KEY
         sync: false
       - key: TAVILY_API_KEY
         sync: false
@@ -45,4 +83,8 @@ services:
       - key: PIXABAY_API_KEY
         sync: false
       - key: UNSPLASH_ACCESS_KEY
+        sync: false
+      - key: COVERR_API_KEY
+        sync: false
+      - key: GITHUB_TOKEN
         sync: false

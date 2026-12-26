@@ -1,112 +1,64 @@
-/* Gökbörü AI — Metalik GÖKBÖRÜ 3 Aşamalı Açılış Animasyonu (Faz 103)
- * 76353.jpg referansına birebir sadık:
- *   1) Sol harfler (G, Ö, K) soldan ve sağ harfler (B, Ö, R, Ü) sağdan gelip merkezde buluşur.
- *   2) Ö, Ö, Ü üzerindeki buz-mavisi ikiz kurt gözü noktaları yumuşakça parlar.
- *   3) Alttaki metalik içbükey kavis elle çizilir gibi soldan sağa çizilir.
- *   4) Yumuşak geçişle saf OLED uygulamaya geçilir (prefers-reduced-motion uyumlu).
+/* Gökbörü AI — Gerçek Piksel 8 Katmanlı GÖKBÖRÜ Açılış & Kurt Gözü Kırpma (Faz 8)
+ * - Sahte SVG metin veya çizilmiş kavis kullanmaz; 8 gerçek piksel şeffaf WebP katmanı kullanır.
+ * - Aşama 1: 7 harf (G, Ö, K, B, Ö, R, Ü) 0.12s kademeli uçuşla tam koordinatına oturur.
+ * - Aşama 2: 8. katman gerçek metalik alt kavis soldan sağa clip-path ile çizilir (1.5s -> 2.6s).
+ * - Aşama 3: 3 çift camgöbeği kurt gözü gerçekçi göz kapağı kırpması yapar (2.65s -> 3.25s).
+ * - Toplam ~4.0 sn; dokunulduğunda veya ESC ile anında geçilir.
  */
 (function (global) {
   "use strict";
 
-  var SPLASH_DURATION_MS = 2550;
+  var SPLASH_DURATION_MS = 4000;
   var dismissTimer = null;
   var isDismissed = false;
 
-  function buildLogoSvg(idPrefix, animate) {
-    var p = idPrefix || "gbSplash";
-    var clsLeft = animate ? "gb-word-left" : "";
-    var clsRight = animate ? "gb-word-right" : "";
-    var clsEyes = animate ? "gb-wolf-eyes" : "";
-    var clsArc = animate ? "gb-arc-stroke" : "";
-    var clsGlow = animate ? "gb-arc-glow" : "";
+  var MANIFEST = {"version": "v4.5-eyes-intact-8layer", "width": 1437, "height": 785, "y_split": 479, "header_src": "/static/splash_assets/logo_header.webp", "layers": [{"id": "G", "char": "G", "kind": "letter", "has_eyes": false, "x": 0, "y": 0, "w": 223, "h": 479, "x_pct": 0.0, "y_pct": 0.0, "w_pct": 15.5184, "h_pct": 61.0191, "src": "/static/splash_assets/layer_0_G.webp"}, {"id": "O1", "char": "Ö", "kind": "letter", "has_eyes": true, "x": 223, "y": 0, "w": 237, "h": 479, "x_pct": 15.5184, "y_pct": 0.0, "w_pct": 16.4927, "h_pct": 61.0191, "src": "/static/splash_assets/layer_1_O1.webp"}, {"id": "K", "char": "K", "kind": "letter", "has_eyes": false, "x": 460, "y": 0, "w": 188, "h": 479, "x_pct": 32.0111, "y_pct": 0.0, "w_pct": 13.0828, "h_pct": 61.0191, "src": "/static/splash_assets/layer_2_K.webp"}, {"id": "B", "char": "B", "kind": "letter", "has_eyes": false, "x": 648, "y": 0, "w": 99, "h": 479, "x_pct": 45.0939, "y_pct": 0.0, "w_pct": 6.8894, "h_pct": 61.0191, "src": "/static/splash_assets/layer_3_B.webp"}, {"id": "O2", "char": "Ö", "kind": "letter", "has_eyes": true, "x": 747, "y": 0, "w": 301, "h": 479, "x_pct": 51.9833, "y_pct": 0.0, "w_pct": 20.9464, "h_pct": 61.0191, "src": "/static/splash_assets/layer_4_O2.webp"}, {"id": "R", "char": "R", "kind": "letter", "has_eyes": false, "x": 1048, "y": 0, "w": 162, "h": 479, "x_pct": 72.9297, "y_pct": 0.0, "w_pct": 11.2735, "h_pct": 61.0191, "src": "/static/splash_assets/layer_5_R.webp"}, {"id": "U", "char": "Ü", "kind": "letter", "has_eyes": true, "x": 1210, "y": 0, "w": 227, "h": 479, "x_pct": 84.2032, "y_pct": 0.0, "w_pct": 15.7968, "h_pct": 61.0191, "src": "/static/splash_assets/layer_6_U.webp"}, {"id": "arc", "char": "ARC", "kind": "arc", "has_eyes": false, "x": 0, "y": 479, "w": 1437, "h": 306, "x_pct": 0.0, "y_pct": 61.0191, "w_pct": 100.0, "h_pct": 38.9809, "src": "/static/splash_assets/layer_7_arc.webp"}], "wolf_eyes": [{"layer_id": "O1", "x_pct": 16.0752, "y_pct": 25.9873, "w_pct": 11.3431, "h_pct": 11.5924}, {"layer_id": "O2", "x_pct": 60.334, "y_pct": 27.1338, "w_pct": 8.977, "h_pct": 10.1911}, {"layer_id": "U", "x_pct": 88.2394, "y_pct": 27.2611, "w_pct": 8.142, "h_pct": 10.3185}]};
 
-    /* 76353.jpg: Fırçalanmış gümüş metalik tipografi, ikiz kurt gözü noktaları ve içbükey metalik kavis */
-    return (
-      '<svg class="gb-splash-svg" viewBox="0 0 520 148" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GÖKBÖRÜ">' +
-        "<defs>" +
-          '<linearGradient id="' + p + 'Metal" x1="0%" y1="0%" x2="0%" y2="100%">' +
-            '<stop offset="0%" stop-color="#f8fafc"/>' +
-            '<stop offset="28%" stop-color="#cbd5e1"/>' +
-            '<stop offset="52%" stop-color="#64748b"/>' +
-            '<stop offset="76%" stop-color="#e2e8f0"/>' +
-            '<stop offset="100%" stop-color="#475569"/>' +
-          "</linearGradient>" +
-          '<linearGradient id="' + p + 'ArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">' +
-            '<stop offset="0%" stop-color="#52525b" stop-opacity="0.25"/>' +
-            '<stop offset="22%" stop-color="#cbd5e1" stop-opacity="0.9"/>' +
-            '<stop offset="50%" stop-color="#ffffff" stop-opacity="1"/>' +
-            '<stop offset="78%" stop-color="#cbd5e1" stop-opacity="0.9"/>' +
-            '<stop offset="100%" stop-color="#52525b" stop-opacity="0.25"/>' +
-          "</linearGradient>" +
-          '<radialGradient id="' + p + 'EyeGlow" cx="50%" cy="50%" r="50%">' +
-            '<stop offset="0%" stop-color="#f0f9ff" stop-opacity="1"/>' +
-            '<stop offset="45%" stop-color="#38bdf8" stop-opacity="0.88"/>' +
-            '<stop offset="100%" stop-color="#0284c7" stop-opacity="0"/>' +
-          "</radialGradient>" +
-          '<radialGradient id="' + p + 'ArcMist" cx="50%" cy="20%" r="55%">' +
-            '<stop offset="0%" stop-color="#38bdf8" stop-opacity="0.34"/>' +
-            '<stop offset="65%" stop-color="#0ea5e9" stop-opacity="0.08"/>' +
-            '<stop offset="100%" stop-color="#000000" stop-opacity="0"/>' +
-          "</radialGradient>" +
-          '<filter id="' + p + 'Bevel" x="-10%" y="-15%" width="120%" height="140%">' +
-            '<feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000000" flood-opacity="0.85"/>' +
-          "</filter>" +
-        "</defs>" +
-
-        /* Aşama 1: Sol grup (G O K) — Noktalar Aşama 2'de kurt gözü olarak ayrıca parlar */
-        '<g class="' + clsLeft + '" filter="url(#' + p + 'Bevel)">' +
-          '<text x="58" y="88" text-anchor="middle" font-family="Inter, system-ui, -apple-system, sans-serif" font-weight="700" font-size="64" letter-spacing="2" fill="url(#' + p + 'Metal)" stroke="rgba(255,255,255,0.28)" stroke-width="0.7">G</text>' +
-          '<text x="128" y="88" text-anchor="middle" font-family="Inter, system-ui, -apple-system, sans-serif" font-weight="700" font-size="64" letter-spacing="2" fill="url(#' + p + 'Metal)" stroke="rgba(255,255,255,0.28)" stroke-width="0.7">O</text>' +
-          '<text x="195" y="88" text-anchor="middle" font-family="Inter, system-ui, -apple-system, sans-serif" font-weight="700" font-size="64" letter-spacing="2" fill="url(#' + p + 'Metal)" stroke="rgba(255,255,255,0.28)" stroke-width="0.7">K</text>' +
-        "</g>" +
-
-        /* Aşama 1: Sağ grup (B O R U) */
-        '<g class="' + clsRight + '" filter="url(#' + p + 'Bevel)">' +
-          '<text x="260" y="88" text-anchor="middle" font-family="Inter, system-ui, -apple-system, sans-serif" font-weight="700" font-size="64" letter-spacing="2" fill="url(#' + p + 'Metal)" stroke="rgba(255,255,255,0.28)" stroke-width="0.7">B</text>' +
-          '<text x="328" y="88" text-anchor="middle" font-family="Inter, system-ui, -apple-system, sans-serif" font-weight="700" font-size="64" letter-spacing="2" fill="url(#' + p + 'Metal)" stroke="rgba(255,255,255,0.28)" stroke-width="0.7">O</text>' +
-          '<text x="396" y="88" text-anchor="middle" font-family="Inter, system-ui, -apple-system, sans-serif" font-weight="700" font-size="64" letter-spacing="2" fill="url(#' + p + 'Metal)" stroke="rgba(255,255,255,0.28)" stroke-width="0.7">R</text>' +
-          '<text x="462" y="88" text-anchor="middle" font-family="Inter, system-ui, -apple-system, sans-serif" font-weight="700" font-size="64" letter-spacing="2" fill="url(#' + p + 'Metal)" stroke="rgba(255,255,255,0.28)" stroke-width="0.7">U</text>' +
-        "</g>" +
-
-        /* Aşama 2: Ö (x=128), Ö (x=328) ve Ü (x=462) üzerinde ikiz buz-mavisi kurt gözü noktaları */
-        '<g class="' + clsEyes + '">' +
-          /* İlk Ö */
-          '<ellipse cx="117" cy="27" rx="11" ry="7" fill="url(#' + p + 'EyeGlow)"/>' +
-          '<ellipse cx="139" cy="27" rx="11" ry="7" fill="url(#' + p + 'EyeGlow)"/>' +
-          '<path d="M111 25 Q117 29 122 28 Q116 23 111 25 Z" fill="#e0f2fe"/>' +
-          '<path d="M145 25 Q139 29 134 28 Q140 23 145 25 Z" fill="#e0f2fe"/>' +
-          /* İkinci Ö */
-          '<ellipse cx="317" cy="27" rx="11" ry="7" fill="url(#' + p + 'EyeGlow)"/>' +
-          '<ellipse cx="339" cy="27" rx="11" ry="7" fill="url(#' + p + 'EyeGlow)"/>' +
-          '<path d="M311 25 Q317 29 322 28 Q316 23 311 25 Z" fill="#e0f2fe"/>' +
-          '<path d="M345 25 Q339 29 334 28 Q340 23 345 25 Z" fill="#e0f2fe"/>' +
-          /* Ü */
-          '<ellipse cx="451" cy="27" rx="11" ry="7" fill="url(#' + p + 'EyeGlow)"/>' +
-          '<ellipse cx="473" cy="27" rx="11" ry="7" fill="url(#' + p + 'EyeGlow)"/>' +
-          '<path d="M445 25 Q451 29 456 28 Q450 23 445 25 Z" fill="#e0f2fe"/>' +
-          '<path d="M479 25 Q473 29 468 28 Q474 23 479 25 Z" fill="#e0f2fe"/>' +
-        "</g>" +
-
-        /* Aşama 3: Alttaki ince içbükey kavis + yumuşak metalik yansıma (soldan sağa çizilir) */
-        '<ellipse class="' + clsGlow + '" cx="260" cy="126" rx="150" ry="18" fill="url(#' + p + 'ArcMist)"/>' +
-        '<path class="' + clsArc + '" d="M 32 128 Q 260 92 488 128" stroke="url(#' + p + 'ArcGrad)" stroke-width="4.2" stroke-linecap="round" fill="none"/>' +
-        '<path class="' + clsArc + '" d="M 72 123 Q 260 95 448 123" stroke="rgba(255,255,255,0.65)" stroke-width="1.2" stroke-linecap="round" fill="none"/>' +
-      "</svg>"
-    );
+  function buildRealPixelStage(animate) {
+    var html = '<div class="gb-px-logo-stage' + (animate ? " is-animated" : " is-static") + '" role="img" aria-label="GÖKBÖRÜ" style="aspect-ratio:' + MANIFEST.width + "/" + MANIFEST.height + ';">';
+    for (var i = 0; i < MANIFEST.layers.length; i++) {
+      var lyr = MANIFEST.layers[i];
+      var posStyle =
+        "left:" + lyr.x_pct + "%;" +
+        "top:" + lyr.y_pct + "%;" +
+        "width:" + lyr.w_pct + "%;" +
+        "height:" + lyr.h_pct + "%;";
+      if (lyr.kind === "letter") {
+        var delay = (0.12 * i).toFixed(2) + "s";
+        posStyle += "--gb-from-x:" + lyr.fromX + ";--gb-from-y:" + lyr.fromY + ";--gb-delay:" + delay + ";";
+        html +=
+          '<img class="gb-px-layer gb-px-letter" data-layer-id="' + lyr.id + '" src="' + lyr.src + '" alt="' + lyr.char + '" decoding="sync" draggable="false" style="' + posStyle + '"/>';
+      } else {
+        html +=
+          '<img class="gb-px-layer gb-px-arc" data-layer-id="arc" src="' + lyr.src + '" alt="" decoding="sync" draggable="false" style="' + posStyle + '"/>';
+        if (animate) { html += '<div class="gb-splash-arc-neon-glow" aria-hidden="true"></div>'; }
+      }
+    }
+    if (animate) {
+      for (var e = 0; e < MANIFEST.wolf_eyes.length; e++) {
+        var eye = MANIFEST.wolf_eyes[e];
+        var eStyle =
+          "left:" + (eye.x_pct - 0.6).toFixed(3) + "%;" +
+          "top:" + (eye.y_pct - 0.8).toFixed(3) + "%;" +
+          "width:" + (eye.w_pct + 1.2).toFixed(3) + "%;" +
+          "height:" + (eye.h_pct + 1.6).toFixed(3) + "%;";
+        html += '<div class="gb-wolf-eyelid" data-eye="' + eye.layer_id + '" style="' + eStyle + '"><span class="gb-eyelid-top"></span><span class="gb-eyelid-bot"></span></div>';
+      }
+    }
+    html += "</div>";
+    return html;
   }
 
   function renderWordmark(opts) {
     var compact = opts && opts.compact;
     if (compact) {
       return (
-        '<span class="inline-flex items-center gap-1.5 select-none" aria-label="GÖKBÖRÜ">' +
-          '<svg width="92" height="24" viewBox="0 0 520 148" fill="none" xmlns="http://www.w3.org/2000/svg">' +
-            buildLogoSvg("gbHdr", false).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "") +
-          "</svg>" +
+        '<span class="inline-flex items-center select-none" aria-label="GÖKBÖRÜ">' +
+          '<img src="' + MANIFEST.header_src + '" alt="GÖKBÖRÜ" class="gb-header-pixel-logo" decoding="async" draggable="false"/>' +
         "</span>"
       );
     }
-    return buildLogoSvg("gbMark", false);
+    return buildRealPixelStage(false);
   }
 
   function dismissSplashV3() {
@@ -121,7 +73,7 @@
     el.classList.add("gb-splash-exit");
     setTimeout(function () {
       if (el && el.parentNode) el.remove();
-    }, 440);
+    }, 420);
   }
 
   function mountSplash(forceReplay) {
@@ -138,17 +90,17 @@
     el.removeAttribute("style");
     el.onclick = dismissSplashV3;
     el.innerHTML =
-      '<div class="gb-splash-stage">' +
-        buildLogoSvg("gbSplash" + (forceReplay ? "R" : ""), true) +
+      '<div class="gb-splash-stage gb-splash-stack-v4">' +
+        '<img src="/static/splash_assets/gokboru_shape_transparent.webp" alt="Gökbörü" class="gb-splash-emblem-v4" decoding="sync" draggable="false" />' +
+        buildRealPixelStage(true) +
       "</div>" +
-      '<div class="gb-splash-footer">GÖKBÖRÜ AI &middot; Designed by Yunus Emre Kuşdil &amp; Samet Temizer</div>';
+      '<div class="gb-splash-footer">GÖKBÖRÜ AI &middot; Designed by Yunus Emre Kuşdil</div>';
 
-    /* Mevcut legacy dismissSplash'i bu v3 kapanışına bağla */
     global.dismissSplash = dismissSplashV3;
 
     var reduced = typeof global.matchMedia === "function" &&
       global.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var duration = reduced ? 650 : SPLASH_DURATION_MS;
+    var duration = reduced ? 700 : SPLASH_DURATION_MS;
 
     if (dismissTimer) clearTimeout(dismissTimer);
     dismissTimer = setTimeout(dismissSplashV3, duration);
@@ -163,11 +115,11 @@
     dismiss: dismissSplashV3,
     replay: replay,
     renderWordmark: renderWordmark,
+    MANIFEST: MANIFEST,
     SPLASH_DURATION_MS: SPLASH_DURATION_MS
   };
 
   if (typeof document !== "undefined") {
-    /* Legacy 1400ms/1800ms zamanlayıcıyı bastırmak için hemen kancala */
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", function () { mountSplash(false); });
     } else {

@@ -37,10 +37,10 @@ def test_faz103_splash_logo_v3_three_stage_choreography_and_syntax() -> None:
     assert res.returncode == 0, res.stderr
     src = js_path.read_text(encoding="utf-8")
     assert "global.GokboruSplashV3" in src
-    assert "gb-word-left" in src
-    assert "gb-word-right" in src
-    assert "gb-wolf-eyes" in src
-    assert "gb-arc-stroke" in src
+    assert "gb-px-letter" in src
+    assert "gb-px-arc" in src
+    assert "gb-wolf-eyelid" in src
+    assert "layer_7_arc.webp" in src
     assert "prefers-reduced-motion: reduce" in src
     assert "replay" in src
 

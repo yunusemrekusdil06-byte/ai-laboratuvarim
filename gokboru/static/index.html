@@ -4,11 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0a0a0b" />
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+  <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>GÖKBÖRÜ AI</title>
   <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/static/splash_assets/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/static/splash_assets/icon-192.png" />
   <link rel="stylesheet" href="static/vendor/fonts.css?v=1" />
 
   <!-- KaTeX Matematik & Formül Motoru -->
@@ -102,31 +105,17 @@
   <link rel="stylesheet" href="/static/design_tokens_v2.css?v=1" />
   <link rel="stylesheet" href="/static/flagship_ui_v2.css?v=1" />
   <link rel="stylesheet" href="/static/oled_corporate_v3.css?v=1" />
+  <link rel="stylesheet" href="/static/glass_v4.css?v=1" />
 </head>
 <body class="bg-obsidian text-zinc-100 font-sans antialiased h-[100dvh] w-full overflow-hidden selection:bg-sky-400/30 selection:text-sky-100">
 
   <!-- Açılış Ekranı -->
-  <div id="splashScreen" style="z-index:9999;background:#080a0f;" onclick="dismissSplash()"
-    class="fixed inset-0 z-[100] bg-obsidian flex flex-col items-center justify-center cursor-pointer transition-opacity duration-500">
-    <canvas id="splashMatrixCanvas" class="absolute inset-0 w-full h-full opacity-50 pointer-events-none"></canvas>
-    <div class="relative z-10 flex flex-col items-center text-center px-6 space-y-4">
-      <div class="w-24 h-24 rounded-3xl bg-sidebar/90 border border-sky-400/40 flex items-center justify-center shadow-2xl splash-logo-glow overflow-hidden">
-        <svg class="w-14 h-14" width="56" height="56" viewBox="0 0 512 512" fill="none">
-          <path d="M148 340 L186 156 L256 226 L326 156 L364 340 L256 384 Z" stroke="#e2e8f0" stroke-width="20" stroke-linejoin="round"/>
-          <circle cx="218" cy="264" r="15" fill="#38bdf8"/>
-          <circle cx="294" cy="264" r="15" fill="#38bdf8"/>
-        </svg>
-      </div>
-      <div class="space-y-1">
-        <div class="font-display text-3xl sm:text-4xl font-bold tracking-[0.26em] text-zinc-100 pl-[0.26em]">GÖKBÖRÜ</div>
-        <div class="text-[11px] uppercase tracking-[0.2em] text-sky-400/80">Analitik Zekâ Platformu</div>
-      </div>
-      <div class="text-[11px] text-zinc-500 pt-1">Geçmek için dokunun</div>
+  <div id="splashScreen" style="z-index:9999;background:#000000;" onclick="dismissSplash()"
+    class="gb-splash-v3 fixed inset-0 z-[100] flex flex-col items-center justify-center cursor-pointer transition-opacity duration-500">
+    <div class="gb-splash-stage">
+      <img src="/static/splash_assets/logo_header.webp" alt="GÖKBÖRÜ" style="width:min(88vw,640px);height:auto;" class="select-none pointer-events-none" />
     </div>
-    <div class="absolute bottom-6 text-center space-y-0.5 px-4">
-      <div class="text-[11px] text-zinc-400">Designed by <span class="text-zinc-200 font-medium">Yunus Emre Kuşdil</span> &amp; <span class="text-zinc-200 font-medium">Samet Temizer</span></div>
-      <div class="text-[10px] text-zinc-500">&copy; 2026 Tüm hakları saklıdır.</div>
-    </div>
+    <div class="gb-splash-footer">GÖKBÖRÜ AI &middot; Designed by Yunus Emre Kuşdil</div>
   </div>
 
   <!-- Metin Seçince Çıkan "Gökbörü'ye Sor" Balonu -->
@@ -252,7 +241,7 @@
           <span class="text-[10px] text-zinc-500">↗</span>
         </button>
         <div class="pt-1.5 border-t border-white/[0.06] text-[10px] text-zinc-500 text-center leading-tight">
-          Designed by <span class="text-zinc-300 font-medium">Yunus Emre Kuşdil</span> &amp; <span class="text-zinc-300 font-medium">Samet Temizer</span>
+          Designed by <span class="text-zinc-300 font-medium">Yunus Emre Kuşdil</span>
           <div class="text-[9px] text-zinc-600 mt-0.5">&copy; 2026 Tüm hakları saklıdır.</div>
         </div>
       </div>
@@ -429,8 +418,8 @@
                 <div id="gbWaveBars" class="flex items-center justify-center gap-[3px] h-7"></div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" onclick="stopVoiceRecording(false)" title="Durdur" class="px-2.5 py-1.5 rounded-xl bg-surfaceHover hover:bg-white/15 border border-white/10 text-zinc-100 text-xs font-medium flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-[2px] bg-rose-400 inline-block"></span><span>Durdur</span></button>
-                <button type="button" onclick="stopVoiceRecording(true)" title="Durdur ve Gönder" class="p-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-obsidian font-semibold"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5L12 3m0 0l7.5 7.5M12 3v18"/></svg></button>
+                <button type="button" onclick="stopVoiceRecording(false)" title="Kaydı Durdur" aria-label="Kaydı Durdur" class="p-2 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-zinc-100 flex items-center justify-center"><svg class="w-4 h-4" width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg></button>
+                <button type="button" onclick="stopVoiceRecording(true)" title="Gönder" aria-label="Gönder" class="p-2 rounded-full bg-white text-black hover:bg-zinc-200 flex items-center justify-center"><svg class="w-4 h-4" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5L12 3m0 0l7.5 7.5M12 3v18"/></svg></button>
               </div>
             </div>
             <div id="composerNormalRow" class="flex items-end gap-1.5">
@@ -693,7 +682,7 @@
 
           <div class="bg-obsidian/60 border border-white/[0.06] rounded-2xl p-4 text-xs text-zinc-400 space-y-1">
             <div><strong class="text-zinc-200">GÖKBÖRÜ AI</strong> — Çoklu Kullanıcı İzolasyonu &amp; Yönetici Kod Kilidi Aktif</div>
-            <div>&copy; 2026 Yunus Emre Kuşdil &amp; Samet Temizer. Tüm hakları saklıdır.</div>
+            <div>&copy; 2026 Yunus Emre Kuşdil. Tüm hakları saklıdır.</div>
           </div>
         </div>
 
@@ -754,8 +743,7 @@
 
   <script>
     const FALLBACK_PROFILES = [
-      { id: 'yunus', name: 'Yunus Emre Kuşdil', initials: 'YK', role: 'Yönetici • İktisat • Nörofinans • Yazılım', greeting_name: 'Yunus Bey', default_city: 'İzmir', is_admin: true, has_pin: false },
-      { id: 'samet', name: 'Samet Temizer', initials: 'ST', role: 'Geliştirici • Maliye • Kamu Politikası', greeting_name: 'Samet Bey', default_city: 'İzmir', is_admin: false, has_pin: false },
+      { id: 'guest', name: 'Misafir Kullanıcı', initials: 'MK', role: 'Standart Oturum', greeting_name: 'Hoş geldiniz', default_city: 'İzmir', is_admin: false, has_pin: false },
     ];
     const TIER_META = {
       yalin: { label: 'Yalın', subtitle: 'Hızlı ve kompakt yanıtlar', defaultMode: 'fast' },
@@ -818,6 +806,7 @@
       mediaRecorder: null, audioChunks: [], isRecording: false,
       splashDismissed: false,
     };
+    window.state = state;
 
     if (window.marked) marked.setOptions({ breaks: true, gfm: true });
 
@@ -1418,7 +1407,7 @@
     function scheduleSelectionCheck() { clearTimeout(selTimer); selTimer = setTimeout(updateSelectionQuotePopup, 80); }
     document.addEventListener('mouseup', scheduleSelectionCheck);
     document.addEventListener('touchend', scheduleSelectionCheck);
-    document.addEventListener('selectionchange', scheduleSelectionCheck);
+    /* Faz 10: Mobil Chrome doğal kopyalamayı korumak için selectionchange kancası kaldırıldı */
 
     let swipeStartX = 0, swipeStartY = 0, swipeTargetEl = null;
     document.addEventListener('touchstart', (e) => {
@@ -1647,7 +1636,7 @@
       const locEl = document.getElementById('locationLabelText');
       if (locEl) locEl.textContent = state.locationLabel;
 
-      const isAdmin = Boolean(meta.is_admin);
+      const isAdmin = Boolean(meta.is_admin && window.__gbAuthMe && window.__gbAuthMe.authenticated);
       const sideAdminBtn = document.getElementById('sidebarAdminReportBtn');
       const sideSelfCodeBtn = document.getElementById('sidebarSelfCodeBtn');
       const wsBetaTab = document.getElementById('wsTab_beta');
@@ -2519,10 +2508,14 @@
         const meta = getActiveProfileMeta();
         const h = new Date().getHours();
         const greet = h >= 5 && h < 12 ? 'Günaydın' : (h < 18 ? 'İyi günler' : (h < 22 ? 'İyi akşamlar' : 'İyi geceler'));
+        const v4Greeting = (window.__gbAuthMe && window.__gbAuthMe.authenticated)
+          ? (escapeHtml(greet) + ' ' + escapeHtml(meta.greeting_name))
+          : 'Hemen başlayalım';
         inner.innerHTML = `
-          <div class="pt-24 sm:pt-28 pb-10 flex flex-col items-center text-center space-y-2.5 max-w-xl mx-auto gb-no-select select-none">
-            <div class="text-xs font-mono uppercase tracking-[0.32em] text-gold-300/90">GÖKBÖRÜ</div>
-            <h1 class="font-display text-2xl sm:text-3xl font-bold text-zinc-100 tracking-tight">${escapeHtml(greet)} ${escapeHtml(meta.greeting_name)}</h1>
+          <div class="gb-welcome-v4 gb-no-select select-none">
+            <img src="/static/splash_assets/gokboru_shape_transparent.webp" alt="Gökbörü" class="gb-welcome-emblem-v4" decoding="async" draggable="false" />
+            <img src="/static/splash_assets/logo_header.webp" alt="GÖKBÖRÜ" class="gb-welcome-logo-v4" />
+            <h1 id="welcomeGreeting" class="gb-welcome-heading-v4">${v4Greeting}</h1>
           </div>`;
         return;
       }
@@ -2578,10 +2571,7 @@
                 <button type="button" onclick="speakMessage(decodeURIComponent('${enc}'))" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-sky-300">Dinle</button>
                 <button type="button" onclick="stopSpeaking()" class="gb-tts-stop-btn hidden px-2 py-1 rounded-lg hover:bg-surface hover:text-rose-300">Durdur</button>
                 <button type="button" onclick="copyTextFallback(decodeURIComponent('${enc}'))" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-zinc-200">Kopyala</button>
-                <button type="button" onclick="setQuoteText(decodeURIComponent('${enc}'))" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-sky-300">↪ Alıntıla</button>
-                <button type="button" onclick="exportMessageToPdf(${idx})" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-amber-300">PDF İndir</button>
-                <button type="button" onclick="openPdfStudio(${idx})" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-sky-300">PDF Stüdyo (+Ek PDF)</button>
-                ${m.id ? `<button type="button" onclick="forkChatAt(${m.id})" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-purple-300">Dallandır</button>` : ''}
+                <button type="button" onclick="exportMessageToPdf(${idx})" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-zinc-200">PDF İndir</button>
               </div>
               ${modelFooterHtml}
             </div>
@@ -3527,5 +3517,7 @@
   <script src="/static/sidebar_v3.js?v=1"></script>
   <script src="/static/dual_panel_v3.js?v=1"></script>
   <script src="/static/settings_customize_v3.js?v=1"></script>
+  <script src="/static/glass_ui_v4.js?v=1"></script>
+  <script src="/static/canvas_cards_v4.js?v=1"></script>
 </body>
 </html>

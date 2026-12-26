@@ -158,6 +158,25 @@ def resolve_effective_requester_profile(request: Request, fallback_profile_id: s
     return fallback_profile_id
 
 
+def resolve_verified_admin_profile(request: Request, fallback_profile_id: str = "guest") -> str:
+    """
+    Faz 3 Yönetici Kilidi: OAuth aktifken imzalı Google oturumu olmadan admin erişimini reddeder.
+    OAuth kapalı yerel testlerde ise anonim varsayılanı 'guest' tutarak sızıntıyı engeller.
+    """
+    sess = get_session_from_request(request)
+    if sess and sess.get("profile_id"):
+        email = str(sess.get("email") or "").strip().lower()
+        if email and email in _get_admin_emails():
+            return str(sess["profile_id"])
+        raise PermissionError("Bu işlem yalnızca yetkili yönetici Google hesabı ile yapılabilir.")
+    if is_oauth_configured():
+        raise PermissionError("Yönetici işlemi için Google ile giriş yapmanız gerekiyor.")
+    pid = (fallback_profile_id or "guest").strip().lower()
+    if not pid or pid in ("guest", "misafir", "anon"):
+        raise PermissionError("Anonim oturumla yönetici uç noktasına erişilemez.")
+    return pid
+
+
 def build_google_auth_url(
     state: str,
     include_workspace_scopes: bool = False,

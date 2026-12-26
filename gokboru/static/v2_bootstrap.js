@@ -42,6 +42,8 @@
   }
 
   function enhanceWelcomeHero() {
+    return; /* V4: real 76353 logo welcome */
+    return; /* V4 handles welcome logo & quota inside Settings */
     var inner = document.getElementById("messagesInner");
     if (!inner) return;
     var h1 = inner.querySelector("h1");
@@ -213,3 +215,42 @@
 
   root.GokboruV2Bootstrap = { boot: boot, enhanceWelcomeHero: enhanceWelcomeHero };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
+
+/* Faz 11 — Canlı Dinamik Kota Göstergesi (/api/quota/status) */
+(function () {
+  'use strict';
+  function refreshQuotaPill() {
+    return; /* V4: quota % lives in Settings */
+    return; /* V4 handles welcome logo & quota inside Settings */
+    var host = document.getElementById('gbHeaderAuthHost');
+    if (!host || !host.parentNode) return;
+    var pill = document.getElementById('gbQuotaPillV4');
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'gbQuotaPillV4';
+      pill.className = 'gb-quota-pill-v4';
+      pill.title = 'Dinamik günlük katman kotası ve aktif API havuzu';
+      host.parentNode.insertBefore(pill, host);
+    }
+    var pid = (window.activeProfileId || 'guest');
+    fetch('/api/quota/status?profile_id=' + encodeURIComponent(pid), { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.tiers) return;
+        var k = d.tiers.kun || {};
+        var a = d.tiers.alaz || {};
+        var kTxt = k.unlimited ? '∞' : String(k.remaining != null ? k.remaining : '—');
+        var aTxt = a.unlimited ? '∞' : String(a.remaining != null ? a.remaining : '—');
+        var pCnt = Number(d.active_provider_count || 0);
+        pill.innerHTML = '<span>Kün <strong>' + kTxt + '</strong></span><span>·</span><span>Alaz <strong>' + aTxt + '</strong></span>' + (pCnt > 0 ? '<span>·</span><span>' + pCnt + ' API</span>' : '');
+      })
+      .catch(function () {});
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { setTimeout(refreshQuotaPill, 400); });
+  } else {
+    setTimeout(refreshQuotaPill, 400);
+  }
+  window.refreshGokboruQuotaPill = refreshQuotaPill;
+})();

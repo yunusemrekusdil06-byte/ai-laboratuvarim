@@ -1,0 +1,16 @@
+.git
+.github
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.venv
+venv
+tests
+engineering_ledger
+gokboru/data
+*.db
+*.sqlite
+*.log
+.env
+.env.*
