@@ -31,3 +31,8 @@ Bu tek sayfalık yaşayan özet, `engineering_ledger/events.jsonl` kayıtlarınd
 - **CASA Uyumlu Drive (`drive.file`):** `google_auth.py` içindeki geniş `drive.readonly` kapsamı kaldırılıp `drive.file` kapsamına geçildi; `/api/google/picker-config` ve `/api/google/drive/import` uç noktaları eklendi.
 - **Ek Tepsisi, Fotoğraf & Gerçek Kamera:** Üst `#attachedDocsBar` şeridi kaldırılarak mesaj kutusu içine `#composerAttachmentTray` taşındı; `accept='image/*'` fotoğraf seçici ve gerçek `getUserMedia` yarım ekran kamera modalı eklendi.
 - **Eklentiler Bloğu:** `+` menüsüne çerçeveli `@grafik`, `@tcmb`, `@fred`, `@web`, `@pdf` hızlı ekleme düğmeleri yerleştirildi.
+
+## Dalga 4 (UI, Light Mode, Mobil/Tablet UX, Yedekleme ve PWA)
+- **Yazım & Kota Temizliği:** Tüm `Yunus Emre Kuşdili` yazımları `Yunus Emre Kuşdil` olarak düzeltildi; `dynamic_quota.py` içindeki sabit `samet` varsayılanı kaldırıldı.
+- **Light Mode & Mobil UX:** `glass_v4.css` içine Light Mode Markdown tablo/kod kontrast kuralları, `#messageInput` `overscroll-behavior: contain` scroll izolasyonu, nötr aktif sohbet vurgusu, tablet Ayarlar genişliği ve `390px` başlık sıkılaştırması eklendi. `index.html` içine Android `24px < startX < 80px` güvenli çekmece kaydırma ve okunmamış mavi nokta eklendi (`★`/`×` kalabalığı kaldırıldı).
+- **Gerçek Backend Bağlantıları & PWA:** `Yedekle ve Aktar` gerçek JSON okuyup geri yükler hale getirildi; `Özelleştir` `/api/lessons`'a, Not Defterleri gerçek `/api/notebooks`'a bağlandı; `Genel` modu 'Genel sohbet, araştırma ve analiz' + monokrom pusula ikonu aldı; `icon-512.png` ve `icon-192.png` W3C %56.6 güvenli alanla yeniden üretildi.

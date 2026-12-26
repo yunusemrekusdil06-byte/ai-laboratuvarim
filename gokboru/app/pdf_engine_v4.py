@@ -122,7 +122,7 @@ def _build_pdf_html_document(title: str, content_md: str, subtitle: str = "") ->
       color: #6b7280;
     }}
     @bottom-left {{
-      content: "Yunus Emre Kuşdili · © 2026 Gökbörü AI";
+      content: "Yunus Emre Kuşdil · © 2026 Gökbörü AI";
       font-family: "DejaVu Sans", sans-serif;
       font-size: 8pt;
       color: #9ca3af;

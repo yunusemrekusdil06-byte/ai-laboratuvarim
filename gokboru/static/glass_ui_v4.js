@@ -453,7 +453,7 @@
             </button>
           </div>
           <div style="margin-top:auto;padding:24px 8px 12px;text-align:center;font-size:11.5px;color:var(--gb-text-dim);line-height:1.6;">
-            <div style="color:var(--gb-text-muted);font-weight:600;">Yunus Emre Kuşdili</div>
+            <div style="color:var(--gb-text-muted);font-weight:600;">Yunus Emre Kuşdil</div>
             <div>&copy; 2026 Gökbörü AI · Tüm hakları saklıdır.</div>
           </div>
         </div>
@@ -588,7 +588,7 @@
       let segMode = stylePref.mode || "genel";
       document.getElementById("gbModeSegGenel").onclick = () => { segMode = "genel"; stylePref.mode = segMode; localStorage.setItem("gb_style_v4", JSON.stringify(stylePref)); renderSettingsV4("customize"); };
       document.getElementById("gbModeSegTeknik").onclick = () => { segMode = "teknik"; stylePref.mode = segMode; localStorage.setItem("gb_style_v4", JSON.stringify(stylePref)); renderSettingsV4("customize"); };
-      document.getElementById("gbCustSaveBtn").onclick = () => {
+      document.getElementById("gbCustSaveBtn").onclick = async () => {
         const next = {
           mode: segMode,
           tone: document.getElementById("gbCustTone").value,
@@ -601,6 +601,17 @@
           speed: Number(spEl.value),
         };
         localStorage.setItem("gb_style_v4", JSON.stringify(next));
+        try {
+          const pid = (auth && auth.profile_id) || localStorage.getItem("gokboru_profile_id") || "yunus";
+          const ruleSummary = next.prompt
+            ? `Kullanıcı stil tercihi (${next.mode}/${next.tone}): ${next.prompt}`
+            : `Kullanıcı stil tercihi: mod=${next.mode}, ton=${next.tone}, sıcaklık=${next.warmth}, detay=${next.detail}`;
+          await fetch("/api/lessons", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ rule_text: ruleSummary, source_note: "Özelleştir Ayarları", profile_id: pid }),
+          });
+        } catch (_) {}
         if (typeof window.showToast === "function") window.showToast("Özelleştirme kaydedildi.", "success");
         renderSettingsV4("root");
       };
@@ -684,18 +695,51 @@
       `;
       document.getElementById("gbSetBackRoot").onclick = () => renderSettingsV4("root");
       document.getElementById("gbBkExport").onclick = () => {
-        const blob = new Blob([JSON.stringify({ theme: themePref, style: stylePref, exported_at: new Date().toISOString() }, null, 2)], { type: "application/json" });
+        let drafts = {};
+        try { drafts = JSON.parse(localStorage.getItem("gb_drafts_by_chat") || "{}") || {}; } catch (_) {}
+        const payload = {
+          version: "4.4.0",
+          theme: localStorage.getItem("gb_theme_v4") || themePref || "dark",
+          style: stylePref,
+          drafts,
+          exported_at: new Date().toISOString(),
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
+        a.href = url;
         a.download = "gokboru_yedek.json";
+        document.body.appendChild(a);
         a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2500);
+        if (typeof window.showToast === "function") window.showToast("Yedek dosyası indirildi.", "success");
       };
       document.getElementById("gbBkImport").onclick = () => {
         const inp = document.createElement("input");
         inp.type = "file";
-        inp.accept = ".json";
-        inp.onchange = () => {
-          if (typeof window.showToast === "function") window.showToast("Yedek aktarıldı.", "success");
+        inp.accept = ".json,application/json";
+        inp.onchange = async () => {
+          const file = inp.files && inp.files[0];
+          if (!file) return;
+          try {
+            const raw = await file.text();
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== "object") throw new Error("Geçersiz JSON");
+            if (typeof parsed.theme === "string" && ["dark", "light", "system"].includes(parsed.theme)) {
+              applyThemeV4(parsed.theme);
+            }
+            if (parsed.style && typeof parsed.style === "object") {
+              localStorage.setItem("gb_style_v4", JSON.stringify(parsed.style));
+            }
+            if (parsed.drafts && typeof parsed.drafts === "object") {
+              localStorage.setItem("gb_drafts_by_chat", JSON.stringify(parsed.drafts));
+            }
+            if (typeof window.showToast === "function") window.showToast("Yedek başarıyla içe aktarıldı.", "success");
+            renderSettingsV4("root");
+          } catch (_) {
+            if (typeof window.showToast === "function") window.showToast("Geçersiz veya bozuk yedek JSON dosyası.", "error");
+          }
         };
         inp.click();
       };
@@ -709,7 +753,7 @@
   }
 
   /* ── 7. DEDICATED NOTEBOOKS VIEW (Replaces Hızlı Not Sayfası) ──────────── */
-  function openNotebooksV4() {
+  async function openNotebooksV4() {
     let ov = document.getElementById("gbNotebooksV4Overlay");
     if (!ov) {
       ov = document.createElement("div");
@@ -720,36 +764,64 @@
       document.body.appendChild(ov);
     }
     const panel = document.getElementById("gbNotebooksV4Panel");
-    const items = JSON.parse(localStorage.getItem("gb_notebooks_v4") || '[{"id":"nb1","title":"Makro İktisat Çalışması","sources":3,"notes":2},{"id":"nb2","title":"Gökbörü Geliştirme","sources":5,"notes":4}]');
+    ov.classList.add("open");
+    const pid = localStorage.getItem("gokboru_profile_id") || "yunus";
+    let items = [];
+    try {
+      const r = await fetch("/api/notebooks?profile_id=" + encodeURIComponent(pid));
+      if (r.ok) {
+        const d = await r.json();
+        items = Array.isArray(d.notebooks) ? d.notebooks : [];
+      }
+    } catch (_) {}
     panel.innerHTML = `
       <div class="gb-v4-sheet-head">
         <button type="button" class="gb-sb-icon-btn" id="gbNbClose"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg></button>
         <span class="gb-v4-sheet-title">Not Defterleri</span>
-        <button type="button" id="gbNbAddBtn" style="padding:7px 12px;border-radius:999px;background:var(--gb-glass-soft);border:1px solid var(--gb-border);color:var(--gb-text);font-size:12px;font-weight:600;cursor:pointer;">+ Yeni</button>
+        <span style="width:36px;"></span>
       </div>
       <div class="gb-v4-sheet-body">
+        <div class="gb-v4-group" style="padding:10px;display:flex;gap:8px;align-items:center;">
+          <input id="gbNbNewName" type="text" placeholder="Yeni not defteri adı..." style="flex:1;background:transparent;border:none;outline:none;color:var(--gb-text);font-size:13.5px;padding:4px 6px;" />
+          <button type="button" id="gbNbCreateBtn" style="padding:7px 14px;border-radius:999px;background:var(--gb-cta-bg);color:var(--gb-cta-text);border:none;font-size:12px;font-weight:600;cursor:pointer;">Oluştur</button>
+        </div>
         <div class="gb-v4-group">
-          ${items.map((nb) => `
-            <button type="button" class="gb-v4-group-row">
+          ${items.length ? items.map((nb) => `
+            <button type="button" class="gb-v4-group-row" data-nb-id="${nb.id}">
               <div>
-                <div style="font-weight:600;">${nb.title}</div>
-                <div style="font-size:12px;color:var(--gb-text-muted);margin-top:2px;">${nb.sources} kaynak · ${nb.notes} not</div>
+                <div style="font-weight:600;">${String(nb.name || "Not Defteri").replace(/</g, "&lt;")}</div>
+                <div style="font-size:12px;color:var(--gb-text-muted);margin-top:2px;">${nb.doc_count || 0} kaynak · ${nb.chat_count || 0} sohbet</div>
               </div>
               <span class="gb-v4-group-sub">&rsaquo;</span>
             </button>
-          `).join("")}
+          `).join("") : `<div style="padding:18px;text-align:center;font-size:13px;color:var(--gb-text-muted);">Henüz not defteri yok.</div>`}
         </div>
       </div>
     `;
     document.getElementById("gbNbClose").onclick = () => ov.classList.remove("open");
-    document.getElementById("gbNbAddBtn").onclick = () => {
-      const name = prompt("Yeni not defteri adı:");
-      if (!name || !name.trim()) return;
-      items.unshift({ id: "nb_" + Date.now(), title: name.trim(), sources: 0, notes: 0 });
-      localStorage.setItem("gb_notebooks_v4", JSON.stringify(items));
-      openNotebooksV4();
+    document.getElementById("gbNbCreateBtn").onclick = async () => {
+      const inp = document.getElementById("gbNbNewName");
+      const name = (inp && inp.value || "").trim();
+      if (!name) return;
+      try {
+        const res = await fetch("/api/notebooks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, description: "", profile_id: pid }),
+        });
+        if (res.ok) {
+          if (typeof window.loadNotebooks === "function") await window.loadNotebooks();
+          openNotebooksV4();
+        }
+      } catch (_) {}
     };
-    ov.classList.add("open");
+    panel.querySelectorAll("[data-nb-id]").forEach((btn) => {
+      btn.onclick = () => {
+        const id = Number(btn.getAttribute("data-nb-id"));
+        ov.classList.remove("open");
+        if (typeof window.selectNotebook === "function") window.selectNotebook(id);
+      };
+    });
   }
 
   /* ── 8. '+' GLASS MENU (5 Square Tiles + Eklentiler) + HALF-SCREEN CAMERA ─ */
@@ -902,7 +974,7 @@
       const ft = document.createElement("div");
       ft.id = "gbMainFooterV4";
       ft.className = "gb-main-footer-v4";
-      ft.innerHTML = "Yunus Emre Kuşdili &middot; &copy; 2026 Gökbörü AI · Tüm hakları saklıdır.";
+      ft.innerHTML = "Yunus Emre Kuşdil &middot; &copy; 2026 Gökbörü AI · Tüm hakları saklıdır.";
       composerWrap.appendChild(ft);
     }
   }

@@ -12,8 +12,8 @@
     genel: {
       id: "genel",
       label: "Genel",
-      subtitle: "Akademik araştırma, iktisat ve sohbet",
-      icon: "sparkles"
+      subtitle: "Genel sohbet, araştırma ve analiz",
+      icon: "compass"
     },
     gelistirme: {
       id: "gelistirme",
@@ -24,8 +24,12 @@
   };
 
   function iconSvg(name, size) {
+    var sz = size || 16;
+    if (name === "compass") {
+      return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.4 13.4 8.5 15.5 10.6 10.6 15.5 8.5"/></svg>';
+    }
     if (global.GokboruIconsV3 && typeof global.GokboruIconsV3.svg === "function") {
-      return global.GokboruIconsV3.svg(name, { size: size || 16 });
+      return global.GokboruIconsV3.svg(name, { size: sz });
     }
     return "";
   }

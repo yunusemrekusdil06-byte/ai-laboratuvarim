@@ -101,7 +101,7 @@ def classify_user_priority(
 
     close_ids = {
         x.strip().lower()
-        for x in (os.getenv("GOKBORU_CLOSE_USERS") or "samet,samet_temizer").split(",")
+        for x in (os.getenv("GOKBORU_CLOSE_USERS") or "").split(",")
         if x.strip()
     }
     pid_low = (profile_id or "").strip().lower()

@@ -105,7 +105,7 @@
   <link rel="stylesheet" href="/static/design_tokens_v2.css?v=1" />
   <link rel="stylesheet" href="/static/flagship_ui_v2.css?v=1" />
   <link rel="stylesheet" href="/static/oled_corporate_v3.css?v=1" />
-  <link rel="stylesheet" href="/static/glass_v4.css?v=1" />
+  <link rel="stylesheet" href="/static/glass_v4.css?v=44" />
 </head>
 <body class="bg-obsidian text-zinc-100 font-sans antialiased h-[100dvh] w-full overflow-hidden selection:bg-sky-400/30 selection:text-sky-100">
 
@@ -829,6 +829,7 @@
       lastSubmittedHash: '',
       lastSubmittedAt: 0,
       activeStreams: new Map(),
+      unreadChats: new Set(),
       userScrolledUp: false,
       editingMessageIdx: null,
       quotedText: '',
@@ -1627,6 +1628,30 @@
       }
     }, { passive: true });
 
+    /* Dalga 4: Android 13-15+ / One UI sistem geri hareketiyle (x<=24px) çakışmayan çekmece kaydırma (24px < startX < 80px) */
+    let _drawerSwipeX = 0, _drawerSwipeY = 0, _drawerSwipeActive = false;
+    document.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) { _drawerSwipeActive = false; return; }
+      const x = e.touches[0].clientX;
+      const sb = document.getElementById('sidebar');
+      const isClosed = sb && sb.classList.contains('-translate-x-full');
+      if (isClosed && x > 24 && x < 80) {
+        _drawerSwipeActive = true;
+        _drawerSwipeX = x;
+        _drawerSwipeY = e.touches[0].clientY;
+      } else {
+        _drawerSwipeActive = false;
+      }
+    }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      if (!_drawerSwipeActive || !e.changedTouches.length) return;
+      _drawerSwipeActive = false;
+      const dx = e.changedTouches[0].clientX - _drawerSwipeX;
+      const dy = Math.abs(e.changedTouches[0].clientY - _drawerSwipeY);
+      const selected = (window.getSelection()?.toString() || '').trim();
+      if (dx > 60 && dy < 38 && !selected) toggleSidebar(true);
+    }, { passive: true });
+
     // -------------------------------------------------------------------------
     // PARÇALI DOSYA YÜKLEME & UZUN METİN YAPIŞTIRMA
     // -------------------------------------------------------------------------
@@ -2337,13 +2362,11 @@
         return `
           <div role="button" tabindex="0" data-chat-row="${c.id}" onclick="openChat(${c.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openChat(${c.id});}" class="gb-chat-row group flex items-center gap-1 rounded-xl px-2.5 py-1.5 ${isActive ? 'gb-chat-row-active text-zinc-100' : 'text-zinc-400 hover:bg-surface'}">
             <span class="flex-1 flex items-center gap-1.5 text-left text-[12.5px] truncate min-w-0 py-0.5">
-              ${busy ? '<span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse shrink-0" title="Yanıt yazılıyor"></span>' : ''}
+              ${busy ? '<span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse shrink-0" title="Yanıt yazılıyor"></span>' : (state.unreadChats.has(c.id) ? '<span class="w-2 h-2 rounded-full bg-sky-400 shrink-0" title="Okunmamış yanıt"></span>' : '')}
               ${c.parent_chat_id ? '<span class="text-purple-400">⑂</span>' : ''}
               <span class="truncate">${escapeHtml(c.title)}</span>
               ${hasChatDraft(c.id) ? '<span class="ml-auto shrink-0 text-[11px] text-amber-400/90" title="Gönderilmemiş taslak">✎</span>' : ''}
             </span>
-            <button type="button" onclick="event.stopPropagation(); togglePinChat(${c.id}, ${!c.is_pinned})" title="Sabitle" class="gb-row-action p-1 ${c.is_pinned ? 'text-sky-400' : 'text-zinc-500 opacity-60 lg:opacity-0 group-hover:opacity-100'}">★</button>
-            <button type="button" onclick="event.stopPropagation(); confirmDeleteChat(${c.id})" title="Sohbeti Sil" class="gb-row-action p-1 text-zinc-500 hover:text-rose-400 opacity-60 lg:opacity-0 group-hover:opacity-100">×</button>
           </div>`;
       }).join('');
     }
@@ -2371,6 +2394,7 @@
       const loadSeq = (state._chatLoadSeq = (state._chatLoadSeq || 0) + 1);
       try {
         state.activeChatId = chatId;
+        state.unreadChats.delete(chatId);
         state.editingMessageIdx = null;
         restoreChatDraft(chatId);
         renderChats();
@@ -3060,7 +3084,7 @@
           scrollToBottom(false, false);
           if (state.autoSpeak && ctx.fullReply) speakMessage(ctx.fullReply);
         } else {
-          showToast('Arka plandaki sohbette yanıt tamamlandı.', 'success');
+          state.unreadChats.add(chatId); renderChats();
         }
         await loadChats();
       } catch (err) {
@@ -3720,13 +3744,13 @@
   <script src="/static/v2_bootstrap.js?v=1"></script>
   <script src="/static/corporate_icons_v3.js?v=1"></script>
   <script src="/static/splash_logo_v3.js?v=1"></script>
-  <script src="/static/mode_switcher_v3.js?v=1"></script>
+  <script src="/static/mode_switcher_v3.js?v=44"></script>
   <script src="/static/composer_sheet_v3.js?v=1"></script>
   <script src="/static/mention_picker_v3.js?v=1"></script>
   <script src="/static/sidebar_v3.js?v=1"></script>
   <script src="/static/dual_panel_v3.js?v=1"></script>
   <script src="/static/settings_customize_v3.js?v=1"></script>
-  <script src="/static/glass_ui_v4.js?v=1"></script>
+  <script src="/static/glass_ui_v4.js?v=44"></script>
   <script src="/static/canvas_cards_v4.js?v=2"></script>
 
   <!-- Dalga 3 (H3.4): Gerçek getUserMedia Yarım Ekran Kamera Modalı -->
