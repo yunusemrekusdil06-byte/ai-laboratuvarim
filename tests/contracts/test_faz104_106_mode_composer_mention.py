@@ -44,4 +44,6 @@ def test_faz106_mention_picker_v3_plugins_and_zero_emoji() -> None:
 def test_grup_b_assets_linked_in_index_html() -> None:
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     for name in ("mode_switcher_v3.js", "composer_sheet_v3.js", "mention_picker_v3.js"):
-        assert f"/static/{name}?v=1" in html
+        expected = 44 if name == "mode_switcher_v3.js" else 1
+        assert html.count(f'src="/static/{name}?') == 1
+        assert f'src="/static/{name}?v={expected}"' in html

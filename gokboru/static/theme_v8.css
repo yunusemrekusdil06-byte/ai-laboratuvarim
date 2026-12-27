@@ -412,3 +412,10 @@ a {
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+.gb-camera-sheet { max-height: 62vh; max-height: 62dvh; }
+.gb-camera-stage { min-height: min(220px, 42vh); min-height: min(220px, 42dvh); }
+.gb-camera-video { max-height: 42vh; max-height: 42dvh; }
+.gb-chat-row .gb-row-action { flex: none; width: 32px; height: 32px; border-radius: 8px; font-size: 19px; color: inherit; }
+.gb-chat-row .gb-row-action:is(:hover,:focus-visible) { background: color-mix(in srgb, currentColor 12%, transparent); }
+@media (pointer:coarse) { .gb-chat-row .gb-row-action { width: 44px; height: 44px; } }

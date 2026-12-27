@@ -66,6 +66,8 @@
                 <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
                 <span>İndir</span>
               </button>
+              <button type="button" class="gb-canvas-menu-item" data-canvas-act="drive">Drive'a kaydet</button>
+              <button type="button" class="gb-canvas-menu-item" data-canvas-act="docs">Google Dokümanlara kaydet</button>
               <button type="button" class="gb-canvas-menu-item" data-canvas-act="copy">
                 <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
                 <span>Metni kopyala</span>
@@ -86,6 +88,11 @@
     const menuDrop = document.getElementById("gbCanvasMenuDrop");
     menuBtn.onclick = (e) => {
       e.stopPropagation();
+      for (const button of menuDrop.querySelectorAll("[data-canvas-act]")) {
+        const pdf = stateV4.activeCanvas?.kind === "pdf";
+        const act = button.dataset.canvasAct;
+        button.style.display = ((act === "copy" && pdf) || (["docs","drive"].includes(act) && !pdf)) ? "none" : "";
+      }
       menuDrop.hidden = !menuDrop.hidden;
     };
     document.addEventListener("click", (e) => {
@@ -112,6 +119,36 @@
     const item = stateV4.activeCanvas;
     if (!item) return;
 
+    if (action === "drive" || action === "docs") {
+      if (item.kind !== "pdf" || item.sending) return;
+      item.sending = true;
+      try {
+        let content = item.rawText;
+        if (action === "drive") {
+          if (!item.downloadUrl) throw new Error("PDF henüz hazır değil.");
+          const file = await fetch(item.downloadUrl);
+          if (!file.ok) throw new Error("PDF alınamadı. Belgeyi yeniden oluşturun.");
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          if (bytes.length > 4950000) throw new Error("PDF tek aktarım için çok büyük.");
+          const chunks = [];
+          for (let i=0; i<bytes.length; i+=16384) chunks.push(String.fromCharCode(...bytes.subarray(i,i+16384)));
+          content = btoa(chunks.join(""));
+        }
+        const response = await fetch("/api/google/canvas/export", {
+          method:"POST", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({target:action,title:item.title.slice(0,180),content})
+        });
+        const data = await response.json();
+        if (!response.ok || !data.id) throw new Error(typeof data.detail === "string" ? data.detail : "Aktarım doğrulanamadı.");
+        toast(action === "drive" ? "PDF Drive’a kaydedildi." : "Metin Google Dokümanlar’a kaydedildi.", "success");
+      } catch (error) {
+        toast(error.message || "Aktarım doğrulanamadı.", "error");
+      } finally {
+        item.sending = false;
+      }
+      return;
+    }
+
     if (action === "download") {
       if (item.kind === "pdf") {
         const url = item.downloadUrl || (item.docId ? `/api/canvas/pdf/${encodeURIComponent(item.docId)}?download=1` : "");
@@ -126,6 +163,7 @@
           return;
         }
       }
+      if (item.kind === "pdf") return toast("PDF henüz hazır değil.", "info");
       const blob = new Blob([item.rawText || ""], { type: "text/plain;charset=utf-8" });
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -189,22 +227,28 @@
     };
     ov.classList.add("open");
 
-    if (!o.docId && contentMd) {
+    const active = stateV4.activeCanvas;
+    if (active.downloadUrl) {
+      subEl.textContent = "PDF · Belge önizlemesi";
+    } else if (!o.docId && contentMd) {
       try {
         const res = await fetch("/api/canvas/pdf", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ title, subtitle, content_md: contentMd }),
         });
+        if (active !== stateV4.activeCanvas) return;
         if (res.ok) {
           const data = await res.json();
-          stateV4.activeCanvas.docId = data.id || data.doc_id;
+          if (active !== stateV4.activeCanvas) return;
+          active.docId = data.id || data.doc_id;
           stateV4.activeCanvas.downloadUrl = data.download_url;
           subEl.textContent = `PDF Hazır · ${Math.max(1, Math.round((data.size_bytes || 1024) / 1024))} KB`;
         } else {
           subEl.textContent = "PDF Önizleme";
         }
       } catch (_) {
+        if (active !== stateV4.activeCanvas) return;
         subEl.textContent = "PDF Önizleme";
       }
     } else if (o.docId) {
@@ -340,17 +384,14 @@
       }
     });
 
-    // 4. Clean legacy chart wrappers ('Şekil 1 Gökbörü evrensel grafik motoru / Tam boy / PNG indir')
-    row.querySelectorAll("figure, .gb-plot-card, div").forEach((box) => {
-      const txt = box.textContent || "";
-      if (/evrensel grafik motoru/i.test(txt) && box.querySelector("img, svg")) {
-        const media = box.querySelector("img, svg");
-        if (media && box.parentElement) {
-          const cleanWrap = document.createElement("div");
-          cleanWrap.className = "gb-inline-chart-v4";
-          cleanWrap.appendChild(media.cloneNode(true));
-          box.replaceWith(cleanWrap);
-        }
+    // Scope chart cleanup to the figure itself. Parent containers also hold
+    // the explanation, subsequent charts, actions and the PDF slot.
+    row.querySelectorAll("figure, .gb-plot-card").forEach((figure) => {
+      const caption = figure.querySelector("figcaption");
+      if (caption && /evrensel grafik motoru/i.test(caption.textContent || "")) {
+        figure.classList.add("gb-inline-chart-v4");
+        const label = caption.querySelector("span");
+        if (label) label.textContent = label.textContent.split("•")[0].trim();
       }
     });
 
@@ -674,6 +715,25 @@
   }
 
   /* ── BOOTSTRAP & GLOBAL API ───────────────────────────────────────────── */
+  function mountReports(inner) {
+    if (!inner) return;
+    for (const slot of inner.querySelectorAll("[data-pdf-index]")) {
+      if (slot.childNodes.length) continue;
+      const message = window.state?.messages?.[Number(slot.dataset.pdfIndex)];
+      const report = message?.meta?.pdf_report;
+      if (!report || report.error || !report.filename || !/^[^/\\]+\.pdf$/i.test(report.filename)) {
+        slot.textContent = "PDF oluşturulamadı. Yanıt metni kaydedildi.";
+        continue;
+      }
+      slot.appendChild(createCanvasCardEl({
+        kind:"pdf", title:report.title || report.filename,
+        subtitle:report.page_count + " sayfa · PDF",
+        downloadUrl:"/api/reports/download/" + encodeURIComponent(report.filename),
+        contentMd:message.content
+      }));
+    }
+  }
+
   function initPart4() {
     // Override legacy PDF Stüdyosu with modern Canvas PDF Viewer
     window.exportMessageToPdf = function (idx) {
@@ -695,7 +755,9 @@
       new MutationObserver(() => cleanMessageStream()).observe(inner, { childList: true, subtree: true });
     }
 
+    mountReports(inner);
     window.GbCanvasV4 = {
+      mountReports,
       openPdfCanvas,
       openCodeCanvas,
       closeCanvasViewer,

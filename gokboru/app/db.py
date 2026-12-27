@@ -199,7 +199,10 @@ class DatabaseManager:
             parent_dir = Path(db_path).parent
             if str(parent_dir) not in ("", "."):
                 parent_dir.mkdir(parents=True, exist_ok=True)
+            existing = Path(self.db_path).is_file()
             _turso_pull_if_missing(self.db_path)
+            if existing and Path(str(self.db_path)+".snapshot-head").is_file():
+                _turso_schedule_push(self.db_path)
         else:
             self._mem_conn = self._create_connection()
 
@@ -975,7 +978,7 @@ class DatabaseManager:
         meta: Optional[Dict[str, Any]] = None,
     ) -> bool:
         """Faz 48: Streaming taslağını completed veya interrupted olarak kesinleştirir."""
-        safe_status = status if status in ("completed", "interrupted", "streaming") else "completed"
+        safe_status = status if status in ("completed", "interrupted", "streaming", "failed") else "interrupted"
         safe_content = (content or "").strip()
         if not safe_content:
             safe_content = (

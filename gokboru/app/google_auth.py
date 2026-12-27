@@ -24,6 +24,8 @@ import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import BaseModel, Field
+from typing import Literal
 from fastapi.responses import JSONResponse, RedirectResponse
 
 try:
@@ -435,6 +437,54 @@ def get_stored_workspace_token(database: Any, profile_id: str) -> Optional[str]:
     return str(row[0])
 
 
+class CanvasExport(BaseModel):
+    target: Literal["drive", "docs"]
+    title: str = Field(min_length=1, max_length=180)
+    content: str = Field(min_length=1, max_length=6_600_000)
+
+
+def _send_canvas_file(item: CanvasExport, access: str) -> Dict[str, str]:
+    metadata = {"name": item.title}
+    if item.target == "drive":
+        try:
+            content = base64.b64decode(item.content, validate=True)
+        except ValueError:
+            raise HTTPException(422, "Belge okunamadı.")
+        if not content.startswith(b"%PDF-") or b"%%EOF" not in content[-1024:]:
+            raise HTTPException(422, "Geçerli PDF bulunamadı.")
+        mime = "application/pdf"
+        if not item.title.lower().endswith(".pdf"):
+            metadata["name"] += ".pdf"
+    else:
+        metadata["mimeType"] = "application/vnd.google-apps.document"
+        content = item.content.encode("utf-8")
+        mime = "text/plain; charset=UTF-8"
+    if len(content) > 4_950_000:
+        raise HTTPException(413, "Belge tek seferde aktarılamayacak kadar büyük.")
+    boundary = "gb_" + secrets.token_hex(18)
+    part = b"--" + boundary.encode()
+    body = b"\r\n".join([part, b"Content-Type: application/json; charset=UTF-8", b"",
+                          json.dumps(metadata).encode(), part, b"Content-Type: " + mime.encode(),
+                          b"", content, part + b"--", b""])
+    req = urllib.request.Request(
+        "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",
+        data=body, headers={"Authorization": "Bearer " + access,
+                            "Content-Type": "multipart/related; boundary=" + boundary})
+    try:
+        with urllib.request.urlopen(req, timeout=25) as response:
+            data = json.load(response)
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            raise HTTPException(403, "Google Drive bağlantınızı ve izninizi kontrol edin.") from None
+        raise HTTPException(502, "Google aktarımı doğrulanamadı.") from None
+    except (OSError, ValueError):
+        raise HTTPException(502, "Aktarım doğrulanamadı. Tekrar denemeden önce Drive’ı kontrol edin.") from None
+    file_id = data.get("id") if isinstance(data, dict) else None
+    if not isinstance(file_id, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", file_id):
+        raise HTTPException(502, "Google belge kimliği alınamadı.")
+    return {"id": file_id}
+
+
 def build_google_auth_router(database: Any) -> APIRouter:
     router = APIRouter(tags=["google-oauth-and-apis"])
 
@@ -751,6 +801,15 @@ def build_google_auth_router(database: Any) -> APIRouter:
             "scope": DRIVE_FILE_SCOPE,
             "redirect_uri": cfg["redirect_uri"],
         }
+
+    @router.post("/api/google/canvas/export")
+    def export_canvas(item: CanvasExport, request: Request):
+        session = get_session_from_request(request) or {}
+        profile = session.get("profile_id")
+        access = get_stored_workspace_token(database, profile) if profile else None
+        if not access:
+            raise HTTPException(401, "Google ile yeniden giriş yapın.")
+        return _send_canvas_file(item, access)
 
     @router.post("/api/google/drive/import")
     async def google_drive_import_endpoint(request: Request) -> Dict[str, Any]:

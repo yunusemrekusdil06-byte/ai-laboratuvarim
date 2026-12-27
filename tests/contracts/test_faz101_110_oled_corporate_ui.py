@@ -46,7 +46,9 @@ def test_faz110_index_html_loads_all_v3_modules_in_order() -> None:
     assert "/static/oled_corporate_v3.css?v=1" in html
     prev_pos = -1
     for name in V3_JS_FILES:
-        token = f"/static/{name}?v=1"
+        expected = {"mode_switcher_v3.js": 44, "settings_customize_v3.js": 2}.get(name, 1)
+        assert html.count(f'src="/static/{name}?') == 1
+        token = f'src="/static/{name}?v={expected}"'
         assert token in html, f"index.html içinde eksik: {token}"
         pos = html.index(token)
         assert pos > prev_pos, f"Yükleme sırası hatalı: {name}"

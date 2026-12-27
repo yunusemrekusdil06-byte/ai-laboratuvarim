@@ -74,10 +74,10 @@ _MODEL_MAX_TIER: Dict[str, str] = {
     "gemini-helium": "kun",
     "qwen/qwen4-35b-a3b": "kun",
     "openai/gpt-oss-120b": "alaz",
-    "nvidia/nemotron-3.5-super-vl:free": "alaz",
+    "nvidia/nemotron-3.5-super-vl:free": "kun",
     "qwen/qwen3.8-27b": "alaz",
     "gemini-3.5-flash-lite": "yalin",
-    "@cf/meta/llama-3.3-70b-instruct-fp8-fast": "yalin",
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast": "alaz",
 }
 
 

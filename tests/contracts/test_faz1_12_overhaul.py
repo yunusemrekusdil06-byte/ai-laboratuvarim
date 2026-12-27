@@ -45,18 +45,19 @@ def test_faz1_15_provider_router_wiring():
         assert counts.get(pid, 0) >= 1, f"{pid} etkinleşmedi"
 
 
-def test_faz2_dynamic_quota_math_and_soft_fallback():
+def test_faz2_dynamic_quota_math_and_guest_limit():
     engine = DynamicQuotaEngine(alpha=0.45)
     assert congestion_beta(0.5) == 1.0
     assert congestion_beta(1.0) < 1.0
 
-    # Admin sınırsız
+    # Sonlu yönetici rezervi
     adm = engine.evaluate("yunus", "kun", email="yunusemrekusdil06@gmail.com", is_admin=True)
-    assert adm.allowed and adm.is_admin and adm.remaining == 999999
+    assert adm.allowed and adm.is_admin and 0 < adm.remaining <= engine.compute_tier_capacity("kun")
 
-    # Yakın kullanıcı (w=3.0) misafirden (w=0.35) belirgin biçimde yüksek Kün kotası alır
+    # Oturumsuz misafir Kün havuzundan pay alamaz.
     yakin = engine.evaluate("samet", "kun", provider_key_counts={"nvidia": 1, "groq": 1, "sambanova": 1, "gemini": 2})
     misafir = engine.evaluate("guest", "kun", provider_key_counts={"nvidia": 1, "groq": 1, "sambanova": 1, "gemini": 2})
+    assert not misafir.allowed and misafir.reason == "login_required"
     assert yakin.dynamic_limit > misafir.dynamic_limit
 
 

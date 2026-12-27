@@ -1,14 +1,4 @@
-"""
-GÖKBÖRÜ AI v5.2 — Canlı 200 OK Doğrulanmış 7 Roket Motorlu Çekirdek
-Dosya: gokboru/app/providers.py
-
-Ölü/402/403/503/timeout veren tüm modeller tamamen çıkarıldı.
-Yalnızca canlı 109ms-1075ms 200 OK veren 7 gerçek motor çalışır:
-  - Yalın : Groq Qwen 3.8 27B (109ms), NVIDIA Nemotron Lightning 30B (469ms), Gemini 3.5 Flash-Lite
-  - Alaz  : NVIDIA Qwen4-35B (574ms), Groq GPT-OSS 120B (225ms), Gemini 3 Flash (544ms)
-  - Kün   : NVIDIA Nemotron 3 Ultra 550B (1075ms), Gemini 3 Flash (544ms, 32K kesilmez tavan), Groq GPT-OSS 120B (high)
-"""
-
+"""Gökbörü provider adapters with explicit, disjoint model pools."""
 from __future__ import annotations
 
 import base64
@@ -63,100 +53,94 @@ FRIENDLY_BUSY_MESSAGE = (
 
 _CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "models.json"
 
-_FALLBACK_MODELS_CONFIG: Dict[str, Any] = {
-    "version": "5.2.0-fallback",
-    "pretty_names": {
-        "gemini-3-flash-preview": "Gemini 3 Flash",
-        "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
-        "nvidia/nemotron-3.5-lightning-30b-a3b": "Nemotron 3.5 Lightning (NVIDIA)",
-        "qwen/qwen3.8-27b": "Qwen 3.8 27B (Groq)",
-        "openai/gpt-oss-120b": "GPT-OSS 120B (Groq)",
-    },
-    "tiers": {
-        "yalin": {
-            "id": "yalin",
-            "label": "Gökbörü Yalın",
-            "subtitle": "Hızlı & net (1-3 sn)",
-            "default_mode": "fast",
-            "max_output_tokens": 4096,
-            "thinking_budget": 0,
-            "thinking_level": "MINIMAL",
-            "reasoning_effort": "low",
-            "enable_thinking": False,
-            "http_timeout_sec": 16,
-            "max_thought_sec": 0,
-            "max_thought_chars": 0,
-            "provider_order": ["groq", "nvidia", "gemini"],
-            "task_chains": {
-                "general": [["groq", "qwen/qwen3.8-27b"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"], ["gemini", "gemini-3.5-flash-lite"]],
-                "code": [["groq", "openai/gpt-oss-120b"], ["groq", "qwen/qwen3.8-27b"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]],
-                "econ": [["groq", "qwen/qwen3.8-27b"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]],
-                "vision": [["gemini", "gemini-3-flash-preview"], ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]],
-                "pdf": [["gemini", "gemini-3-flash-preview"], ["gemini", "gemini-3.5-flash-lite"]],
-            },
-        },
-        "alaz": {
-            "id": "alaz",
-            "label": "Gökbörü Alaz",
-            "subtitle": "Dengeli uzman analiz (3-10 sn)",
-            "default_mode": "fast",
-            "max_output_tokens": 16384,
-            "thinking_budget": 1024,
-            "thinking_level": "LOW",
-            "reasoning_effort": "medium",
-            "enable_thinking": True,
-            "http_timeout_sec": 28,
-            "max_thought_sec": 18,
-            "max_thought_chars": 6500,
-            "provider_order": ["nvidia", "groq", "gemini"],
-            "task_chains": {
-                "general": [["groq", "openai/gpt-oss-120b"], ["gemini", "gemini-3-flash-preview"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]],
-                "code": [["groq", "openai/gpt-oss-120b"], ["gemini", "gemini-3-flash-preview"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]],
-                "econ": [["groq", "openai/gpt-oss-120b"], ["gemini", "gemini-3-flash-preview"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]],
-                "vision": [["gemini", "gemini-3-flash-preview"], ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]],
-                "pdf": [["gemini", "gemini-3-flash-preview"], ["gemini", "gemini-3.5-flash-lite"]],
-            },
-        },
-        "kun": {
-            "id": "kun",
-            "label": "Gökbörü Kün",
-            "subtitle": "Üst düzey uzun muhakeme (45-120 sn)",
-            "default_mode": "deep",
-            "max_output_tokens": 32768,
-            "thinking_budget": 8192,
-            "thinking_level": "HIGH",
-            "reasoning_effort": "high",
-            "enable_thinking": True,
-            "http_timeout_sec": 120,
-            "max_thought_sec": 95,
-            "max_thought_chars": 28000,
-            "provider_order": ["nvidia", "gemini", "groq"],
-            "task_chains": {
-                "general": [["groq", "openai/gpt-oss-120b"], ["gemini", "gemini-3-flash-preview"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]],
-                "code": [["groq", "openai/gpt-oss-120b"], ["gemini", "gemini-3-flash-preview"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]],
-                "econ": [["groq", "openai/gpt-oss-120b"], ["gemini", "gemini-3-flash-preview"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]],
-                "vision": [["gemini", "gemini-3-flash-preview"], ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]],
-                "pdf": [["gemini", "gemini-3-flash-preview"], ["openrouter", "nvidia/nemotron-3.5-super-vl:free"]],
-            },
-        },
-    },
-}
+_TIER_IDS = ("yalin", "alaz", "kun")
+_TASK_IDS = ("general", "code", "econ", "vision", "pdf")
+_PROVIDER_IDS = ('gemini', 'nvidia', 'groq', 'openrouter', 'bilge', 'cerebras', 'cloudflare', 'mistral', 'sambanova', 'cohere', 'zai', 'upstage', 'novita', 'inference', 'clod', 'kilo', 'pollinations')
+
+
+def _model_identity(model: str) -> str:
+    """Compare known provider namespaces, free variants and quantization aliases."""
+    identity = model.casefold().rsplit("/", 1)[-1].removesuffix(":free")
+    identity = identity.removesuffix("-fp8-fast").removesuffix("-instruct")
+    if (
+        not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", identity)
+        or identity in {"free", "auto", "default", "latest"}
+        or identity.endswith("-latest")
+    ):
+        raise ValueError("Sabit model kimliği gerekli; dinamik model seçici kullanılamaz.")
+    return identity
+
+
+def _model_pairs(value: Any) -> List[Tuple[str, str]]:
+    if not isinstance(value, list):
+        raise ValueError("Model listesi geçersiz.")
+    pairs: List[Tuple[str, str]] = []
+    for pair in value:
+        if (
+            not isinstance(pair, list) or len(pair) != 2
+            or not all(isinstance(v, str) and v and v == v.strip() for v in pair)
+            or pair[0] not in _PROVIDER_IDS
+            or not re.fullmatch(r"[a-zA-Z0-9@._/-]+(?::free)?", pair[1])
+        ):
+            raise ValueError("Sağlayıcı/model çifti geçersiz.")
+        _model_identity(pair[1])
+        parsed = (pair[0], pair[1])
+        if parsed in pairs:
+            raise ValueError("Model listesinde tekrar var.")
+        pairs.append(parsed)
+    return pairs
+
+
+def _validate_models_config(data: Any) -> None:
+    tiers = data.get("tiers") if isinstance(data, dict) else None
+    if not isinstance(tiers, dict) or set(tiers) != set(_TIER_IDS):
+        raise ValueError("Üç katman için açık model havuzu gerekli.")
+    owners: Dict[str, str] = {}
+    for tier in _TIER_IDS:
+        info = tiers[tier]
+        if not isinstance(info, dict) or info.get("id") != tier:
+            raise ValueError("Katman kimliği geçersiz.")
+        pool = set(_model_pairs(info.get("model_pool")))
+        if not pool:
+            raise ValueError("Katman model havuzu boş.")
+        for _, model in pool:
+            identity = _model_identity(model)
+            if identity in owners and owners[identity] != tier:
+                raise ValueError("Aynı model birden fazla katmanda tanımlanamaz.")
+            owners[identity] = tier
+        tasks = info.get("task_chains")
+        if not isinstance(tasks, dict) or set(tasks) != set(_TASK_IDS):
+            raise ValueError("Her görev için açık model zinciri gerekli.")
+        for task in _TASK_IDS:
+            chain = _model_pairs(tasks[task])
+            if not set(chain) <= pool:
+                raise ValueError("Görev zinciri katman model havuzunun dışına çıkamaz.")
+            if task in ("general", "code", "econ") and not chain:
+                raise ValueError("Temel görev model zinciri boş.")
 
 
 def load_models_config() -> Dict[str, Any]:
-    if _CONFIG_PATH.is_file():
-        try:
-            data = json.loads(_CONFIG_PATH.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and isinstance(data.get("tiers"), dict):
-                return data
-        except Exception:
-            pass
-    return json.loads(json.dumps(_FALLBACK_MODELS_CONFIG))
+    try:
+        data = json.loads(_CONFIG_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError("Model yapılandırması okunamadı; eski havuza geçiş yok.") from exc
+    _validate_models_config(data)
+    return data
+
+
+def _provider_model_chains(config: Dict[str, Any]) -> Dict[str, Dict[str, List[str]]]:
+    return {
+        pid: {
+            tier: [model for provider, model in config["tiers"][tier]["model_pool"] if provider == pid]
+            for tier in _TIER_IDS
+        }
+        for pid in _PROVIDER_IDS
+    }
 
 
 _MODELS_CFG = load_models_config()
 PRETTY_MODEL_NAMES: Dict[str, str] = dict(_MODELS_CFG.get("pretty_names") or {})
-TIER_DEFINITIONS: Dict[str, Dict[str, Any]] = dict(_MODELS_CFG.get("tiers") or _FALLBACK_MODELS_CONFIG["tiers"])
+TIER_DEFINITIONS: Dict[str, Dict[str, Any]] = dict(_MODELS_CFG["tiers"])
 
 MODE_TO_DEFAULT_TIER: Dict[str, str] = {
     "fast": "alaz",
@@ -165,89 +149,7 @@ MODE_TO_DEFAULT_TIER: Dict[str, str] = {
     "devil": "alaz",
 }
 
-DEFAULT_MODEL_CHAINS: Dict[str, Dict[str, List[str]]] = {
-    "nvidia": {
-        "yalin": ["nvidia/nemotron-3.5-lightning-30b-a3b"],
-        "alaz": ["nvidia/nemotron-3.5-lightning-30b-a3b"],
-        "kun": ["nvidia/nemotron-3.5-lightning-30b-a3b"],
-    },
-    "gemini": {
-        "yalin": ["gemini-3.5-flash-lite", "gemini-3-flash-preview"],
-        "alaz": ["gemini-3-flash-preview", "gemini-3.5-flash-lite"],
-        "kun": ["gemini-3-flash-preview"],
-    },
-    "groq": {
-        "yalin": ["qwen/qwen3.8-27b", "openai/gpt-oss-120b"],
-        "alaz": ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"],
-        "kun": ["openai/gpt-oss-120b"],
-    },
-    "openrouter": {
-        "yalin": ["z-ai/glm-5.3:free", "nvidia/nemotron-3.5-super-vl:free"],
-        "alaz": ["z-ai/glm-5.3:free", "nvidia/nemotron-3.5-super-vl:free"],
-        "kun": ["z-ai/glm-5.3:free", "nvidia/nemotron-3.5-super-vl:free"],
-    },
-    "bilge": {
-        "yalin": ["bilge-gemma3-9b-it", "bilge-gemma3-27b-it", "bilge-27b"],
-        "alaz": ["bilge-gemma3-27b-it", "bilge-27b"],
-        "kun": ["bilge-gemma3-27b-it", "bilge-27b"],
-    },
-    "cerebras": {"yalin": ["llama3.1-8b"], "alaz": ["llama-3.3-70b"], "kun": ["llama-3.3-70b"]},
-    "cloudflare": {
-        "yalin": ["@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
-        "alaz": ["@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
-        "kun": ["@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
-    },
-    "mistral": {
-        "yalin": ["mistral-small-latest", "mistral-large-latest"],
-        "alaz": ["mistral-large-latest", "codestral-latest"],
-        "kun": ["mistral-large-latest", "codestral-latest"],
-    },
-    "sambanova": {
-        "yalin": ["Meta-Llama-3.3-70B-Instruct"],
-        "alaz": ["Meta-Llama-3.3-70B-Instruct", "DeepSeek-V3-0324"],
-        "kun": ["DeepSeek-V3-0324", "Meta-Llama-3.3-70B-Instruct"],
-    },
-    "cohere": {
-        "yalin": ["command-a-03-2025"],
-        "alaz": ["command-a-03-2025"],
-        "kun": ["command-a-03-2025"],
-    },
-    "zai": {
-        "yalin": ["glm-4.5-flash"],
-        "alaz": ["glm-4.5-flash"],
-        "kun": ["glm-4.5-flash"],
-    },
-    "upstage": {
-        "yalin": ["solar-mini", "solar-pro"],
-        "alaz": ["solar-pro", "solar-mini"],
-        "kun": ["solar-pro"],
-    },
-    "novita": {
-        "yalin": ["deepseek/deepseek-v3-0324"],
-        "alaz": ["deepseek/deepseek-v3-0324"],
-        "kun": ["deepseek/deepseek-v3-0324"],
-    },
-    "inference": {
-        "yalin": ["meta-llama/llama-3.3-70b-instruct"],
-        "alaz": ["meta-llama/llama-3.3-70b-instruct"],
-        "kun": ["meta-llama/llama-3.3-70b-instruct"],
-    },
-    "clod": {
-        "yalin": ["meta-llama/llama-3.3-70b-instruct"],
-        "alaz": ["meta-llama/llama-3.3-70b-instruct"],
-        "kun": ["meta-llama/llama-3.3-70b-instruct"],
-    },
-    "kilo": {
-        "yalin": ["meta-llama/llama-3.3-70b-instruct"],
-        "alaz": ["meta-llama/llama-3.3-70b-instruct"],
-        "kun": ["meta-llama/llama-3.3-70b-instruct"],
-    },
-    "pollinations": {
-        "yalin": ["openai"],
-        "alaz": ["openai"],
-        "kun": ["openai"],
-    },
-}
+DEFAULT_MODEL_CHAINS = _provider_model_chains(_MODELS_CFG)
 
 
 def pretty_model_label(provider_model: str) -> str:
@@ -481,15 +383,13 @@ class BaseProvider:
         return self.key_pool.enabled
 
     def get_models_for_tier(self, tier: str = "alaz") -> List[str]:
-        base = list(self.tier_models.get(tier) or self.tier_models.get("alaz") or [])
-        if self.custom_model:
+        base = list(self.tier_models.get(tier, []))
+        if self.custom_model in base:
             base = [self.custom_model] + [m for m in base if m != self.custom_model]
         return list(dict.fromkeys(base))
 
     def all_models(self) -> List[str]:
         models: List[str] = []
-        if self.custom_model:
-            models.append(self.custom_model)
         for t in ("kun", "alaz", "yalin"):
             for m in self.tier_models.get(t, []):
                 if m not in models:
@@ -1160,6 +1060,9 @@ class ModelRouter:
             "bilge": self.bilge,
             "cerebras": self.cerebras,
         }
+        configured_chains = _provider_model_chains(self.config)
+        for pid, provider in self.providers.items():
+            provider.tier_models = configured_chains[pid]
         self.last_skipped_candidates: List[Dict[str, Any]] = []
         self.last_route_meta: Dict[str, Any] = {}
 
@@ -1171,14 +1074,17 @@ class ModelRouter:
         return {pid: prov.key_pool.count for pid, prov in self.providers.items() if prov.enabled}
 
     def resolve_tier(self, mode: str = "fast", tier: Optional[str] = None) -> str:
-        tiers = self.config.get("tiers") or TIER_DEFINITIONS
-        if tier and tier.strip().lower() in tiers:
-            return tier.strip().lower()
+        if tier is not None:
+            selected = tier.strip().lower()
+            if selected not in self.config["tiers"]:
+                raise ValueError("Geçersiz katman seçimi.")
+            return selected
         return MODE_TO_DEFAULT_TIER.get((mode or "fast").strip().lower(), "alaz")
 
     def get_tier_cfg(self, tier: str) -> Dict[str, Any]:
-        tiers = self.config.get("tiers") or TIER_DEFINITIONS
-        return dict(tiers.get(tier) or tiers.get("alaz") or TIER_DEFINITIONS["alaz"])
+        if tier not in self.config["tiers"]:
+            raise ValueError("Geçersiz katman seçimi.")
+        return dict(self.config["tiers"][tier])
 
     def status_summary(self) -> Dict[str, Any]:
         summary: Dict[str, Any] = {}
@@ -1293,13 +1199,32 @@ class ModelRouter:
         tiers_ok: Dict[str, bool] = {}
         for tid in ("yalin", "alaz", "kun"):
             ch = self.plan_candidate_chain(probe_msgs, tier=tid)
-            tiers_ok[tid] = any((results.get(pid) or {}).get("ok") for pid, _ in ch)
+            tiers_ok[tid] = any(results.get(pid, {}).get("ok") and results[pid]["model"] == model for pid, model in ch)
         return {
             "probed_count": len(results),
             "healthy_count": sum(1 for v in results.values() if v.get("ok")),
             "tiers_ready": tiers_ok,
             "providers": results,
         }
+
+    def validate_model_override(self, tier: str, model_override: Optional[str]) -> Optional[Tuple[str, Optional[str]]]:
+        """Validate configuration only; task and live availability checks remain separate."""
+        raw = str(model_override or "").strip()
+        if not raw or raw.lower() == "auto":
+            return None
+        provider_id, sep, model_id = raw.partition("/")
+        pid = provider_id.casefold()
+        model = model_id if sep else None
+        if pid not in _PROVIDER_IDS or (sep and not model):
+            raise ValueError("Geçersiz model seçimi.")
+        parsed = (pid, model)
+        pool = _model_pairs(self.get_tier_cfg(tier)["model_pool"])
+        prov = self.providers.get(pid)
+        if not prov or not prov.enabled or not any(
+            p == pid and (model is None or m == model) for p, m in pool
+        ):
+            raise ValueError("Seçilen model bu katman için yetkili veya kullanılabilir değil.")
+        return parsed
 
     def plan_candidate_chain(
         self,
@@ -1310,16 +1235,18 @@ class ModelRouter:
         prefer_large_context: bool = False,
         model_override: Optional[str] = None,
         task_type: str = "general",
+        *,
+        record_skips: bool = True,
     ) -> List[Tuple[str, str]]:
         resolved_tier = self.resolve_tier(mode=mode, tier=tier)
         t_cfg = self.get_tier_cfg(resolved_tier)
         total_chars = sum(len(str(m.get("content", ""))) for m in messages)
         est_tokens = max(1, total_chars // 3)
         groq_tpm_skip = est_tokens > 5000
-        self.last_skipped_candidates = []
-        if groq_tpm_skip:
-            self.last_skipped_candidates.append(
-                {"provider": "groq", "reason": "SKIP_TPM_GUARD", "est_tokens": est_tokens}
+        if record_skips:
+            self.last_skipped_candidates = (
+                [{"provider": "groq", "reason": "SKIP_TPM_GUARD", "est_tokens": est_tokens}]
+                if groq_tpm_skip else []
             )
         has_pdf = any((a.mime_type == "application/pdf") for a in (attachments or []))
         has_img = any((a.mime_type or "").startswith("image/") for a in (attachments or []))
@@ -1333,55 +1260,49 @@ class ModelRouter:
         elif eff_task not in ("general", "code", "econ"):
             eff_task = "general"
 
-        chain: List[Tuple[str, str]] = []
-        try:
-            from app.turkish_quality import inspect_bilge_status, parse_model_override
-        except ImportError:
-            from turkish_quality import inspect_bilge_status, parse_model_override  # type: ignore
-
-        ov = parse_model_override(model_override)
-        if ov is not None:
-            ov_pid, ov_model = ov
-            if not (groq_tpm_skip and ov_pid == "groq"):
-                ov_prov = self.providers.get(ov_pid)
-                if ov_prov and ov_prov.enabled:
-                    chosen_m = ov_model or (ov_prov.get_models_for_tier(resolved_tier) or [""])[0]
-                    if chosen_m:
-                        chain.append((ov_pid, chosen_m))
-
-        bilge_st = inspect_bilge_status(self.keys)
-        if bilge_st.get("prefer_primary") and self.bilge.enabled and eff_task in ("general", "econ"):
-            b_pair = ("bilge", str(bilge_st.get("primary_model") or "bilge-gemma3-27b-it"))
-            if b_pair not in chain:
-                chain.append(b_pair)
-
-        task_chains = t_cfg.get("task_chains") or {}
-        configured_pairs = list(task_chains.get(eff_task) or task_chains.get("general") or [])
+        # An empty task chain is intentional (e.g. Kün PDF), never a general-task fallback.
+        configured_pairs = _model_pairs(t_cfg["task_chains"][eff_task])
+        pool = set(_model_pairs(t_cfg["model_pool"]))
 
         if needs_large and eff_task not in ("pdf", "vision"):
             large_first = [p for p in configured_pairs if p[0] in ("gemini", "openrouter", "cloudflare")]
             others = [p for p in configured_pairs if p[0] not in ("gemini", "openrouter", "cloudflare")]
             configured_pairs = large_first + others
 
-        for pair_raw in configured_pairs:
-            if not isinstance(pair_raw, (list, tuple)) or len(pair_raw) != 2:
-                continue
-            pid, m_name = str(pair_raw[0]).strip().lower(), str(pair_raw[1]).strip()
-            if groq_tpm_skip and pid == "groq":
-                continue
+        chain: List[Tuple[str, str]] = []
+        for pid, model in configured_pairs:
             prov = self.providers.get(pid)
-            if prov and prov.enabled and (pid, m_name) not in chain:
-                chain.append((pid, m_name))
-
-        for pid in t_cfg.get("provider_order") or ("groq", "cloudflare", "openrouter", "gemini"):
-            if groq_tpm_skip and pid == "groq":
+            if (pid, model) not in pool or (groq_tpm_skip and pid == "groq"):
                 continue
-            prov = self.providers.get(pid)
             if not prov or not prov.enabled:
                 continue
-            for m in prov.get_models_for_tier(resolved_tier):
-                if (pid, m) not in chain:
-                    chain.append((pid, m))
+            if eff_task == "pdf" and not prov.supports_pdf:
+                continue
+            if eff_task == "vision" and not prov.supports_vision:
+                continue
+            chain.append((pid, model))
+
+        # Overrides only reorder the already authorized and available task candidates.
+        try:
+            from app.turkish_quality import inspect_bilge_status
+        except ImportError:
+            from turkish_quality import inspect_bilge_status  # type: ignore
+
+        ov = self.validate_model_override(resolved_tier, model_override)
+        if ov is not None:
+            ov_pid, ov_model = ov
+            preferred = next((pair for pair in chain
+                              if pair[0] == ov_pid and (ov_model is None or pair[1] == ov_model)), None)
+            if preferred is None:
+                raise ValueError("Seçilen model bu katman ve görev için yetkili veya kullanılabilir değil.")
+            chain.remove(preferred)
+            chain.insert(0, preferred)
+        elif eff_task in ("general", "econ"):
+            bilge_st = inspect_bilge_status(self.keys)
+            b_pair = ("bilge", str(bilge_st.get("primary_model") or "bilge-gemma3-27b-it"))
+            if bilge_st.get("prefer_primary") and b_pair in chain:
+                chain.remove(b_pair)
+                chain.insert(0, b_pair)
 
         return chain
 
@@ -1396,6 +1317,7 @@ class ModelRouter:
         model_override: Optional[str] = None,
         task_type: str = "general",
     ) -> Iterator[Tuple[str, Any]]:
+        self.last_route_meta = {}
         resolved_tier = self.resolve_tier(mode=mode, tier=tier)
         t_cfg = self.get_tier_cfg(resolved_tier)
         max_tokens = int(t_cfg.get("max_output_tokens") or 16384)
@@ -1429,8 +1351,15 @@ class ModelRouter:
             circuit_breaker=GLOBAL_CIRCUIT_BREAKER,
         )
         welfare_by_pair = {f"{c.provider}/{c.model}": c for c in welfare_ranked}
-        if welfare_ranked and not (model_override and model_override.strip().lower() != "auto"):
-            chain = [(c.provider, c.model) for c in welfare_ranked]
+        eligible = {(c.provider, c.model) for c in welfare_ranked}
+        authorized = set(chain)
+        if model_override and model_override.strip().lower() != "auto":
+            chain = [pair for pair in chain if pair in eligible]
+        else:
+            chain = [(c.provider, c.model) for c in welfare_ranked
+                     if (c.provider, c.model) in authorized]
+        if not chain:
+            raise ProviderError(FRIENDLY_BUSY_MESSAGE, status_code=503)
 
         primary_pair = f"{chain[0][0]}/{chain[0][1]}"
         skipped_snapshot = list(self.last_skipped_candidates) + list(welfare_skipped)
@@ -1472,7 +1401,7 @@ class ModelRouter:
                     GLOBAL_CIRCUIT_BREAKER.record_success(cb_key, ttft_sec=first_token_ttft)
                     eff_tier, tier_downgraded = resolve_effective_tier(resolved_tier, model_name)
                     wc = welfare_by_pair.get(cb_key)
-                    self.last_route_meta = {
+                    route_info = {
                         "provider": pid,
                         "model": model_name,
                         "pretty_model": pretty_model_label(model_name),
@@ -1488,8 +1417,10 @@ class ModelRouter:
                         "skipped": skipped_snapshot,
                         "failed_candidates": list(errors),
                     }
-                    yield ("route_meta", dict(self.last_route_meta))
+                    self.last_route_meta = route_info
+                    yield ("route_meta", dict(route_info))
                     return
+                raise ProviderError("Boş yanıt", status_code=503)
             except Exception as exc:
                 st_code = getattr(exc, "status_code", 0)
                 GLOBAL_CIRCUIT_BREAKER.record_failure(cb_key, str(exc))
@@ -1498,11 +1429,20 @@ class ModelRouter:
                     GLOBAL_CIRCUIT_BREAKER.record_failure(cb_key, f"hard_http_{st_code}")
                 errors.append(f"{pid}/{model_name}: {exc}")
                 if emitted_token:
-                    return
+                    raise ProviderError("Yanıt akışı kesildi.", status_code=503) from exc
                 continue
 
         _LOG.error("All LLM providers failed for tier=%s: %s", resolved_tier, " | ".join(errors[:6]))
         raise ProviderError(FRIENDLY_BUSY_MESSAGE, status_code=503)
+
+    def _aux(self, pid, model, **kwargs):
+        key = f"{pid}/{model}"
+        tokens = estimate_prompt_tokens(kwargs["messages"], max_output_tokens=kwargs["max_tokens"])
+        if not GLOBAL_CIRCUIT_BREAKER.allow_request(key)[0] or not GLOBAL_QUOTA_GUARD.can_consume(pid, tokens)[0]:
+            return ""
+        text = self.providers[pid].complete_chat(model=model, **kwargs)
+        GLOBAL_QUOTA_GUARD.record_usage(pid, tokens)
+        return text
 
     def complete_second_opinion(
         self,
@@ -1510,15 +1450,14 @@ class ModelRouter:
         primary_provider: str = "nvidia",
         temperature: float = 0.3,
     ) -> Tuple[str, str]:
-        preferred = [p for p in ("gemini", "groq", "nvidia") if p != primary_provider]
-        preferred.append(primary_provider)
+        preferred = [p for p in ("nvidia", "openrouter") if p != primary_provider]
         for pid in preferred:
             prov = self.providers.get(pid)
             if not prov or not prov.enabled:
                 continue
-            for model_name in prov.get_models_for_tier("alaz")[:2]:
+            for model_name in prov.get_models_for_tier("kun")[:2]:
                 try:
-                    txt = prov.complete_chat(messages=messages, model=model_name, temperature=temperature, max_tokens=2048)
+                    txt = self._aux(pid, model_name, messages=messages, temperature=temperature, max_tokens=2048)
                     if txt:
                         return (f"{pid}/{model_name}", txt)
                 except Exception:
@@ -1531,22 +1470,19 @@ class ModelRouter:
         temperature: float = 0.1,
         max_tokens: int = 4096,
     ) -> str:
-        expert_pairs = [
-            ("groq", "openai/gpt-oss-120b"),
-            ("gemini", "gemini-3-flash-preview"),
-            ("nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"),
-        ]
+        expert_pairs = self.plan_candidate_chain(messages, tier="alaz", task_type="code", record_skips=False)
+        max_tokens = max(1, min(int(max_tokens), int(self.get_tier_cfg("alaz")["max_output_tokens"])))
         for pid, m_name in expert_pairs:
             prov = self.providers.get(pid)
             if not prov or not prov.enabled:
                 continue
             try:
-                txt = prov.complete_chat(messages=messages, model=m_name, temperature=temperature, max_tokens=max_tokens)
+                txt = self._aux(pid, m_name, messages=messages, temperature=temperature, max_tokens=max_tokens)
                 if txt:
                     return txt
             except Exception:
                 continue
-        return self.complete_background(messages, temperature=temperature, max_tokens=max_tokens)
+        return ""
 
     def complete_background(
         self,
@@ -1554,22 +1490,18 @@ class ModelRouter:
         temperature: float = 0.12,
         max_tokens: int = 2048,
     ) -> str:
-        for pid in ("groq", "nvidia", "gemini"):
-            prov = self.providers.get(pid)
-            if not prov or not prov.enabled:
+        # Background housekeeping deliberately uses Yalın, not an answer-tier fallback.
+        chain = self.plan_candidate_chain(messages, tier="yalin", record_skips=False)
+        max_tokens = max(1, min(int(max_tokens), int(self.get_tier_cfg("yalin")["max_output_tokens"])))
+        for pid, model_name in chain:
+            try:
+                txt = self._aux(pid, model_name,
+                    messages=messages, temperature=temperature, max_tokens=max_tokens,
+                )
+                if txt:
+                    return txt
+            except Exception:
                 continue
-            for model_name in prov.get_models_for_tier("yalin")[:2]:
-                try:
-                    txt = prov.complete_chat(
-                        messages=messages,
-                        model=model_name,
-                        temperature=temperature,
-                        max_tokens=max_tokens,
-                    )
-                    if txt:
-                        return txt
-                except Exception:
-                    continue
         return ""
 
 

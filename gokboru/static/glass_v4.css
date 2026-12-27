@@ -27,28 +27,7 @@ html[data-theme="dark"] {
   --gb-bar-fill: #ffffff;
 }
 
-html.light,
-html[data-theme="light"] {
-  --gb-bg: #f5f5f7;
-  --gb-bg-elevated: rgba(255, 255, 255, 0.76);
-  --gb-glass: rgba(255, 255, 255, 0.76);
-  --gb-glass-strong: rgba(255, 255, 255, 0.86);
-  --gb-glass-soft: rgba(0, 0, 0, 0.045);
-  --gb-glass-hover: rgba(0, 0, 0, 0.085);
-  --gb-border: rgba(0, 0, 0, 0.09);
-  --gb-border-strong: rgba(0, 0, 0, 0.16);
-  --gb-text: #111113;
-  --gb-text-muted: #55555e;
-  --gb-text-dim: #8a8a94;
-  --gb-cta-bg: #111113;
-  --gb-cta-text: #ffffff;
-  --gb-cta-hover: #27272a;
-  --gb-blur: blur(28px) saturate(160%);
-  --gb-shadow: 0 24px 60px rgba(0, 0, 0, 0.12);
-  --gb-wave-bar: #111113;
-  --gb-bar-track: rgba(0, 0, 0, 0.10);
-  --gb-bar-fill: #111113;
-}
+
 
 html, body {
   background-color: var(--gb-bg) !important;
@@ -505,6 +484,7 @@ html:not([data-gb-mode="gelistirme"]) #workspaceDrawer {
  * ============================================================================ */
 .gb-v4-overlay {
   position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
   inset: 0;
   z-index: 90;
   background: rgba(0, 0, 0, 0.48);
@@ -519,6 +499,7 @@ html:not([data-gb-mode="gelistirme"]) #workspaceDrawer {
 }
 .gb-v4-sheet-panel {
   width: 100vw;
+  height: 100vh;
   height: 100dvh;
   background: var(--gb-glass-strong);
   backdrop-filter: var(--gb-blur);
@@ -612,6 +593,7 @@ html:not([data-gb-mode="gelistirme"]) #workspaceDrawer {
 /* Gemini Long-Press Chat Action Bottom Sheet (78681.jpg) */
 .gb-v4-bottomsheet-backdrop {
   position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
   inset: 0;
   z-index: 95;
   background: rgba(0, 0, 0, 0.52);
@@ -672,6 +654,7 @@ html:not([data-gb-mode="gelistirme"]) #workspaceDrawer {
   bottom: 0;
   transform: translateX(-50%);
   width: min(560px, 100vw);
+  height: 50vh;
   height: 50dvh;
   z-index: 92;
   background: var(--gb-glass-strong);
@@ -785,25 +768,7 @@ html[data-theme="dark"] main {
 }
 
 /* Light Nordic Frosted Glass: Bespoke layered cool-alabaster canvas (NOT inverted dark!) */
-html.light,
-html[data-theme="light"] {
-  --gb-bg: #eef1f6;
-  --gb-glass: rgba(255, 255, 255, 0.56);
-  --gb-glass-strong: rgba(255, 255, 255, 0.72);
-  --gb-glass-soft: rgba(15, 23, 42, 0.045);
-  --gb-glass-hover: rgba(15, 23, 42, 0.085);
-  --gb-border: rgba(15, 23, 42, 0.09);
-  --gb-border-strong: rgba(15, 23, 42, 0.16);
-  --gb-text: #0f1115;
-  --gb-text-muted: #4b5262;
-  --gb-text-dim: #7b8294;
-  --gb-cta-bg: #0f1115;
-  --gb-cta-text: #ffffff;
-  --gb-cta-hover: #242933;
-  --gb-blur: blur(34px) saturate(185%);
-  --gb-shadow: 0 20px 54px rgba(15, 23, 42, 0.09);
-  --gb-inner-rim: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 1px 0 0 rgba(255, 255, 255, 0.65);
-}
+
 html.light main,
 html[data-theme="light"] main {
   background:
@@ -872,24 +837,7 @@ html[data-theme="light"] [class*="from-obsidian"] {
  * ============================================================================ */
 
 /* Warm Architectural Alabaster & Pearl Glass (Distinct luxury Light Theme — NOT flat white!) */
-html.light,
-html[data-theme="light"] {
-  --gb-bg: #ebe7df;
-  --gb-glass: rgba(255, 253, 249, 0.56);
-  --gb-glass-strong: rgba(255, 253, 249, 0.72);
-  --gb-glass-soft: rgba(28, 25, 20, 0.048);
-  --gb-glass-hover: rgba(28, 25, 20, 0.09);
-  --gb-border: rgba(28, 25, 20, 0.10);
-  --gb-border-strong: rgba(28, 25, 20, 0.17);
-  --gb-text: #171614;
-  --gb-text-muted: #5a564e;
-  --gb-text-dim: #858075;
-  --gb-cta-bg: #171614;
-  --gb-cta-text: #fbfaf7;
-  --gb-cta-hover: #2d2b27;
-  --gb-shadow: 0 22px 58px rgba(34, 30, 22, 0.10);
-  --gb-inner-rim: inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 1px 0 0 rgba(255, 255, 255, 0.72);
-}
+
 html.light main,
 html[data-theme="light"] main {
   background:
@@ -1050,6 +998,7 @@ html[data-theme="light"] .gb-auth-modal {
   max-width: 480px !important;
   height: auto !important;
   min-height: 380px !important;
+  max-height: 90vh !important;
   max-height: 90dvh !important;
   overflow-y: auto !important;
   padding: 36px 32px !important;
@@ -1092,6 +1041,7 @@ html[data-theme="light"] .gb-auth-card {
   right: 0 !important;
   bottom: 0 !important;
   width: 100vw !important;
+  height: 100vh !important;
   height: 100dvh !important;
   max-width: none !important;
   margin: 0 !important;
@@ -1131,11 +1081,27 @@ html[data-theme="dark"] {
 }
 html.light,
 html[data-theme="light"] {
-  --gb-glass: rgba(255, 253, 249, 0.20);
-  --gb-glass-strong: rgba(255, 253, 249, 0.26);
+  --gb-bg: #ebe7df;
+  --gb-bg-elevated: rgba(255, 255, 255, 0.76);
+  --gb-glass: rgba(255,253,249,.90);
+  --gb-glass-strong: rgba(255,253,249,.97);
   --gb-glass-soft: rgba(28, 25, 20, 0.05);
   --gb-glass-hover: rgba(28, 25, 20, 0.10);
+  --gb-border: rgba(28, 25, 20, 0.10);
+  --gb-border-strong: rgba(28, 25, 20, 0.17);
+  --gb-text: #171614;
+  --gb-text-muted: #5a564e;
+  --gb-text-dim: #655f55;
+  --gb-cta-bg: #171614;
+  --gb-cta-text: #fbfaf7;
+  --gb-cta-hover: #2d2b27;
   --gb-blur: blur(12px) saturate(145%);
+  --gb-shadow: 0 22px 58px rgba(34, 30, 22, 0.10);
+  --gb-wave-bar: #111113;
+  --gb-bar-track: rgba(0, 0, 0, 0.10);
+  --gb-bar-fill: #111113;
+  --gb-inner-rim: inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 1px 0 0 rgba(255, 255, 255, 0.72);
+  --gb-bubble: #fffdf9;
 }
 
 /* Backdrop behind overlays/modals: NO heavy blur, NO dark wash — let the real app shine clearly behind! */
@@ -1175,7 +1141,7 @@ html.light .gb-v4-bottomsheet,
 html.light #plusPopoverMenu,
 html.light #tierDropdownMenu,
 html.light .gb-auth-card {
-  background: rgba(255, 253, 249, 0.22) !important;
+  background: var(--gb-glass-strong) !important;
   border: 1px solid rgba(255, 255, 255, 0.78) !important;
 }
 
@@ -1319,6 +1285,7 @@ html[data-theme="light"] .gb-auth-card .gb-auth-tab.active {
 /* 90% Glass Canvas Viewer Overlay */
 .gb-canvas-overlay-v4 {
   position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
   inset: 0;
   z-index: 140;
   display: none;
@@ -1334,6 +1301,7 @@ html[data-theme="light"] .gb-canvas-overlay-v4 {
 
 .gb-canvas-shell-v4 {
   width: min(860px, 94vw);
+  height: min(88vh, 840px);
   height: min(88dvh, 840px);
   display: flex;
   flex-direction: column;
@@ -1610,6 +1578,7 @@ html[data-theme="light"] .gb-canvas-menu-v4 {
   display: flex;
   justify-content: center;
   width: 100%;
+  height: calc(100vh - 190px);
   height: calc(100dvh - 190px);
   min-height: 360px;
 }
@@ -1836,4 +1805,30 @@ html[data-theme="light"] .markdown-body strong {
     padding-right: 10px !important;
     gap: 6px !important;
   }
+}
+
+html.light #gbContextMenu, html.light #gbAuthModal > div,
+html.light :is(#feedbackModal,#settingsModal,#notebookModal) > div,
+html.light .bg-surface.rounded-br-lg {
+  color: var(--gb-text) !important;
+  background: var(--gb-bubble) !important;
+  border-color: var(--gb-border-strong) !important;
+}
+html.light :is(#feedbackModal,#settingsModal,#notebookModal,#gbAuthModal) {
+  background: rgba(28,25,20,.26) !important;
+}
+html.light #splashScreen.gb-splash-v3, html.light #splashScreen { background: var(--gb-bg) !important; }
+html.light ::-webkit-scrollbar-thumb { background: #928b80 !important; }
+html.light :is(#quotePreviewBar,#workspaceDrawer,#gbContextMenu) :is([class*="text-sky-"],[class*="text-gold-"],[class*="text-amber-"]) { color:#534327 !important; }
+html.light #gbSettingsV4Panel { max-width:100%; }
+
+/* Keep shortcut labels readable above the frosted light panel. */
+html.light #sidebar .gb-sb-row,
+html.light #sidebar .gb-sb-row span,
+html.light #sidebar .gb-sb-newchat-pill,
+html.light #sidebar .gb-sb-icon-btn,
+html.light #sidebar .gb-sb-settings-btn { color: #34312d !important; }
+html.light #sidebar .gb-sb-row svg { color: #514e48 !important; }
+@supports not (height: 100dvh) {
+  #sidebar .gb-sb-row > svg { margin-inline-end: 8px; }
 }

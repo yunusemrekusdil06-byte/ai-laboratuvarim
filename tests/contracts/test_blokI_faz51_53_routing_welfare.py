@@ -34,9 +34,9 @@ def test_faz51_no_random_openrouter_free_and_groq_token_cap() -> None:
     cfg = json.loads((REPO_ROOT / "gokboru" / "config" / "models.json").read_text(encoding="utf-8"))
     raw = json.dumps(cfg)
     assert "openrouter/free" not in raw
-    for tier_models in DEFAULT_MODEL_CHAINS["openrouter"].values():
+    for tier, tier_models in DEFAULT_MODEL_CHAINS["openrouter"].items():
         assert "openrouter/free" not in tier_models
-        assert any(m.endswith(":free") for m in tier_models)
+        assert tier_models == (["nvidia/nemotron-3.5-super-vl:free"] if tier == "kun" else [])
 
     qg = DualAxisQuotaGuard()
     ok_small, _ = qg.can_consume("groq", est_tokens=3000)

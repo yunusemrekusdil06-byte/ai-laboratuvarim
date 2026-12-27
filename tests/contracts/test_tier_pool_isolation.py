@@ -50,6 +50,10 @@ def test_groq_skip_tpm_guard_activates_on_large_prompts():
 
 
 def test_fallback_is_never_silent_and_records_route_metadata(monkeypatch):
+    from app import providers
+    from app.quota_guard import DualAxisQuotaGuard, ProviderCircuitBreaker
+    monkeypatch.setattr(providers, "GLOBAL_QUOTA_GUARD", DualAxisQuotaGuard())
+    monkeypatch.setattr(providers, "GLOBAL_CIRCUIT_BREAKER", ProviderCircuitBreaker())
     router = _make_router()
     msg = [{"role": "user", "content": "IS-LM analizi yap."}]
     chain = router.plan_candidate_chain(msg, tier="alaz", task_type="econ")

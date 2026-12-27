@@ -53,6 +53,7 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from app.agent_core import (
+    parse_slash_command,
     GokboruAgent,
     VALID_MODES,
     VALID_TIERS,
@@ -387,6 +388,9 @@ def create_app(
         try:
             yield
         finally:
+            from app.turso_sync import flush_pending
+            import asyncio
+            await asyncio.to_thread(flush_pending, 10.0)
             await close_http_clients()
 
     api = FastAPI(title="GÖKBÖRÜ AI", version=PLATFORM_VERSION, lifespan=_lifespan)
@@ -838,8 +842,10 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
 
+    admission_lock = threading.Lock()
+
     @api.post("/api/chats/{chat_id}/stream")
-    def stream_chat_reply(chat_id: int, body: ChatMessageRequest) -> StreamingResponse:
+    def stream_chat_reply(chat_id: int, body: ChatMessageRequest, request: Request) -> StreamingResponse:
         pid = _resolve_profile(body.profile_id)
         clean_msg = body.message.strip()
         if not clean_msg:
@@ -852,18 +858,33 @@ def create_app(
         req_mode = str(body.mode).strip().lower()
         mode = req_mode if req_mode in VALID_MODES else "fast"
         req_tier = (body.tier or "").strip().lower()
-        tier = req_tier if req_tier in VALID_TIERS else None
-        _eff_tier_for_quota = tier or router.resolve_tier(mode=mode, tier=None)
-        _q_dec = GLOBAL_DYNAMIC_QUOTA.evaluate(
-            profile_id=pid,
-            tier=_eff_tier_for_quota,
-            is_admin=(pid == "yunus"),
-            provider_key_counts=router.provider_key_counts(),
-        )
-        if _q_dec.downgraded:
-            tier = _q_dec.effective_tier
-        GLOBAL_DYNAMIC_QUOTA.record_turn(profile_id=pid, tier=tier or _eff_tier_for_quota, is_admin=(pid == "yunus"))
+        if req_tier and req_tier not in VALID_TIERS:
+            raise HTTPException(422, "Geçersiz katman.")
+        _, mode, _, parsed = parse_slash_command(clean_msg, mode, req_tier or None)
+        tier = "kun" if mode == "council" else parsed or router.resolve_tier(mode=mode, tier=None)
+        session = get_session_from_request(request) or {}
+        account = session.get("profile_id")
+        if not account and tier != "yalin":
+            raise HTTPException(401, "Alaz ve Kün için giriş yapın. Misafir olarak Yalın kullanılabilir.")
+        if account and account != pid:
+            raise HTTPException(403, "Aktif sohbet profili oturumla eşleşmiyor.")
+        quota_id = account or "guest"
+        owner = bool(session.get("is_admin") and account == DEFAULT_PROFILE_ID)
         model_override = (body.model_override or "").strip() or None
+        if model_override and model_override.lower() != "auto":
+            try:
+                router.validate_model_override(tier, model_override)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
+        with admission_lock:
+            decision = GLOBAL_DYNAMIC_QUOTA.evaluate(
+                profile_id=quota_id, tier=tier, is_admin=owner,
+                provider_key_counts=router.provider_key_counts(),
+            )
+            if not decision.allowed or decision.downgraded:
+                raise HTTPException(429, "Seçilen katmanın kotası doldu. Başka bir katman seçebilirsiniz.")
+            quota_engine = GLOBAL_DYNAMIC_QUOTA
+            reserved_day = quota_engine.record_turn(profile_id=quota_id, tier=tier, is_admin=owner)
 
         def event_generator() -> Iterator[str]:
             t0 = time.perf_counter()
@@ -875,6 +896,7 @@ def create_app(
             q: "queue.Queue[Any]" = queue.Queue()
 
             def _worker() -> None:
+                generated = False
                 try:
                     for item in gokboru.stream_reply(
                         chat_id=chat_id,
@@ -887,10 +909,14 @@ def create_app(
                         location_label=body.location_label,
                         auto_extract_memory=body.auto_extract_memory,
                     ):
+                        if item[0] in ("token", "done") and item[1]:
+                            generated = True
                         q.put(("ev", item))
                 except Exception as exc:
                     q.put(("err", str(exc)))
                 finally:
+                    if not generated:
+                        quota_engine.release_turn(quota_id, tier, reserved_day, is_admin=owner)
                     q.put(("end", _HEARTBEAT_SENTINEL))
 
             th = threading.Thread(target=_worker, daemon=True)
@@ -918,7 +944,7 @@ def create_app(
                         stream_model = str(payload or "")
                     elif event_type == "token":
                         token_chars += len(str(payload or ""))
-                    elif event_type in ("status", "fallback_silent") and isinstance(payload, dict) and payload.get("tool") == "fallback":
+                    elif event_type in ("status", "fallback") and isinstance(payload, dict) and payload.get("tool") == "fallback":
                         try:
                             record_friction_signal(
                                 db=database,
@@ -1370,9 +1396,9 @@ def create_app(
         profile_id: str = Query(default="guest"),
     ) -> Dict[str, Any]:
         sess = get_session_from_request(request)
-        eff_pid = str(sess.get("profile_id")) if (sess and sess.get("profile_id")) else (profile_id or "guest")
+        eff_pid = str(sess.get("profile_id")) if (sess and sess.get("profile_id")) else "guest"
         email = str(sess.get("email") or "") if sess else ""
-        is_adm = bool(sess and sess.get("is_admin"))
+        is_adm = bool(sess and sess.get("is_admin") and eff_pid == DEFAULT_PROFILE_ID)
         return GLOBAL_DYNAMIC_QUOTA.user_status_payload(
             profile_id=eff_pid,
             email=email,

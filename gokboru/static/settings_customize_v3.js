@@ -107,9 +107,9 @@
           '<div class="gb-set-row-v3 is-static">' +
             '<span class="gb-set-row-left-v3">' +
               '<span class="gb-set-ico-v3">' + iconSvg("sparkles", 17) + "</span>" +
-              '<span class="gb-set-txt-v3"><strong>Saf OLED Koyu Tema</strong><small>#000000 / #0a0a0b yüksek kontrastlı kurumsal arayüz</small></span>' +
+              '<span class="gb-set-txt-v3"><strong>Tema tercihi</strong><small>Tema seçimi ayarlar panelinde bulunur.</small></span>' +
             "</span>" +
-            '<span class="gb-set-row-right-v3"><span class="gb-set-pill-v3">Aktif</span></span>' +
+            '<span class="gb-set-row-right-v3"><span class="gb-set-pill-v3">Görünüm</span></span>' +
           "</div>" +
           '<button type="button" class="gb-set-row-v3" id="gbSetReplaySplashV3">' +
             '<span class="gb-set-row-left-v3">' +

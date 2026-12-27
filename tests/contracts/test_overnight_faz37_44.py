@@ -153,8 +153,8 @@ def test_faz41_43_header_auth_modal_no_hardcoded_dev_card_and_cache_bust() -> No
     # Sol alt sabit geliştirici profil kartı kaldırılmış olmalı
     assert "Kişisel Hesap • İzole hafıza" not in html
     assert 'id="gbHeaderAuthHost"' in html
-    assert 'href="/static/theme_v8.css?v=76"' in html
-    assert 'src="/static/google_auth_ui.js?v=2"' in html
+    assert 'href="/static/theme_v8.css?v=77"' in html
+    assert 'src="/static/google_auth_ui.js?v=45"' in html
     assert 'src="/static/mention_plugins.js?v=2"' in html
     assert "gb-tts-stop-btn hidden" in html
     assert "Genel Notlar" in html

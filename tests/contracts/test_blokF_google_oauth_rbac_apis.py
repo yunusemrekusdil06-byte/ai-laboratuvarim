@@ -93,6 +93,7 @@ def test_faz22_23_24_google_oauth_isolation_and_admin_rbac(tmp_path: Path, monke
 
     me_user = client.get("/auth/me").json()
     assert me_user["authenticated"] is True
+    assert me_user["workspace_connected"] is False
     assert me_user["email"] == "misafir@example.com"
     assert me_user["is_admin"] is False
     assert me_user["profile_id"].startswith("g_")
@@ -117,7 +118,7 @@ def test_faz22_23_24_google_oauth_isolation_and_admin_rbac(tmp_path: Path, monke
         lambda code, redirect_uri: {
             "access_token": "ya29.fake_admin_ws_token",
             "expires_in": 3600,
-            "scope": "openid email profile https://www.googleapis.com/auth/gmail.readonly",
+            "scope": "openid email profile https://www.googleapis.com/auth/drive.file",
         },
     )
     monkeypatch.setattr(

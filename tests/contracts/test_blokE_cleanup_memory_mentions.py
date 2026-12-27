@@ -115,9 +115,12 @@ def test_faz20_21_mention_plugins_backend_and_frontend() -> None:
     # 3. Çoklu @eklenti: @konsey + @evds + @grafik -> decide_tools zorlamaları aktif
     t3, m3, f3, tier3 = parse_slash_command("@konsey @evds @grafik 2026 enflasyon trendini göster")
     assert m3 == "council" and tier3 == "kun"
-    assert f3.get("market") is True and f3.get("python") is True
+    assert f3.get("evds") is True and f3.get("python") is True
     plan = decide_tools(t3, forced=f3, has_documents=False)
-    assert plan.use_market is True and plan.use_python is True
+    assert plan.use_evds and plan.use_python and not plan.use_market
+    assert decide_tools("kur", forced={"market": True}, has_documents=False).use_market
+    _, _, tcmb, _ = parse_slash_command("@tcmb veri")
+    assert decide_tools("veri", forced=tcmb, has_documents=False).use_evds
 
     # 4. E-posta adresleri (@gmail.com vb.) eklenti sanılıp silinmemeli!
     t4, m4, f4, _ = parse_slash_command("İletişim: yunus@gmail.com adresine gönder")

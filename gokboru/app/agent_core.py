@@ -592,6 +592,7 @@ class ToolPlan:
     web_queries: List[str] = field(default_factory=list)
     use_academic: bool = False
     use_market: bool = False
+    use_evds: bool = False
     use_resmi_gazete: bool = False
     use_python: bool = False
     use_self_code: bool = False
@@ -637,6 +638,7 @@ def decide_tools(
         plan.use_academic = True
     if forced.get("resmi_gazete"):
         plan.use_resmi_gazete = True
+    plan.use_evds = bool(forced.get("evds"))
     if forced.get("market"):
         plan.use_market = True
     if forced.get("web"):
@@ -809,7 +811,7 @@ def build_system_prompt(
         "vardır; kullanıcı çizim istediğinde sunucu bu motoru otomatik çalıştırır ve sonucunu sana sistem bağlamında verir. "
         "Bu yüzden ASLA 'grafik aracım yok' veya 'kalite kapısını uydurdum' deme; yalnızca yanıt metnine ham araç çağrısı JSON'ı yazma. "
         "Bu turda grafik üretildiyse [[GRAFIK_1]] (çokluysa [[GRAFIK_2]]) işaretini ASLA yanıtın en başına veya en sonuna atma; önce konuyu/başlığı aç, ardından grafiği ilgili başlığın tam arasına yerleştir ve altında derinlemesine yorumla; üretilmediyse veya hata/red kaydı varsa bunu dürüstçe aktar.\n"
-        "4b. GERÇEK PDF RAPOR MOTORU: Gökbörü'nün arka planda çalışan gerçek bir PDF Rapor Motoru (pdf_engine) vardır. Kullanıcı bir içeriğin PDF'ini, PDF raporunu veya PDF çıktısını istediğinde sunucu bu yanıtı otomatik olarak PDF'e dönüştürüp indirme bağlantısını sona ekler; ASLA 'PDF üretemiyorum' veya 'PDF oluşturma aracım yok' deme, doğrudan zengin ve düzenli raporu yaz.\n5. KOD KALİTESİ VE EKSİKSİZ ÜRETİM SÖZLEŞMESİ: Kullanıcı yazılım, betik, API veya uygulama kodu istediğinde "
+        "4b. GERÇEK PDF RAPOR MOTORU: Gökbörü'nün arka planda çalışan gerçek bir PDF Rapor Motoru (pdf_engine) vardır. Kullanıcı bir içeriğin PDF'ini, PDF raporunu veya PDF çıktısını istediğinde sunucu bu yanıtı otomatik olarak PDF'e dönüştürüp sohbete bir belge kartı ekler; ASLA 'PDF üretemiyorum' veya 'PDF oluşturma aracım yok' deme, doğrudan zengin ve düzenli raporu yaz.\n5. KOD KALİTESİ VE EKSİKSİZ ÜRETİM SÖZLEŞMESİ: Kullanıcı yazılım, betik, API veya uygulama kodu istediğinde "
         "her zaman dil etiketi açık (```python, ```javascript, ```html, ```sql vb.) eksiksiz, doğrudan çalıştırılabilir ve üretime hazır kod yaz. "
         "Kullanıcı açıkça taslak istemedikçe ASLA `# ... devamı`, `// TODO: burayı doldur`, `pass  # geri kalanı benzer` gibi kesintili yer tutucu bırakma; "
         "hata yönetimi, sınır durum kontrolleri ve kısa kurulum/kullanım notunu temiz Türkçe ile özetle (uzun kod blokları arayüzde otomatik daraltılabilir Canvas kartına alınır).\n"
@@ -1483,7 +1485,7 @@ class GokboruAgent:
                         self.db.finalize_assistant_draft(
                             int(did),
                             partial_txt,
-                            status="failed" if err_summary else "interrupted",
+                            status="failed" if err_summary and not draft_state["tokens"] and not draft_state.get("planning") else "interrupted",
                             meta=fail_meta,
                         )
                         draft_state["finalized"] = True
@@ -1522,7 +1524,7 @@ class GokboruAgent:
         clean_msg, clean_mode, forced, slash_tier = parse_slash_command(
             user_message, current_mode=mode, current_tier=tier
         )
-        active_tier = slash_tier or MODE_TO_DEFAULT_TIER.get(clean_mode, "alaz")
+        active_tier = "kun" if clean_mode == "council" else slash_tier or MODE_TO_DEFAULT_TIER.get(clean_mode, "alaz")
         active_override = (model_override or "").strip()
         if active_override.lower() == "auto":
             active_override = ""
@@ -1555,6 +1557,8 @@ class GokboruAgent:
         has_docs = bool(existing_docs)
         doc_filenames = [str(d.get("filename") or "") for d in existing_docs]
 
+        if _draft_state is not None:
+            _draft_state["planning"] = True
         plan = self._plan_tools_with_llm(
             user_message=clean_msg,
             location_label=active_location,
@@ -1565,6 +1569,9 @@ class GokboruAgent:
             is_norm_command=has_memory_save_intent(clean_msg),
             now=now,
         )
+
+        if _draft_state is not None:
+            _draft_state["planning"] = False
 
         tier_short = {"yalin": "Yalın", "alaz": "Alaz", "kun": "Kün"}.get(active_tier, "Alaz")
 
@@ -1606,7 +1613,7 @@ class GokboruAgent:
         all_sources: List[Dict[str, str]] = []
 
         if plan.use_documents:
-            yield ("status", {"tool": "documents", "label": "Belgeler okunuyor..."})
+            yield ("status", {"tool": "documents", "label": f"{len(existing_docs)} belge inceleniyor..."})
             doc_context, attachments, ordered_docs = self._collect_attachments_and_docs(
                 clean_msg, chat_id, active_nb_id, profile_id
             )
@@ -1692,7 +1699,7 @@ class GokboruAgent:
 
         evds_low = clean_msg.lower()
         tool_errors_log: List[str] = []
-        wants_evds = bool(forced.get("evds")) or any(
+        wants_evds = plan.use_evds or bool(forced.get("evds")) or any(
             k in evds_low for k in ("evds", "tcmb", "enflasyon", "tüfe", "tufe", "politika faizi", "dolar kuru", "döviz kuru")
         )
         if wants_evds:
@@ -1965,7 +1972,9 @@ class GokboruAgent:
         t_llm = time.perf_counter()
 
         # Grafik zaten ağır düşünmeyle çizildiyse, kullanıcıyı 2-3 dakika bekletmeden hızlı akışla anlat!
-        stream_tier = "alaz" if (chart_rendered and active_tier == "kun" and clean_mode != "council") else active_tier
+        stream_tier = active_tier
+        route_info = {}
+        critic_model = ""
         effective_task = "general" if chart_rendered else plan.task_type
         # Grafik zaten referans görseli okuyup çizildiyse ağır görseli tekrar yorumlama modeline yollayıp yavaşlatma
         stream_attachments = None if (chart_rendered and not doc_context) else attachments
@@ -1990,7 +1999,9 @@ class GokboruAgent:
                 temperature=0.45,
                 task_type=effective_task,
             ):
-                if ev == "model":
+                if ev == "route_meta":
+                    route_info = dict(val)
+                elif ev == "model":
                     model_used = str(val)
                     primary_prov = model_used.split("/")[0]
                     yield ("status", {"tool": "council", "label": "Düşünüyor..."})
@@ -2011,7 +2022,7 @@ class GokboruAgent:
                     usage_stats["thought_tokens"] += int(val.get("thought_tokens") or 0)
                     usage_stats["output_tokens"] += int(val.get("output_tokens") or 0)
                 elif ev == "fallback":
-                    yield ("fallback_silent", {"tool": "fallback", "label": "Yedek sağlayıcıya geçildi"})
+                    yield ("fallback", {"tool": "fallback", "label": "Yedek sağlayıcıya geçildi"})
 
             draft_text = sanitize_assistant_output("".join(draft_parts).strip())
             yield ("status", {"tool": "council", "label": "Çapraz doğrulama yapılıyor..."})
@@ -2033,8 +2044,14 @@ class GokboruAgent:
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": f"Soru: {clean_msg}\n\nTaslak:\n{draft_text}\n\nHakem eleştirisi:\n{critique}\n\nEleştirileri sindirerek doğrudan, kanıta dayalı ve doğal nihai Türkçe yanıtı yaz."},
                 ]
-                for ev, val in self.router.stream_smart(messages=synth_msgs, mode="fast", tier="alaz", temperature=0.35, task_type=effective_task):
-                    if ev == "token":
+                for ev, val in self.router.stream_smart(messages=synth_msgs, mode="fast", tier=active_tier, model_override=active_override or None, temperature=0.35, task_type=effective_task):
+                    if ev == "model":
+                        model_used = str(val)
+                    elif ev == "route_meta":
+                        route_info = dict(val)
+                    elif ev == "fallback":
+                        yield ("fallback", {"label": "Aynı katmanda yedek modele geçildi."})
+                    elif ev == "token":
                         safe_tok = live_filter.feed(str(val))
                         if safe_tok:
                             full_reply_parts.append(safe_tok)
@@ -2063,9 +2080,12 @@ class GokboruAgent:
                 temperature=temp_by_tier.get(stream_tier, 0.4),
                 task_type=effective_task,
             ):
-                if ev == "model":
+                if ev == "route_meta":
+                    route_info = dict(val)
+                elif ev == "model":
                     model_used = str(val)
-                    status_lbl = "Grafik yorumlanıyor..." if chart_rendered else "Düşünüyor..."
+                    status_lbl = ("Grafik yorumlanıyor..." if chart_rendered else
+                                  f"{tier_short} yanıtı bekleniyor...")
                     yield ("status", {"tool": "engine", "label": status_lbl})
                 elif ev == "thought":
                     safe_th = redact_stream_text(thought_filter.feed(str(val)))
@@ -2088,7 +2108,7 @@ class GokboruAgent:
                     usage_stats["thought_tokens"] += int(val.get("thought_tokens") or 0)
                     usage_stats["output_tokens"] += int(val.get("output_tokens") or 0)
                 elif ev == "fallback":
-                    yield ("fallback_silent", {"tool": "fallback", "label": "Yedek sağlayıcıya geçildi"})
+                    yield ("fallback", {"tool": "fallback", "label": "Yedek sağlayıcıya geçildi"})
 
             rem = live_filter.flush()
             if rem:
@@ -2128,6 +2148,7 @@ class GokboruAgent:
             re.IGNORECASE,
         ))
         if wants_pdf and full_reply != "Yanıt üretilemedi.":
+            yield ("status", {"tool": "pdf_report", "label": "Yanıt PDF belgesine dönüştürülüyor..."})
             try:
                 try:
                     from app.pdf_engine import export_chat_report
@@ -2154,14 +2175,13 @@ class GokboruAgent:
                 dl_url = f"./api/reports/download/{pdf_res.filename}"
                 pdf_report_meta = {
                     "filename": pdf_res.filename,
-                    "output_path": pdf_res.output_path,
+                    "title": clean_msg[:80].strip() or "GÖKBÖRÜ AI Analiz Raporu",
                     "download_url": dl_url,
                     "size_bytes": pdf_res.size_bytes,
                     "page_count": pdf_res.page_count,
                     "embedded_charts": pdf_res.embedded_charts,
                 }
                 used_tools.append("pdf_report")
-                full_reply = f"{full_reply}\n\n---\n**PDF Raporu Hazır:** [{pdf_res.filename} ({pdf_res.page_count} sayfa, {round(pdf_res.size_bytes / 1024, 1)} KB)]({dl_url})"
             except Exception as pdf_exc:
                 pdf_report_meta = {"error": str(pdf_exc)[:240]}
 
@@ -2204,7 +2224,8 @@ class GokboruAgent:
             "python_code": py_code,
             "chart_audit": chart_audit,
             "pdf_report": pdf_report_meta,
-            "route_meta": dict(getattr(self.router, "last_route_meta", None) or {}),
+            "route_meta": route_info,
+            "critic_model": critic_model,
             "thought": full_thought[:14000],
             "steps": steps_log[:40],
             "tool_errors": tool_errors_log,
@@ -2213,7 +2234,8 @@ class GokboruAgent:
         }
         meta_obj["target_user_message_id"] = user_msg_id
         meta_obj["status"] = "completed"
-        self.db.finalize_assistant_draft(draft_msg_id, full_reply, status="completed", meta=meta_obj)
+        if not self.db.finalize_assistant_draft(draft_msg_id, full_reply, status="completed", meta=meta_obj):
+            raise RuntimeError("Yanıt kaydedilemedi.")
         msg_id = draft_msg_id
         if _draft_state is not None:
             _draft_state["finalized"] = True

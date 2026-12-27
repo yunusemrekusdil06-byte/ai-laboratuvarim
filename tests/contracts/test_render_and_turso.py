@@ -31,7 +31,9 @@ def test_render_yaml_is_valid_free_plan_with_zero_hardcoded_secrets():
     assert svc["healthCheckPath"] == "/api/health"
     assert "$PORT" in svc["startCommand"]
 
-    env_map = {e["key"]: e for e in svc.get("envVars") or []}
+    entries = svc.get("envVars") or []
+    assert all("key" in e or (set(e) == {"fromGroup"} and e["fromGroup"]) for e in entries)
+    env_map = {e["key"]: e for e in entries if "key" in e}
     for secret_key in (
         "TURSO_DATABASE_URL",
         "TURSO_AUTH_TOKEN",
@@ -64,7 +66,8 @@ def test_turso_push_and_pull_roundtrip_preserves_memories_across_ephemeral_resta
         profile_id="yunus",
     )
 
-    cloud_store: dict[str, list[str]] = {}
+    import sqlite3
+    cloud = sqlite3.connect(":memory:")
     captured_auth: dict[str, str] = {}
 
     def fake_turso_transport(url: str, token: str, body: dict, timeout_s: float) -> dict:
@@ -73,20 +76,15 @@ def test_turso_push_and_pull_roundtrip_preserves_memories_across_ephemeral_resta
         reqs = body.get("requests") or []
         results = []
         for req in reqs:
-            if req.get("type") != "execute":
+            if req["type"] == "close":
+                results.append({"type":"ok","response":{"type":"close"}})
                 continue
-            stmt = req.get("stmt") or {}
-            sql = str(stmt.get("sql") or "")
-            if "INSERT INTO gokboru_cloud_snapshots" in sql:
-                args = stmt.get("args") or []
-                cloud_store["row"] = [a["value"] for a in args]
-                results.append({"type": "ok", "response": {"type": "execute", "result": {"rows": []}}})
-            elif "SELECT payload_b64" in sql:
-                row = cloud_store.get("row")
-                rows = [[{"type": "text", "value": v} for v in row]] if row else []
-                results.append({"type": "ok", "response": {"type": "execute", "result": {"rows": rows}}})
-            else:
-                results.append({"type": "ok", "response": {"type": "execute", "result": {"rows": []}}})
+            stmt = req["stmt"]
+            cur = cloud.execute(stmt["sql"], [a["value"] for a in stmt.get("args", [])])
+            rows = [[{"type":"text","value":v} for v in row] for row in cur.fetchall()]
+            results.append({"type":"ok","response":{"type":"execute","result":{
+                "rows":rows, "affected_row_count":max(0,cur.rowcount)}}})
+        cloud.commit()
         return {"results": results}
 
     fake_env = {
@@ -102,6 +100,7 @@ def test_turso_push_and_pull_roundtrip_preserves_memories_across_ephemeral_resta
     assert pull_if_missing(restored_db, env=fake_env, transport=fake_turso_transport, force=True) is True
     assert restored_db.is_file()
 
+    cloud.close()
     db2 = DatabaseManager(str(restored_db))
     mems = db2.list_memories(profile_id="yunus")
     assert any("Turso Kalici Hafiza Testi" in str(m.get("topic", "")) for m in mems)

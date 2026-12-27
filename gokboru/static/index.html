@@ -4,6 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0a0a0b" />
+  <script>
+    (() => {
+      let t = "dark";
+      try { t = localStorage.getItem("gb_theme_v4") || t; } catch (_) {}
+      const light = t === "light" || (t === "system" && matchMedia("(prefers-color-scheme: light)").matches);
+      const root = document.documentElement;
+      root.classList.toggle("light",light);
+      root.classList.toggle("dark",!light);
+      root.dataset.theme = light ? "light" : "dark";
+      document.querySelector('meta[name="theme-color"]').content = light ? "#ebe7df" : "#000000";
+    })();
+  </script>
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -23,7 +35,10 @@
 
   <style>
     * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    @supports not (height: 100dvh) { #appRoot, #appRoot > main { height: 100vh; max-height: 100vh; } }
     html, body {
+      height: 100vh;
+      max-height: 100vh;
       height: 100dvh;
       max-height: 100dvh;
       margin: 0;
@@ -100,12 +115,12 @@
     .gb-lb-btn:hover{background:rgba(255,255,255,.16)}
     .gb-lb-img{max-width:90vw;max-height:80vh;object-fit:contain;background:#fff;border-radius:10px}
   </style>
-  <link rel="stylesheet" href="/static/theme_v8.css?v=76" />
+  <link rel="stylesheet" href="/static/theme_v8.css?v=77" />
   <link rel="stylesheet" href="static/vendor_tailwind.css?v=1" />
   <link rel="stylesheet" href="/static/design_tokens_v2.css?v=1" />
   <link rel="stylesheet" href="/static/flagship_ui_v2.css?v=1" />
   <link rel="stylesheet" href="/static/oled_corporate_v3.css?v=1" />
-  <link rel="stylesheet" href="/static/glass_v4.css?v=46" />
+  <link rel="stylesheet" href="/static/glass_v4.css?v=48" />
 </head>
 <body class="bg-obsidian text-zinc-100 font-sans antialiased h-[100dvh] w-full overflow-hidden selection:bg-sky-400/30 selection:text-sky-100">
 
@@ -1407,8 +1422,8 @@
       const plotList = Array.isArray(plots) ? plots : [];
       const tokens = [];
       const textWithTokens = String(rawText || '').replace(INLINE_CHART_MARKER_RE, (_, numStr) => {
-        const idx = Math.max(0, Number(numStr) - 1);
-        const url = plotList[idx] || plotList[0] || '';
+        const idx = Number(numStr) - 1;
+        const url = plotList[idx] || '';
         if (!url) return '';
         const tid = tokens.length;
         tokens.push({ url, idxNum: Number(numStr) || (idx + 1) });
@@ -2248,7 +2263,13 @@
         state.backendOnline = true;
         state.serverTime = health.server_time || '';
         if (Array.isArray(health.profiles) && health.profiles.length) state.profiles = health.profiles;
-        if (!state.profiles.some(p => p.id === state.activeProfileId)) {
+        const login = await apiFetch('/auth/me');
+        window.__gbAuthMe = login;
+        if (!login.authenticated) setTier('yalin');
+        if (login.authenticated && login.profile_id) {
+          state.activeProfileId = login.profile_id;
+          localStorage.setItem('gokboru_profile_id', state.activeProfileId);
+        } else if (!state.profiles.some(p => p.id === state.activeProfileId)) {
           state.activeProfileId = state.profiles[0]?.id || 'yunus';
           localStorage.setItem('gokboru_profile_id', state.activeProfileId);
         }
@@ -2367,6 +2388,8 @@
               <span class="truncate">${escapeHtml(c.title)}</span>
               ${hasChatDraft(c.id) ? '<span class="ml-auto shrink-0 text-[11px] text-amber-400/90" title="Gönderilmemiş taslak">✎</span>' : ''}
             </span>
+            <button type="button" class="gb-row-action" aria-label="${c.is_pinned ? 'Sabitlemeyi kaldır' : 'Sohbeti sabitle'}" aria-pressed="${!!c.is_pinned}" onkeydown="event.stopPropagation()" onclick="event.stopPropagation(); togglePinChat(${c.id}, ${!c.is_pinned})">${c.is_pinned ? '★' : '☆'}</button>
+            <button type="button" class="gb-row-action" aria-label="Sohbeti sil" onkeydown="event.stopPropagation()" onclick="event.stopPropagation(); confirmDeleteChat(${c.id})">×</button>
           </div>`;
       }).join('');
     }
@@ -2666,7 +2689,13 @@
     }
 
     function pickCalmStageHeading(ctx) {
-      return gbCleanStageLabel(ctx.currentStatus || 'Düşünüyor...');
+      const now = performance.now();
+      const elapsed = Math.max(0, Math.floor((now - ctx.startedAt) / 1000));
+      if (now - (ctx.lastSignalAt || ctx.startedAt) > 18000) {
+        return elapsed + ' sn · Sunucudan yeni veri bekleniyor';
+      }
+      const stage = gbCleanStageLabel(ctx.currentStatus || '');
+      return elapsed + ' sn · ' + (stage === 'Düşünüyor...' ? 'Yanıt bekleniyor' : stage);
     }
 
     function paintLiveStreamForChat(chatId) {
@@ -2702,7 +2731,7 @@
       const stageEl = document.getElementById(`liveGeminiStageText_${chatId}`);
       if (stageEl) {
         const nextStage = pickCalmStageHeading(ctx);
-        if (nextStage !== ctx.lastDisplayedStage) {
+        if (nextStage !== ctx.lastDisplayedStage && (!ctx.lastDisplayedStage || performance.now() - ctx.lastStageChangeAt >= 2000)) {
           ctx.lastDisplayedStage = nextStage;
           ctx.lastStageChangeAt = performance.now();
           stageEl.textContent = nextStage;
@@ -2780,7 +2809,7 @@
         const meta = m.meta || {};
         const plotsArr = Array.isArray(meta.plots) ? meta.plots : [];
         const inlineUsed = plotsArr.length > 0 && hasInlineChartMarkers(m.content);
-        const modelFooterHtml = meta.model
+        const modelFooterHtml = meta.status === "interrupted" ? "<small>Yanıt kesildi</small>" : meta.status === "failed" ? "<small>Yanıt alınamadı</small>" : meta.model
           ? `<div class="mt-1.5 gb-no-select select-none"><span class="gb-footer-model-badge font-mono">${escapeHtml(meta.model)}</span></div>`
           : '';
 
@@ -2793,6 +2822,7 @@
               ${renderThoughtAccordion(meta.thought)}
               ${inlineUsed ? '' : renderPythonPlotsHtml(plotsArr, '', false)}
               <div class="markdown-body break-words">${renderMarkdownSafe(m.content, plotsArr)}</div>
+              ${meta.pdf_report ? '<div data-pdf-index="' + idx + '"></div>' : ''}
               ${renderPythonCodeAccordionHtml(meta.python_code)}
               <div class="gb-no-select select-none">${renderToolBadgesHtml([], meta.sources)}</div>
               <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 gb-no-select select-none">
@@ -2800,12 +2830,12 @@
                 <button type="button" onclick="speakMessage(decodeURIComponent('${enc}'))" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-sky-300">Dinle</button>
                 <button type="button" onclick="stopSpeaking()" class="gb-tts-stop-btn hidden px-2 py-1 rounded-lg hover:bg-surface hover:text-rose-300">Durdur</button>
                 <button type="button" onclick="copyTextFallback(decodeURIComponent('${enc}'))" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-zinc-200">Kopyala</button>
-                <button type="button" onclick="exportMessageToPdf(${idx})" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-zinc-200">PDF İndir</button>
               </div>
               ${modelFooterHtml}
             </div>
           </div>`;
       }).join('');
+      if (window.GbCanvasV4) window.GbCanvasV4.mountReports(inner);
     }
 
     async function ensureActiveChat(title = 'Yeni Sohbet') {
@@ -2837,6 +2867,10 @@
       const input = document.getElementById('messageInput');
       let rawText = overrideText !== null ? String(overrideText).trim() : input.value.trim();
       if (!rawText || !state.backendOnline) return;
+      if (window.__gbAuthMe?.authenticated === false && (state.tier !== 'yalin' || getEffectiveMode() === 'council')) {
+        showToast('Alaz ve Kün için giriş yapın veya Yalın seçin.', 'info');
+        return;
+      }
 
       if (overrideText === null && state.quotedText) {
         rawText = `> "${state.quotedText}"\n\n${rawText}`;
@@ -2972,7 +3006,7 @@
 
       ctx.tickerTimer = setInterval(() => {
         if (!ctx.streamEnded && state.activeChatId === chatId && !ctx.fullReply) paintLiveStreamForChat(chatId);
-      }, 3600);
+      }, 2500);
 
       try {
         const res = await fetch(`/api/chats/${chatId}/stream`, {
@@ -2990,6 +3024,9 @@
             auto_extract_memory: true,
           }),
         });
+        if (res.status === 401) throw new Error("Alaz ve Kün için giriş yapın veya Yalın seçin.");
+        if (res.status === 429) throw new Error("Seçilen katmanın kotası doldu. Başka bir katman seçebilirsiniz.");
+        if (res.status === 422) throw new Error("Katman veya model seçimi geçersiz.");
         if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
 
         const reader = res.body.getReader();
@@ -2999,6 +3036,7 @@
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
+          ctx.lastSignalAt = performance.now();
           buf += decoder.decode(value, { stream: true });
           const parts = buf.split('\n\n');
           buf = parts.pop() || '';
@@ -3019,6 +3057,8 @@
               showToast('✓ Kalıcı kural kaydedildi.', 'success');
               loadLessons();
               schedulePaint();
+            } else if (p.type === 'fallback') {
+              showToast(p.payload?.label || 'Yedek modele geçildi.', 'info');
             } else if (p.type === 'status' && p.payload?.label) {
               const lbl = String(p.payload.label);
               if (!lbl.toLowerCase().includes('yedek motor')) {
@@ -3051,6 +3091,7 @@
             } else if (p.type === 'cognition_saved' && p.payload) {
               loadMemories(); loadLessons();
             } else if (p.type === 'done' && p.payload) {
+              ctx.receivedDone = true;
               ctx.finalMsgId = p.payload.message_id || null;
               if (p.payload.user_message_id) userMsgObj.id = p.payload.user_message_id;
               if (typeof p.payload.final_content === 'string' && p.payload.final_content.trim()) {
@@ -3059,7 +3100,7 @@
               ctx.liveSources = p.payload.sources || [];
               ctx.finalMeta = {
                 ...p.payload,
-                tier: activeTier,
+                tier: p.payload.tier || activeTier,
                 plots: p.payload.plots || ctx.livePlots,
                 python_code: p.payload.python_code || ctx.livePyCode,
                 thought: ctx.fullThought,
@@ -3072,6 +3113,7 @@
           }
         }
 
+        if (!ctx.receivedDone) throw new Error("Yanıt akışı kesildi.");
         finishLiveStream();
         if (state.activeChatId === chatId) {
           state.messages.push({
@@ -3111,7 +3153,7 @@
           state.messages.push({
             id: null,
             role: 'assistant',
-            content: isSafeFriendly ? rawMsg : friendlyBusy,
+            content: ctx.fullReply.trim() ? ctx.fullReply.trim() + "\n\n*(Yanıt kesildi.)*" : (isSafeFriendly ? rawMsg : friendlyBusy),
             meta: { thought: ctx.fullThought, steps: ctx.steps, tier: activeTier },
           });
           renderWelcomeOrMessages();
@@ -3749,13 +3791,13 @@
   <script src="/static/mention_picker_v3.js?v=1"></script>
   <script src="/static/sidebar_v3.js?v=1"></script>
   <script src="/static/dual_panel_v3.js?v=1"></script>
-  <script src="/static/settings_customize_v3.js?v=1"></script>
-  <script src="/static/glass_ui_v4.js?v=46"></script>
-  <script src="/static/canvas_cards_v4.js?v=45"></script>
+  <script src="/static/settings_customize_v3.js?v=2"></script>
+  <script src="/static/glass_ui_v4.js?v=47"></script>
+  <script src="/static/canvas_cards_v4.js?v=46"></script>
 
   <!-- Dalga 3 (H3.4): Gerçek getUserMedia Yarım Ekran Kamera Modalı -->
   <div id="gbCameraSheet" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end justify-center p-2 sm:p-4 gb-no-select">
-    <div class="w-full max-w-lg rounded-3xl bg-sidebar border border-white/[0.12] shadow-2xl overflow-hidden flex flex-col max-h-[62dvh]">
+    <div class="w-full max-w-lg rounded-3xl bg-sidebar border border-white/[0.12] shadow-2xl overflow-hidden flex flex-col gb-camera-sheet">
       <div class="px-4 py-2.5 border-b border-white/[0.08] flex items-center justify-between">
         <span class="text-xs font-semibold text-zinc-100">Kamera ile Çek</span>
         <div class="flex items-center gap-1.5">
@@ -3763,8 +3805,8 @@
           <button type="button" onclick="closeCameraSheet()" class="w-7 h-7 rounded-xl hover:bg-surfaceHover text-zinc-400 hover:text-zinc-100 flex items-center justify-center">×</button>
         </div>
       </div>
-      <div class="relative bg-black flex-1 min-h-[220px] flex items-center justify-center overflow-hidden">
-        <video id="gbCameraVideo" autoplay playsinline muted class="w-full h-full max-h-[42dvh] object-cover"></video>
+      <div class="relative bg-black flex-1 gb-camera-stage flex items-center justify-center overflow-hidden">
+        <video id="gbCameraVideo" autoplay playsinline muted class="w-full h-full gb-camera-video object-cover"></video>
       </div>
       <div class="px-4 py-3 border-t border-white/[0.08] flex items-center justify-center gap-3">
         <button type="button" onclick="captureCameraPhoto()" class="px-5 py-2 rounded-2xl bg-sky-400 hover:bg-sky-300 text-obsidian text-xs font-semibold shadow-lg transition-colors">Fotoğraf Çek ve Ekle</button>

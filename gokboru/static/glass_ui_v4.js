@@ -48,6 +48,10 @@
   }
 
   /* ── 1. THEME SYSTEM (Sistem / Koyu OLED / Açık Buzlu Cam) ─────────────── */
+  const themeMedia = window.matchMedia?.("(prefers-color-scheme: light)");
+  themeMedia?.addEventListener?.("change", () => {
+    if (window.__gbThemeV4 === "system") applyThemeV4("system");
+  });
   function applyThemeV4(pref) {
     const choice = pref || localStorage.getItem("gb_theme_v4") || "dark";
     localStorage.setItem("gb_theme_v4", choice);
@@ -60,7 +64,7 @@
     root.classList.add(resolved);
     root.setAttribute("data-theme", resolved);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", resolved === "light" ? "#f5f5f7" : "#000000");
+    if (meta) meta.setAttribute("content", resolved === "light" ? "#ebe7df" : "#000000");
     window.__gbThemeV4 = choice;
     const activeLogo = resolved === "light" ? LOGO_SRC_LIGHT : LOGO_SRC_DARK;
     document.querySelectorAll(".gb-sb-logo-img, .gb-welcome-logo-v4, #gbAuthModal img").forEach((img) => { if (img.getAttribute("src") !== activeLogo) img.setAttribute("src", activeLogo); });
@@ -630,7 +634,7 @@
             ${[
               ["system", "Sistem", "Cihaz temasına otomatik uyar"],
               ["dark", "Koyu (OLED)", "Saf siyah zemin · %90 şeffaf cam"],
-              ["light", "Açık (Buzlu Cam)", "Kırık beyaz zemin · %90 buzlu cam"],
+              ["light", "Açık (Buzlu Cam)", "Sıcak açık zemin ve okunaklı menüler"],
             ].map(([id, title, sub]) => `
               <button type="button" class="gb-v4-group-row" data-th="${id}">
                 <div><div style="font-weight:600;">${title}</div><div style="font-size:12px;color:var(--gb-text-muted);margin-top:2px;">${sub}</div></div>
