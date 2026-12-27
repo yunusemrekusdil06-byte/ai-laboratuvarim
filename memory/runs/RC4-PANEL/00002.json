@@ -1,0 +1,21 @@
+{
+  "environment": "isolated source snapshots, Python 3.12 / Node 24, Chromium 158 and Firefox 153 real headless engines, synthetic HTTP routes",
+  "extra_resize_cases": 2,
+  "failed": 0,
+  "js": 32,
+  "note": "Independent reviewer pending; actual two-browser UI and saved chat, no live service. Existing whole-file scanner false-positive audited in unchanged regex; added lines scan passed.",
+  "passed": 211,
+  "sha": "efb36c0d940a87a3e3328c81d86b4a8fe1f1b85b",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest contracts"
+  ],
+  "subtests": 29,
+  "task": "RC4-PANEL",
+  "transport": "GitHub connector",
+  "ui_scenarios": 16,
+  "vendor_js": 1,
+  "warnings": 5
+}

@@ -10,7 +10,7 @@
     "APP-01"
   ],
   "generation": 1,
-  "green": null,
+  "green": "efb36c0d940a87a3e3328c81d86b4a8fe1f1b85b",
   "id": "RC4-PANEL",
   "next": "RC4 checkpoint üzerine tek panel denetleyicisi ve iki motorlu kabul; bağımsız inceleme",
   "owner": "dexter",
@@ -25,9 +25,9 @@
     "docs/rc4-panel-evidence.md",
     "gokboru/static/studio.js"
   ],
-  "remote": null,
-  "rev": 1,
+  "remote": "efb36c0d940a87a3e3328c81d86b4a8fe1f1b85b",
+  "rev": 3,
   "reviewer": null,
-  "state": "CLAIMED",
+  "state": "REVIEW",
   "title": "RC4-UI devamı · V3/V4 panel sahipliği ve iki motor kabulü"
 }
