@@ -16,6 +16,7 @@
 | [AUTO-01](memory/tasks/AUTO-01.json) | BLOCKED / — | Ayrı #40 onayını bekle |
 | [DESIGN-01](memory/tasks/DESIGN-01.json) | BLOCKED / — | Ayrı faz onayı bekle |
 | [MEM-PILOT](memory/tasks/MEM-PILOT.json) | REVIEW / dexter | Bağımsız kontrol |
+| [RC4-UI](memory/tasks/RC4-UI.json) | CLAIMED / dexter | İzole sohbet, görünüm ve panel kontrolleri |
 | [RELEASE-01](memory/tasks/RELEASE-01.json) | BLOCKED / — | Önce APP-02, APP-03, APP-04, APP-05, APP-06 · Kurucu kararını bekle |
 | [UI-MD-01](memory/tasks/UI-MD-01.json) | READY / — | Qt ve Chromium ile aynı tabloyu karşılaştır |
 
