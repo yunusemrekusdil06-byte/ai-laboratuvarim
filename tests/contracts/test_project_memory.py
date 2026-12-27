@@ -119,6 +119,7 @@ def test_coordinator_reconnects_after_work_push(tmp_path,monkeypatch):
     pm.git(hub,"push","origin",pm.HUB)
     monkeypatch.setattr(pm,"target",pm.remote)
     monkeypatch.setattr(pm,"gate",lambda path: {"passed":1})
+    monkeypatch.setattr(pm,"hub_gate",lambda path: {"passed":1})
     args = SimpleNamespace(task=k,actor="one",op="claim",rev=0,work=w)
     assert pm.transaction(args)==1
     args.rev,args.op = 1,"checkpoint"
@@ -138,3 +139,154 @@ def test_coordinator_reconnects_after_work_push(tmp_path,monkeypatch):
     args.rev=2
     assert pm.transaction(args)==2
     assert len(list((pm.M/"runs"/k).glob("*.json")))==1
+
+
+def test_binary_limit_and_secret_scan(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    subprocess.check_call(["git", "init", "-q", "--bare", "remote.git"])
+    w = tmp_path / "worker"
+    branch = "review/work/BIN/one-1"
+    subprocess.check_call(["git", "init", "-q", "-b", branch, str(w)])
+    pm.git(w, "config", "user.name", "test")
+    pm.git(w, "config", "user.email", "test@example.invalid")
+    pm.git(w, "remote", "add", "origin", str(tmp_path / "remote.git"))
+    pm.git(w, "commit", "--allow-empty", "-m", "base")
+    monkeypatch.setattr(pm, "target", pm.remote)
+    monkeypatch.setattr(pm, "gate", lambda path: {"passed": 1})
+
+    (w / "shot.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00" + b"A" * 600_000)
+    pm.git(w, "add", "shot.png")
+    sha, _ = pm.publish(w, branch, None, ["shot.png"], "binary ok")
+    assert pm.remote(w, branch) == sha
+
+    (w / "big.txt").write_bytes(b"x" * 500_100)
+    pm.git(w, "add", "big.txt")
+    with pytest.raises(ValueError, match="unsafe path"):
+        pm.publish(w, branch, sha, ["big.txt"], "too large text")
+    pm.git(w, "reset", "-q", "HEAD", "--", "big.txt")
+    (w / "big.txt").unlink()
+
+    for bad_name, token in [
+        ("eleven.txt", "sk_" + "a1b2c3d4e5f6g7h8i9j0k1"),
+        ("eleven_cap.txt", "Sk_" + "a1b2c3d4e5f6g7h8i9j0k1"),
+        ("openai.txt", "sk-" + "a1b2c3d4e5f6g7h8i9j0k1"),
+    ]:
+        (w / bad_name).write_text(f"token={token}\n")
+        pm.git(w, "add", bad_name)
+        with pytest.raises(ValueError, match="private content"):
+            pm.publish(w, branch, sha, [bad_name], "secret")
+        pm.git(w, "reset", "-q", "HEAD", "--", bad_name)
+        (w / bad_name).unlink()
+
+
+def test_hub_gate_isolation_and_lifecycle_ops(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    # 1. hub_gate isolation: calls run_hub_checks on staged copy, never run_checks
+    called = []
+    monkeypatch.setattr(pm, "run_checks", lambda p: (_ for _ in ()).throw(AssertionError("full gate called")))
+    monkeypatch.setattr(pm, "run_hub_checks", lambda p: called.append(p) or {"passed": 9})
+
+    hub = tmp_path / "hub"
+    dest = tmp_path / "remote.git"
+    subprocess.check_call(["git", "init", "-q", "--bare", str(dest)])
+    subprocess.check_call(["git", "init", "-q", "-b", pm.HUB, str(hub)])
+    pm.git(hub, "config", "user.email", "test@example.invalid")
+    pm.git(hub, "config", "user.name", "demo")
+    pm.git(hub, "remote", "add", "origin", str(dest))
+    monkeypatch.chdir(hub)
+    (hub / "memory" / "tasks").mkdir(parents=True)
+    (hub / "memory" / "events").mkdir(parents=True)
+    (hub / "memory" / "legacy-index.json").write_text("[]\n")
+    t0 = dict(seed(), id="BASE-01", rev=0, generation=0, paths=["a.py"], deps=[], owner=None,
+              state="READY", remote=None, branch=None)
+    t_ver = dict(seed(), id="VER-01", rev=0, generation=1, paths=["b.py"], deps=[], owner="agent-a",
+                 reviewer="agent-b", state="VERIFIED", remote=None, branch=None)
+    for p, body in {
+        **pm.views([t0, t_ver]),
+        pm.taskpath("BASE-01"): pm.dump(t0),
+        pm.M / "events" / "BASE-01" / "00000.json": pm.dump(dict(before=None, after=t0)),
+        pm.taskpath("VER-01"): pm.dump(t_ver),
+        pm.M / "events" / "VER-01" / "00000.json": pm.dump(dict(before=None, after=t_ver)),
+    }.items():
+        Path(p).parent.mkdir(parents=True, exist_ok=True)
+        Path(p).write_text(body)
+    pm.git(hub, "add", "--", "memory", *pm.VIEWS)
+    pm.git(hub, "commit", "-m", "init")
+    pm.git(hub, "push", "origin", pm.HUB)
+    monkeypatch.setattr(pm, "target", pm.remote)
+
+    # 2. create command creates events/00000.json + tasks/<ID>.json + VIEWS via hub_gate
+    args = SimpleNamespace(
+        op="create", task="NEW-01", actor="agent-a", title="Yeni görev",
+        paths=["scripts/project_memory.py"], contracts=["memory"], deps=["BASE-01"],
+        base=None, state="BLOCKED",
+    )
+    assert pm.transaction(args) == 0
+    assert len(called) == 1
+    created = pm.read(pm.taskpath("NEW-01"))
+    assert created["state"] == "BLOCKED" and created["rev"] == 0
+    assert (pm.M / "events" / "NEW-01" / "00000.json").exists()
+    assert "NEW-01" in Path("TASK_LEDGER.md").read_text()
+
+    # 3. unblock: BLOCKED -> READY, owner=None, reviewer=None
+    unblocked = pm.advance(dict(created, owner="old", reviewer="rev"), "unblock", "agent-a", 0, [])
+    assert unblocked["state"] == "READY" and unblocked["owner"] is None and unblocked["reviewer"] is None
+    assert pm.transaction(SimpleNamespace(op="unblock", task="NEW-01", actor="agent-a", rev=0)) == 1
+    assert pm.read(pm.taskpath("NEW-01"))["state"] == "READY"
+
+    # 4. accept: VERIFIED -> ACCEPTED requires actor != owner and --founder-approval
+    with pytest.raises(ValueError, match="independent review"):
+        pm.advance(t_ver, "accept", "agent-a", 0, [])
+    with pytest.raises(ValueError, match="founder approval"):
+        pm.transaction(SimpleNamespace(op="accept", task="VER-01", actor="founder", rev=0, founder_approval=False))
+    assert pm.transaction(SimpleNamespace(op="accept", task="VER-01", actor="founder", rev=0, founder_approval=True)) == 1
+    assert pm.read(pm.taskpath("VER-01"))["state"] == "ACCEPTED"
+
+
+def test_watch_transient_recovery_and_lock_release(tmp_path, monkeypatch):
+    import fcntl
+    from types import SimpleNamespace
+
+    lock_file = tmp_path / "project-memory.lock"
+    lock_file.write_text("")
+
+    # 1. Lock is released even if transaction raises a non-transient error
+    monkeypatch.setattr(pm, "transaction", lambda a: (_ for _ in ()).throw(RuntimeError("boom")))
+    with open(lock_file, "a") as lock:
+        with pytest.raises(RuntimeError, match="boom"):
+            pm.run_watch(SimpleNamespace(watch=False, rev=0), lock)
+    with open(lock_file, "a") as check_lock:
+        fcntl.flock(check_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(check_lock, fcntl.LOCK_UN)
+
+    # 2. Watch mode catches transient errors with exponential backoff and recovers
+    outcomes = iter([
+        BlockingIOError("busy"),
+        subprocess.CalledProcessError(1, "git"),
+        OSError("net"),
+        TimeoutError("slow"),
+        42,
+    ])
+    def flaky_tx(a):
+        res = next(outcomes)
+        if isinstance(res, BaseException):
+            raise res
+        return res
+
+    monkeypatch.setattr(pm, "transaction", flaky_tx)
+    delays = []
+    def fake_sleep(sec):
+        delays.append(sec)
+        if len(delays) == 5:
+            raise StopIteration("done")
+
+    args = SimpleNamespace(watch=True, rev=0)
+    with open(lock_file, "a") as lock:
+        with pytest.raises(StopIteration, match="done"):
+            pm.run_watch(args, lock, sleep=fake_sleep)
+    assert delays == [15, 30, 60, 120, 300]
+    assert args.rev == 42
+    with open(lock_file, "a") as check_lock:
+        fcntl.flock(check_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(check_lock, fcntl.LOCK_UN)

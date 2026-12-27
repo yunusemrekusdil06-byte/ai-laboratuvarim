@@ -7,7 +7,9 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess as sp
+import sys
 import time
 import tempfile
 
@@ -16,11 +18,17 @@ REPO = "yunusemrekusdil06-byte/ai-laboratuvarim"
 BASE = "0df3306548794d33252c79ded10511e785a3d43f"
 M = Path("memory")
 VIEWS = ["TASK_LEDGER.md", "HANDOFF.md", ".agents/handoff/LATEST_SESSION.md"]
+BINARY_EXTS = {".png", ".webp", ".jpg", ".jpeg", ".ico", ".pdf", ".woff", ".woff2"}
+SECRET_RE = re.compile(
+    r'(?i)(?:gh[pousr]_|github_pat_|AIzaSy|sk[-_][a-z0-9]{20}|BEGIN [A-Z ]*PRIVATE KEY|(?:password|api_key|secret)\s*=\s*["\x27][^"\x27]{10})'
+)
 STEPS = {"claim": "CLAIMED", "checkpoint": "IN_PROGRESS", "review": "REVIEW",
-         "pause": "INTERRUPTED", "verify": "VERIFIED", "reopen": "READY"}
+         "pause": "INTERRUPTED", "verify": "VERIFIED", "reopen": "READY",
+         "unblock": "READY", "accept": "ACCEPTED"}
 ALLOWED = {"claim": {"READY", "INTERRUPTED"}, "checkpoint": {"CLAIMED", "IN_PROGRESS"},
            "review": {"IN_PROGRESS"}, "pause": {"CLAIMED", "IN_PROGRESS"},
-           "verify": {"REVIEW"}, "reopen": {"REVIEW", "VERIFIED"}}
+           "verify": {"REVIEW"}, "reopen": {"REVIEW", "VERIFIED"},
+           "unblock": {"BLOCKED"}, "accept": {"VERIFIED"}}
 
 
 def require(ok, message):
@@ -61,6 +69,10 @@ def advance(t, op, actor, rev, all_tasks, sha=None):
     elif op in ("verify", "reopen"):
         require(actor != t["owner"], "independent review required")
         t.update(reviewer=actor)
+    elif op == "unblock":
+        t.update(owner=None, reviewer=None)
+    elif op == "accept":
+        require(actor != t["owner"], "independent review required")
     else:
         require(actor == t["owner"], "owner mismatch")
     if op == "checkpoint":
@@ -142,6 +154,30 @@ def gate(root):
         return run_checks(Path(tmp))
 
 
+def _pytest_cmd():
+    pytest_bin = shutil.which("pytest")
+    return [pytest_bin] if pytest_bin else [sys.executable, "-m", "pytest"]
+
+
+def run_hub_checks(root):
+    env = dict(os.environ, GOKBORU_TEST_MODE="1", GOKBORU_DB_GUARD="1", PYTHONPATH=str(root))
+    def run(*args):
+        return sp.check_output(args, cwd=root, text=True, env=env)
+    require("MEMORY_OK" in run(sys.executable, "scripts/project_memory.py", "check"), "memory check")
+    require("AST_GUARD_OK" in run(sys.executable, "scripts/ast_guard.py"), "AST")
+    out = run(*_pytest_cmd(), "tests/contracts/test_project_memory.py", "-q", "--tb=short")
+    passed = re.search(r"(\d+) passed", out)
+    require(passed and not re.search(r"\d+ (skipped|failed|xfailed|xpassed|errors?)\b", out), "contracts")
+    return dict(passed=int(passed[1]), steps=["MEMORY_OK", "AST_GUARD_OK", "pytest project_memory"],
+                warnings=sum(map(int, re.findall(r"(\d+) warnings?\b", out))), failed=0, skipped=0)
+
+
+def hub_gate(root):
+    with tempfile.TemporaryDirectory(prefix="gb-hub-gate-") as tmp:
+        git(root, "checkout-index", "--all", "--prefix=" + tmp + "/")
+        return run_hub_checks(Path(tmp))
+
+
 def run_checks(root):
     env = dict(os.environ,GOKBORU_TEST_MODE="1",GOKBORU_DB_GUARD="1")
     def run(*args):
@@ -175,20 +211,28 @@ def clean(root):
     return not git(root,"status","--porcelain","--untracked-files=all")
 
 
-def publish(root,branch,expected,paths,message):
+def scan_staged_file(file, root):
+    require(file.is_file() and not file.is_symlink(), "unsafe path")
+    require(file.resolve().is_relative_to(root.resolve()) and not any(x.startswith(".env") for x in file.parts), "private")
+    require(file.stat().st_size < 5_000_000, "unsafe path")
+    raw = file.read_bytes()
+    is_binary = file.suffix.lower() in BINARY_EXTS or b"\x00" in raw
+    limit = 5_000_000 if is_binary else 500_000
+    require(len(raw) < limit, "unsafe path")
+    body = raw.decode("latin-1")
+    require(not SECRET_RE.search(body), "private content")
+
+
+def publish(root, branch, expected, paths, message, validator=None):
     require(target(root,branch)==expected,"remote changed")
     require(not git(root,"diff","--name-only") and not git(root,"ls-files","--others","--exclude-standard"),"unstaged")
     changed = set(git(root,"diff","--cached","--name-only","--no-renames").splitlines())
     require(changed and changed <= set(paths),"scope")
     for p in changed:
-        file = root/p
-        require(file.is_file() and not file.is_symlink() and file.stat().st_size < 500000,"unsafe path")
-        require(file.resolve().is_relative_to(root.resolve()) and not any(x.startswith(".env") for x in file.parts),"private")
-        body = file.read_text()
-        require(not re.search(r'(?i)(?:gh[pousr]_|github_pat_|AIzaSy|sk-[a-z0-9]{20}|BEGIN [A-Z ]*PRIVATE KEY|(?:password|api_key|secret)\s*=\s*["\x27][^"\x27]{10})',body),"private content")
+        scan_staged_file(root / p, root)
     old_head = git(root,"rev-parse","HEAD")
     tree = git(root,"write-tree")
-    proof = gate(root)
+    proof = (validator or gate)(root)
     require(git(root,"write-tree")==tree and not git(root,"diff","--name-only") and not git(root,"ls-files","--others","--exclude-standard"),"changed during gates")
     require(target(root,branch)==expected, "concurrent writer")
     require(git(root,"rev-parse","HEAD")==old_head, "local branch moved")
@@ -222,16 +266,82 @@ def record(t, op, actor, rev, sha=None, proof=None):
     return list(map(str,updates))
 
 
+def parse_list(values):
+    if not values:
+        return []
+    if isinstance(values, str):
+        values = [values]
+    return [item.strip() for raw in values for item in str(raw).split(",") if item.strip()]
+
+
 def transaction(args):
     root = Path.cwd()
     head = git(root,"rev-parse","HEAD")
     require(target(root,HUB)==head and clean(root),"sync hub first")
     check()
-    t = read(taskpath(args.task))
     op = args.op
     actor = args.actor
+    if op == "create":
+        tp = taskpath(args.task)
+        require(not tp.exists(), "task already exists")
+        require(re.fullmatch(r"[a-z][a-z0-9-]{1,23}", actor), "public agent alias")
+        title = getattr(args, "title", None)
+        require(title, "title required")
+        state = getattr(args, "state", None) or "READY"
+        require(state in {"READY", "BLOCKED"}, "invalid initial state")
+        base = getattr(args, "base", None) or BASE
+        require(re.fullmatch(r"[0-9a-f]{40}", base), "invalid base")
+        paths = parse_list(getattr(args, "paths", None))
+        contracts = parse_list(getattr(args, "contracts", None))
+        deps = parse_list(getattr(args, "deps", None))
+        require(paths, "no approved paths")
+        all_items = tasks()
+        keys = {x["id"] for x in all_items}
+        require(set(deps) <= keys, "unknown deps")
+        t = {
+            "accept": getattr(args, "accept", None) or title,
+            "base": base,
+            "branch": None,
+            "contracts": contracts,
+            "deps": deps,
+            "generation": 0,
+            "green": None,
+            "id": args.task,
+            "next": getattr(args, "next", None) or title,
+            "owner": None,
+            "paths": paths,
+            "remote": None,
+            "rev": 0,
+            "reviewer": None,
+            "state": state,
+            "title": title,
+        }
+        ev_path = M / "events" / args.task / "00000.json"
+        require(not ev_path.exists(), "duplicate event")
+        ev = {
+            "action": "create",
+            "actor": actor,
+            "after": t,
+            "before": None,
+            "run": False,
+            "utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+        }
+        updates = {ev_path: dump(ev), tp: dump(t)}
+        updates.update(views(sorted([*all_items, t], key=lambda x: x["id"])))
+        for p, body in updates.items():
+            p = Path(p)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(body)
+        check()
+        paths_out = list(map(str, updates))
+        git(root, "add", "--", *paths_out)
+        print(publish(root, HUB, head, paths_out, f"Memory {args.task} create rev 0", validator=hub_gate)[0], flush=True)
+        return 0
+    t = read(taskpath(args.task))
     rev = args.rev
     sha = proof = None
+    if op == "accept":
+        require(getattr(args, "founder_approval", False), "founder approval required")
     if op == "claim":
         require(all(read(taskpath(k))["state"] in {"VERIFIED","ACCEPTED"} for k in t["deps"]), "dependencies")
         proposed = advance(t,op,actor,rev,tasks())
@@ -276,34 +386,63 @@ def transaction(args):
             require(tip==old or (op=="pause" and tip is None and old==t["base"]), "reconcile branch")
     updates = record(t,op,actor,rev,sha,proof)
     git(root,"add","--",*updates)
-    print(publish(root,HUB,head,updates,f'Memory {t["id"]} {op} rev {rev+1}')[0],flush=True)
+    print(publish(root,HUB,head,updates,f'Memory {t["id"]} {op} rev {rev+1}',validator=hub_gate)[0],flush=True)
     return rev+1
+
+
+def run_watch(args, lock, sleep=time.sleep):
+    failures = 0
+    while True:
+        locked = False
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            locked = True
+            args.rev = transaction(args)
+            failures = 0
+        except (BlockingIOError, sp.CalledProcessError, OSError, TimeoutError) as exc:
+            if not getattr(args, "watch", False):
+                raise
+            failures += 1
+            delay = min(300, 15 * 2 ** (failures - 1))
+            print(f"WATCH_RETRY({failures}): {type(exc).__name__}; sleeping {delay}s", flush=True)
+            sleep(delay)
+            continue
+        finally:
+            if locked:
+                fcntl.flock(lock, fcntl.LOCK_UN)
+        if not getattr(args, "watch", False):
+            break
+        sleep(300)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("op",choices=["check",*ALLOWED])
-    p.add_argument("task",nargs="?")
-    p.add_argument("--rev",type=int)
+    p.add_argument("op", choices=["check", "create", *ALLOWED])
+    p.add_argument("task", nargs="?")
+    p.add_argument("--rev", type=int)
     p.add_argument("--actor")
     p.add_argument("--work")
-    p.add_argument("--watch",action="store_true")
+    p.add_argument("--watch", action="store_true")
+    p.add_argument("--founder-approval", action="store_true")
+    p.add_argument("--title")
+    p.add_argument("--paths", nargs="+")
+    p.add_argument("--contracts", nargs="+")
+    p.add_argument("--deps", nargs="+")
+    p.add_argument("--base")
+    p.add_argument("--state", choices=["READY", "BLOCKED"], default="READY")
     a = p.parse_args()
-    if a.op=="check":
+    if a.op == "check":
         check()
         print("MEMORY_OK")
         return
-    require(a.task and a.actor and a.rev is not None,"task, actor, rev")
-    require(not a.watch or a.op=="checkpoint","watch only for checkpoint")
-    with open(git(".","rev-parse","--git-path","project-memory.lock"),"a") as lock:
-        while True:
-            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            a.rev = transaction(a)
-            fcntl.flock(lock,fcntl.LOCK_UN)
-            if not a.watch:
-                break
-            time.sleep(300)
+    if a.op == "create":
+        require(a.task and a.actor and a.title, "task, actor, title")
+    else:
+        require(a.task and a.actor and a.rev is not None, "task, actor, rev")
+    require(not a.watch or a.op == "checkpoint", "watch only for checkpoint")
+    with open(git(".", "rev-parse", "--git-path", "project-memory.lock"), "a") as lock:
+        run_watch(a, lock)
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     main()
