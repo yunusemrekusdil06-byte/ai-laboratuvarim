@@ -1,0 +1,40 @@
+{
+  "action": "create",
+  "actor": "dexter",
+  "after": {
+    "accept": "V4 tek panel sahibi; V3 yeniden montaj yok; gerçek iki tarayıcıda 4×2 görünüm, biçimlendirme ve aç/kapat/sekme/mod; eski içerik durumu ayrık; bağımsız inceleme",
+    "base": "df3d9e10380560f010f7ca379bd388a01387a471",
+    "branch": null,
+    "contracts": [
+      "ui",
+      "markdown"
+    ],
+    "deps": [
+      "APP-01"
+    ],
+    "generation": 0,
+    "green": null,
+    "id": "RC4-PANEL",
+    "next": "RC4 checkpoint üzerine tek panel denetleyicisi ve iki motorlu kabul; bağımsız inceleme",
+    "owner": null,
+    "paths": [
+      "gokboru/static/index.html",
+      "gokboru/static/dual_panel_v3.js",
+      "gokboru/static/glass_ui_v4.js",
+      "tests/contracts/test_rc4_panel.py",
+      "tests/contracts/test_faz107_108_sidebar_dual_panel.py",
+      "tests/contracts/test_faz101_110_oled_corporate_ui.py",
+      "gokboru/engineering_ledger/events.jsonl",
+      "docs/rc4-panel-evidence.md",
+      "gokboru/static/studio.js"
+    ],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "READY",
+    "title": "RC4-UI devamı · V3/V4 panel sahipliği ve iki motor kabulü"
+  },
+  "before": null,
+  "run": false,
+  "utc": "2026-12-27T23:01:26.085104+00:00"
+}

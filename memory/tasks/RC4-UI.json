@@ -24,8 +24,8 @@
     "docs/rc4-evidence.md"
   ],
   "remote": "df3d9e10380560f010f7ca379bd388a01387a471",
-  "rev": 2,
+  "rev": 3,
   "reviewer": null,
-  "state": "IN_PROGRESS",
+  "state": "INTERRUPTED",
   "title": "RC4 · tarayıcı uyumu ve tasarım adayı"
 }
