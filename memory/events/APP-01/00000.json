@@ -1,0 +1,25 @@
+{
+  "action": "seed",
+  "actor": "dexter",
+  "after": {
+    "accept": "CI 52066338877, canlı kabul kapsam dışı",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": null,
+    "contracts": [],
+    "deps": [],
+    "generation": 0,
+    "green": "0df3306548794d33252c79ded10511e785a3d43f",
+    "id": "APP-01",
+    "next": "Yeni SHA için yeniden çalıştır",
+    "owner": null,
+    "paths": [],
+    "remote": "0df3306548794d33252c79ded10511e785a3d43f",
+    "rev": 0,
+    "reviewer": null,
+    "state": "ACCEPTED",
+    "title": "İzole RC3 sözleşmeleri"
+  },
+  "before": null,
+  "run": false,
+  "utc": "2026-12-27"
+}

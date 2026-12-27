@@ -1,0 +1,50 @@
+{
+  "action": "claim",
+  "actor": "dexter",
+  "after": {
+    "accept": "Aynı SHA uzaktan okunur ve test kapıları geçer",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": "review/work/MEM-PILOT/dexter-1",
+    "contracts": [
+      "demo"
+    ],
+    "deps": [],
+    "generation": 1,
+    "green": null,
+    "id": "MEM-PILOT",
+    "next": "İzole iş dalında sentetik devir fişi",
+    "owner": "dexter",
+    "paths": [
+      "docs/memory-pilot.md"
+    ],
+    "remote": null,
+    "rev": 1,
+    "reviewer": null,
+    "state": "CLAIMED",
+    "title": "Merkez pilotu"
+  },
+  "before": {
+    "accept": "Aynı SHA uzaktan okunur ve test kapıları geçer",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": null,
+    "contracts": [
+      "demo"
+    ],
+    "deps": [],
+    "generation": 0,
+    "green": null,
+    "id": "MEM-PILOT",
+    "next": "İzole iş dalında sentetik devir fişi",
+    "owner": null,
+    "paths": [
+      "docs/memory-pilot.md"
+    ],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "READY",
+    "title": "Merkez pilotu"
+  },
+  "run": false,
+  "utc": "2026-12-27T18:55:55.638548+00:00"
+}

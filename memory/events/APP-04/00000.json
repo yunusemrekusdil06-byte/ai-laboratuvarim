@@ -1,0 +1,30 @@
+{
+  "action": "seed",
+  "actor": "dexter",
+  "after": {
+    "accept": "Kesinti, kota, konsey, geri yükleme ve model tutarlı",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": null,
+    "contracts": [
+      "chat"
+    ],
+    "deps": [
+      "APP-02",
+      "APP-03"
+    ],
+    "generation": 0,
+    "green": null,
+    "id": "APP-04",
+    "next": "Ayrı verilerle üç katmanda HTTP ve tarayıcı kontrolü",
+    "owner": null,
+    "paths": [],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "BLOCKED",
+    "title": "Uçtan uca sohbet"
+  },
+  "before": null,
+  "run": false,
+  "utc": "2026-12-27"
+}

@@ -1,0 +1,17 @@
+{
+  "environment": "isolated local RC3 plus synthetic receipt",
+  "failed": 0,
+  "js": 31,
+  "passed": 207,
+  "sha": "d6de1685699dbdcc50fb4726e9427036f8578cb0",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest contracts"
+  ],
+  "subtests": 29,
+  "task": "MEM-PILOT",
+  "transport": "GitHub connector",
+  "warnings": 5
+}

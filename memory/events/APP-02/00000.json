@@ -1,0 +1,29 @@
+{
+  "action": "seed",
+  "actor": "dexter",
+  "after": {
+    "accept": "İki yazıcı, kesinti, yeniden başlatma ve geri okuma",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": null,
+    "contracts": [
+      "backup"
+    ],
+    "deps": [],
+    "generation": 0,
+    "green": null,
+    "id": "APP-02",
+    "next": "Ayrı deneme hedefi doğrula",
+    "owner": null,
+    "paths": [
+      "gokboru/app/turso_sync.py"
+    ],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "BLOCKED",
+    "title": "Turso prova"
+  },
+  "before": null,
+  "run": false,
+  "utc": "2026-12-27"
+}

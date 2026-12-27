@@ -25,3 +25,11 @@ description: "Gökbörü AI Chief Engineer Constitution, Blue Team verification 
    - `pytest tests/contracts/` must finish with **0 failed, 0 skipped** (this includes the permanent static CSS integrity gate `test_zero_missing_arbitrary_tailwind_classes_across_entire_frontend`).
 5. **Engineering Ledger:** Append a concise JSONL entry (`HIST-XXX`) to `gokboru/engineering_ledger/events.jsonl` at the close of every phase or major fix.
 6. **Honest Evidence:** Never claim a feature works until verified by real execution (real Matplotlib PNG render, FastAPI `TestClient`, or live browser inspection). Report any remaining risks transparently.
+
+## Project memory · review/project-memory only
+Start with HANDOFF.md, memory/README.md and the current task revision.
+This checkout is the coordination store. Use separate trusted code checkouts.
+One coordinator writes. Claim before editing. Only scoped, reviewed staged files
+may be sent to review/work/<task>/<alias>-<generation>. Never force, merge,
+deploy or assign external workers automatically. No private data in this public repo.
+The rules on the code branch still apply. A gate pass is not founder acceptance.

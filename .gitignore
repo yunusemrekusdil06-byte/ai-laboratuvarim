@@ -19,3 +19,6 @@ gokboru_rontgen.*
 _tmp/
 
 .agents/.plan_approved
+
+# Synthetic PDFs and runtime documents must stay local
+/gokboru/data/canvas_pdfs/

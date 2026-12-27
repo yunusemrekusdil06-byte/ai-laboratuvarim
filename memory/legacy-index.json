@@ -1,0 +1,492 @@
+[
+  {
+    "digest": "04fbec31db77f6e813d127aa20d52b0ae9b09b71332890a911507fddbca7b328",
+    "line": 1,
+    "original": null,
+    "ref": "L001",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "9773140847241bedde5904a4f48aef8165c97ef910a8f4a7f0b941e5da0a748a",
+    "line": 2,
+    "original": null,
+    "ref": "L002",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "7631634a1f0861c7fa16d2daebc7ce994934cf7bc40551c3499508e451688a76",
+    "line": 3,
+    "original": null,
+    "ref": "L003",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "4c1d970fa6a35b6c6939fd7bf343c23fc5c77dcb129cb24f59eda7410ac2b603",
+    "line": 4,
+    "original": null,
+    "ref": "L004",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "02bf9722ddd09a2067e8333d49c664d395093eb5726ace023867b79b7e435976",
+    "line": 5,
+    "original": null,
+    "ref": "L005",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "c1321ee3845e67e1c4a53b263e523dca8d3ff14387c8d83e883bc53788e025f2",
+    "line": 6,
+    "original": null,
+    "ref": "L006",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "58da3cf141b4a3a653e6cb0b505505bd8e2753bba0582f4c7297115c47d4311a",
+    "line": 7,
+    "original": null,
+    "ref": "L007",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "cca05421acb02a6ebe3ab27c7dfc8240885cc28ec8c4e80dbd9e7a93cbad8d6a",
+    "line": 8,
+    "original": null,
+    "ref": "L008",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "49d71bd4e3a75d5c8e87bba1c662d76fac117b61b8f7e28637e5102a464ad994",
+    "line": 9,
+    "original": null,
+    "ref": "L009",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "8a1b231592af15b4f70641fde31089bbfafec77319f872e61f57fe3eb12fc3ce",
+    "line": 10,
+    "original": null,
+    "ref": "L010",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "573185df71df41768d872504ce96353b7efb8c68d5de9f38269cdbcb6a8702ee",
+    "line": 11,
+    "original": null,
+    "ref": "L011",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "cd94e39dd3b39fdf68b1f5539add176eb3e8f37236725f4c41e7adcfdcec574f",
+    "line": 12,
+    "original": null,
+    "ref": "L012",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "5a98b0b89bf78547eec91f8c24efeccdb1c7abc070ca91eec4857f77a0151049",
+    "line": 13,
+    "original": null,
+    "ref": "L013",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "09bd30d0244ba606afbb92b577b9f8313c792aba7d8d21ffc889b51aac06d71a",
+    "line": 14,
+    "original": null,
+    "ref": "L014",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "fb57f4b81759e1140359f340f81db327cf3617691890a8c8fff62b203f152cf8",
+    "line": 15,
+    "original": null,
+    "ref": "L015",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "0714f5b5fd0158da51202942415007716311500272e1978311c507832a041483",
+    "line": 16,
+    "original": null,
+    "ref": "L016",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "4d06f75c60117ea553bc1b039dd0be684bfe06eab3930badbaa7912e30da11d9",
+    "line": 17,
+    "original": null,
+    "ref": "L017",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "20bf80d6ed3834859c7d0994a00d84ddbd696d6bec061b58b32f402b6a9a5abb",
+    "line": 18,
+    "original": null,
+    "ref": "L018",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "8cd4ba6488196847125ecec9d1b775ec638e2f0de69a1f915f835bbbd07931fc",
+    "line": 19,
+    "original": null,
+    "ref": "L019",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "0b11bc11556ba58ab98707ab7d10900b934f0c283ee8ecce55379f78dcc50f1d",
+    "line": 20,
+    "original": null,
+    "ref": "L020",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "af060b19fa8cc6be006a47ba9ea07d4cfebac14d0fff94b3dee353422165102a",
+    "line": 21,
+    "original": null,
+    "ref": "L021",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "e29ad905be8263e1efe97b19ff2a7eb04fb5d990c6bfeb8f89a13e27b432515c",
+    "line": 22,
+    "original": null,
+    "ref": "L022",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "c1732d42ad7b94d61431e2623d81ae0e5955b3de9487edf799cff489f693acf6",
+    "line": 23,
+    "original": null,
+    "ref": "L023",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "b1c1dc619dfcfae6d7ae7c641a0aad9e15ad09c4f4106f226d131a7ef8084981",
+    "line": 24,
+    "original": null,
+    "ref": "L024",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "4d0193664ec76f3c783c925bbede815161333a09a7238530968960c7c8ad4386",
+    "line": 25,
+    "original": null,
+    "ref": "L025",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "276c670a255544e4aa4a397f614259297bd09740c7dea3bdf789d8f15f7889e7",
+    "line": 26,
+    "original": null,
+    "ref": "L026",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "18e4707e56de85faf512e7a36a69a982305ec2e97c592efe7c1be74e02fc1d57",
+    "line": 27,
+    "original": null,
+    "ref": "L027",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "834893792f005267199a089bf1ce663b277902573bd014b9ecccb759b861942e",
+    "line": 28,
+    "original": null,
+    "ref": "L028",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "33e3b36d7fc9529bb4b243d5f34ba9fcfd803e3da93834ab468fc7708e3a51a3",
+    "line": 29,
+    "original": "HIST-038-RC2-LOCAL",
+    "ref": "L029",
+    "source": "engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "0ffe2701e8ca03772b5a87e15dc8d3b751b2f14af1af070f0bb9c6d4adac2a99",
+    "line": 1,
+    "original": "HIST-001-REPLACE-PATCH-HELL",
+    "ref": "L030",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "a9a1fd6c8c775857f3a5a3e3c4b0eb2af67a9ed527443537d42553d52ec59361",
+    "line": 2,
+    "original": "HIST-002-ECONCHESS-MEMORY-LEAK",
+    "ref": "L031",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "515f1976957747cb6390cc06acd0dcee07470ff4d0c2e81d85ad8a0ba5263bfc",
+    "line": 3,
+    "original": "HIST-003-HIDDEN-ASCII-CHART-RULE",
+    "ref": "L032",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "3d5f1aac20bef8510d72a55d8c1b137f9043402b01b3ba0a81e43b6a28008d33",
+    "line": 4,
+    "original": "HIST-004-INDEX-TRIPLE-OVERRIDE",
+    "ref": "L033",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "95be9842bdafbbcd4fafa062e3ea8397d3768f4e58e0c09ebeb0b3a76f2f4574",
+    "line": 5,
+    "original": "HIST-005-DECISION-2-GATE",
+    "ref": "L034",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "31fe9d6254e341cc6bca360248aa31a876f04f81d729663c5b7f212cd3d21e27",
+    "line": 6,
+    "original": "HIST-006-DUPLICATE-STREAM-RAF-RACE",
+    "ref": "L035",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "72f079a0855209ab2b04e4b45498c753d03d9618eddfb303d5d93f7edf0d4b61",
+    "line": 7,
+    "original": "HIST-007-CHART-ENGINE-V8-QUALITY-GATE-SVG",
+    "ref": "L036",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "84b61da3262f613afcc3bd6411a52db5c5c8512f394c512a5b88e9dab5b5b0d8",
+    "line": 8,
+    "original": "HIST-008-PDF-ENGINE-SVG-EMBED",
+    "ref": "L037",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "a700dc893a4b0863e5fb3e7be18a822be2ff576ea52c49b0c59c43b17d6b7213",
+    "line": 9,
+    "original": "HIST-009-FAZ1-LIVE-E2E-8001-AUDIT",
+    "ref": "L038",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "c0fb153f9c1cb20e67a162e2ff027d172170bdafc10ff76c6484678d9c4abc5d",
+    "line": 10,
+    "original": "HIST-010-CHART-PROMPT-SELF-GASLIGHT",
+    "ref": "L039",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "d9e137ad2f19bb1de935ff3fc0734b659df9f49676e861c52ba3244a3382ddb4",
+    "line": 11,
+    "original": "HIST-011-VISION-BLUEPRINT-SVG-ROUTING",
+    "ref": "L040",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "03cd0deac5f65f54b178cdc0edcddf61c6fdd57f638ad75cd4a298607b17b0db",
+    "line": 12,
+    "original": "HIST-012-FAZ2-STT-V2-AND-SINGLE-LINE-SQ8",
+    "ref": "L041",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "bccbf766a7dd7cb3ccf8bd24b148042ac59d173ce682483e080d77e3a70fa3ab",
+    "line": 13,
+    "original": "HIST-013-FAZ3-TURKISH-TTS-CHUNKING-ALMILLA-BORA",
+    "ref": "L042",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "1fe9834d14c2e0da3822af4450f0d7ae87b975a1654eb61290f0fc17e5acc2d9",
+    "line": 14,
+    "original": "HIST-014-FAZ4-TURKISH-QUALITY-AND-BILGE-BRIDGE",
+    "ref": "L043",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "5040dc18e5526ee752fe570949c2c843698ee4806ed5c7b2dee8a2804255ec57",
+    "line": 15,
+    "original": "HIST-015-FAZ5-LAYER1-SYMPY-TEMPLATES-AND-PDF-CLEANUP",
+    "ref": "L044",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "21c5b298870387a72c2186152f65e5290cecc822b9cd9c8c5dd73c9e2f8f1ecd",
+    "line": 16,
+    "original": "HIST-016-V1-RESCUE-SONIC36-MONOPOLY-GOOGLE-TOOLS",
+    "ref": "L045",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "08952e12832362298fcb503e09f6958404eed1a4a697b3b0d2ce353c93707c6f",
+    "line": 17,
+    "original": "HIST-017-FAZ-AB-CDN-VENDOR",
+    "ref": "L046",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "fb2548cb1d351db46caf66aadef5fdd10ee1fa7393266a09bee7a7b38c20996f",
+    "line": 18,
+    "original": "HIST-018-FAZ1-ROUTER-CHUNKING",
+    "ref": "L047",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "6bb321b99843bb9919249e7c7bb82e612889415796e6c74c156a7f9aa7c3064a",
+    "line": 19,
+    "original": "HIST-019-FAZ2-CHART-PDF-LOCK",
+    "ref": "L048",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "50a1e844084d930314ce9b5e79dd16d83ff83ce51b92b9df1e0319379a1e9b0d",
+    "line": 20,
+    "original": "HIST-020-FAZ3-TOOLS-TR-LOCK",
+    "ref": "L049",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "82dec448fd65fed5444aa8f68c0634c319b09c38b3277272a0ffaedacaa4697d",
+    "line": 21,
+    "original": "HIST-021-FAZ4-TTS-NORMALIZER",
+    "ref": "L050",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "0d15371579aad9e6f2b2b38ba7a8dcaeb623196ed61408def24b13255b6a6808",
+    "line": 22,
+    "original": "HIST-022-FAZ1-DB-GUARD-AND-PY311",
+    "ref": "L051",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "658c5869e6c64562210342936b55fd5114547a6bd1aa697329417742355d511d",
+    "line": 23,
+    "original": "HIST-023-AUTONOMOUS-BRIDGE",
+    "ref": "L052",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "d36752f3963fe019dd3d38939dfd113c9ba2e5975d05e4c1bea0c3c086e99dd1",
+    "line": 24,
+    "original": "HIST-024-FAZ2-AUDIT-ISOLATION-LIVE-8001",
+    "ref": "L053",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "2e6aef1341342e48a9849f9807bd63993614b04ddf24d30350e7e872536a2f63",
+    "line": 25,
+    "original": "HIST-025-SPRINT-FAZ3-7-COMPLETE",
+    "ref": "L054",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "c2b0729c8799b1033193bff516f9dadbc7399e17bfacfb3fb331a78b3eab624c",
+    "line": 26,
+    "original": "HIST-026-SPRINT-FAZ8-12-RENDER-TURSO",
+    "ref": "L055",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "cb065179c7f1acd406cac1ba93db601182da137aeef1dc2e2ca0cee0248c1213",
+    "line": 27,
+    "original": null,
+    "ref": "L056",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "afd6080d6832a580d654e0517a7464166d202e538ce56a694223fbec6f5ea355",
+    "line": 28,
+    "original": null,
+    "ref": "L057",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "e318bb00fb490620f220a580d46380008db79d8256bac5f1b84485e7e4980425",
+    "line": 29,
+    "original": null,
+    "ref": "L058",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "0db02fcdbff2769c0a00895f4da6c2a57db75ccda071ebff4048fe55f0003e7a",
+    "line": 30,
+    "original": null,
+    "ref": "L059",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "eb052284fda411d5da581aaf0456bcbdd9e101acad45e2365418cd7593820f8c",
+    "line": 31,
+    "original": null,
+    "ref": "L060",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "96d5f0ab7ca45fc583ba8e762467348040d6d212f5e0d44af64ef07a8996839e",
+    "line": 32,
+    "original": null,
+    "ref": "L061",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "fa7beca925061b2a71fc82e47cc01efc51f89ba332614c578e9763f94cefcc80",
+    "line": 33,
+    "original": null,
+    "ref": "L062",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "771f9adac58c62cfcd282a8c1b270bba10ec6238b90dbbff98f9de4617919b1c",
+    "line": 34,
+    "original": null,
+    "ref": "L063",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "7c678978db3616897b06867bb79e39af522ba292ee500ee6d6339d4aec1910f4",
+    "line": 35,
+    "original": null,
+    "ref": "L064",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "1d9730d66501467ce59c8910a2881b2d51ac0f935c600477750a0bfe38ef873c",
+    "line": 36,
+    "original": null,
+    "ref": "L065",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "511da9a4258b4d915a7e7bdbbf89a26768f06f134c84c568125a20868ea77e97",
+    "line": 37,
+    "original": null,
+    "ref": "L066",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "33e3b36d7fc9529bb4b243d5f34ba9fcfd803e3da93834ab468fc7708e3a51a3",
+    "line": 38,
+    "original": "HIST-038-RC2-LOCAL",
+    "ref": "L067",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "d2b58837ef55d776b800f44ae260045a129bde64fe8f8151b9ac4672e5abac25",
+    "line": 39,
+    "original": "HIST-039-RC2-VIEW",
+    "ref": "L068",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "2f6973a527b4c9d1750d23566f4c6e6fe426ea6524eb32933e18cb7a2bdabf86",
+    "line": 40,
+    "original": "HIST-040-RC3",
+    "ref": "L069",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  },
+  {
+    "digest": "f8eea3f81526ba5431f8510bf6753c4a4f518f0ea5a43ae69b100669555dda2c",
+    "line": 41,
+    "original": "HIST-041-CI",
+    "ref": "L070",
+    "source": "gokboru/engineering_ledger/events.jsonl"
+  }
+]

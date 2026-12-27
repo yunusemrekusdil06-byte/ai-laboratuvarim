@@ -1,0 +1,29 @@
+{
+  "action": "seed",
+  "actor": "dexter",
+  "after": {
+    "accept": "Liste, kod, tablo ve yeniden açma iki motorda belgeli",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": null,
+    "contracts": [
+      "markdown"
+    ],
+    "deps": [],
+    "generation": 0,
+    "green": null,
+    "id": "UI-MD-01",
+    "next": "Qt ve Chromium ile aynı tabloyu karşılaştır",
+    "owner": null,
+    "paths": [
+      "tests/contracts/test_markdown_browser.py"
+    ],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "READY",
+    "title": "Markdown tarayıcı karşılaştırması"
+  },
+  "before": null,
+  "run": false,
+  "utc": "2026-12-27"
+}

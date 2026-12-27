@@ -1,0 +1,29 @@
+{
+  "action": "seed",
+  "actor": "dexter",
+  "after": {
+    "accept": "Eski sürüm açılır, yeni kopya korunur, süre ölçülür",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": null,
+    "contracts": [
+      "backup"
+    ],
+    "deps": [
+      "APP-02"
+    ],
+    "generation": 0,
+    "green": null,
+    "id": "APP-06",
+    "next": "İzole sürüm ve veri kopyası oluştur",
+    "owner": null,
+    "paths": [],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "BLOCKED",
+    "title": "Geri dönüş"
+  },
+  "before": null,
+  "run": false,
+  "utc": "2026-12-27"
+}

@@ -1,0 +1,17 @@
+# Gökbörü · görev defteri
+
+Bir satır bir görevdir. Revizyon değişmişse önce yeniden oku.
+
+| İş | Durum | Sorumlu | Rev | Uzak kayıt |
+|---|---|---|---:|---|
+| [APP-01](memory/tasks/APP-01.json) | ACCEPTED | — | 0 | [0df33065](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/0df3306548794d33252c79ded10511e785a3d43f) |
+| [APP-02](memory/tasks/APP-02.json) | BLOCKED | — | 0 | — |
+| [APP-03](memory/tasks/APP-03.json) | BLOCKED | — | 0 | — |
+| [APP-04](memory/tasks/APP-04.json) | BLOCKED | — | 0 | — |
+| [APP-05](memory/tasks/APP-05.json) | READY | — | 0 | — |
+| [APP-06](memory/tasks/APP-06.json) | BLOCKED | — | 0 | — |
+| [AUTO-01](memory/tasks/AUTO-01.json) | BLOCKED | — | 0 | — |
+| [DESIGN-01](memory/tasks/DESIGN-01.json) | BLOCKED | — | 0 | — |
+| [MEM-PILOT](memory/tasks/MEM-PILOT.json) | REVIEW | dexter | 3 | [d6de1685](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/d6de1685699dbdcc50fb4726e9427036f8578cb0) |
+| [RELEASE-01](memory/tasks/RELEASE-01.json) | BLOCKED | — | 0 | — |
+| [UI-MD-01](memory/tasks/UI-MD-01.json) | READY | — | 0 | — |

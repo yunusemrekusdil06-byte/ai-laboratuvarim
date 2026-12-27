@@ -1,0 +1,20 @@
+{
+  "accept": "Tek sonuç ve kesinti sonrası toparlanma",
+  "base": "0df3306548794d33252c79ded10511e785a3d43f",
+  "branch": null,
+  "contracts": [
+    "dispatch"
+  ],
+  "deps": [],
+  "generation": 0,
+  "green": null,
+  "id": "AUTO-01",
+  "next": "Ayrı #40 onayını bekle",
+  "owner": null,
+  "paths": [],
+  "remote": null,
+  "rev": 0,
+  "reviewer": null,
+  "state": "BLOCKED",
+  "title": "İki işçi"
+}

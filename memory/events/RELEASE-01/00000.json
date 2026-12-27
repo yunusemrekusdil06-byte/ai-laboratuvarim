@@ -1,0 +1,34 @@
+{
+  "action": "seed",
+  "actor": "dexter",
+  "after": {
+    "accept": "Seçilen SHA, test ve geri alma onayı",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": null,
+    "contracts": [
+      "release"
+    ],
+    "deps": [
+      "APP-01",
+      "APP-02",
+      "APP-03",
+      "APP-04",
+      "APP-05",
+      "APP-06"
+    ],
+    "generation": 0,
+    "green": null,
+    "id": "RELEASE-01",
+    "next": "Kurucu kararını bekle",
+    "owner": null,
+    "paths": [],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "BLOCKED",
+    "title": "Yayın"
+  },
+  "before": null,
+  "run": false,
+  "utc": "2026-12-27"
+}

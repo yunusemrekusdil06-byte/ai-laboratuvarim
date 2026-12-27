@@ -1,0 +1,29 @@
+{
+  "action": "seed",
+  "actor": "dexter",
+  "after": {
+    "accept": "Aynı SHA uzaktan okunur ve test kapıları geçer",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": null,
+    "contracts": [
+      "demo"
+    ],
+    "deps": [],
+    "generation": 0,
+    "green": null,
+    "id": "MEM-PILOT",
+    "next": "İzole iş dalında sentetik devir fişi",
+    "owner": null,
+    "paths": [
+      "docs/memory-pilot.md"
+    ],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "READY",
+    "title": "Merkez pilotu"
+  },
+  "before": null,
+  "run": false,
+  "utc": "2026-12-27"
+}

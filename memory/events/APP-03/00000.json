@@ -1,0 +1,27 @@
+{
+  "action": "seed",
+  "actor": "dexter",
+  "after": {
+    "accept": "Yedi seçimde istek, gerçek yanıt ve kayıt eşleşir",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": null,
+    "contracts": [
+      "models"
+    ],
+    "deps": [],
+    "generation": 0,
+    "green": null,
+    "id": "APP-03",
+    "next": "Test yetkisi ve maliyet sınırını doğrula",
+    "owner": null,
+    "paths": [],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "BLOCKED",
+    "title": "Sağlayıcı kabulü"
+  },
+  "before": null,
+  "run": false,
+  "utc": "2026-12-27"
+}

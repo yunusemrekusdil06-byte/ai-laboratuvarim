@@ -1,0 +1,309 @@
+"""Gökbörü memory coordinator. Run from a dedicated, trusted hub checkout."""
+import argparse
+import datetime as dt
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess as sp
+import time
+import tempfile
+
+HUB = "review/project-memory"
+REPO = "yunusemrekusdil06-byte/ai-laboratuvarim"
+BASE = "0df3306548794d33252c79ded10511e785a3d43f"
+M = Path("memory")
+VIEWS = ["TASK_LEDGER.md", "HANDOFF.md", ".agents/handoff/LATEST_SESSION.md"]
+STEPS = {"claim": "CLAIMED", "checkpoint": "IN_PROGRESS", "review": "REVIEW",
+         "pause": "INTERRUPTED", "verify": "VERIFIED", "reopen": "READY"}
+ALLOWED = {"claim": {"READY", "INTERRUPTED"}, "checkpoint": {"CLAIMED", "IN_PROGRESS"},
+           "review": {"IN_PROGRESS"}, "pause": {"CLAIMED", "IN_PROGRESS"},
+           "verify": {"REVIEW"}, "reopen": {"REVIEW", "VERIFIED"}}
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def dump(data):
+    return json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
+
+
+def read(p):
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def taskpath(key):
+    require(re.fullmatch(r"[A-Z][A-Z0-9-]{1,39}", key), "task id")
+    return M / "tasks" / (key + ".json")
+
+
+def tasks():
+    return [read(p) for p in sorted((M / "tasks").glob("*.json"))]
+
+
+def advance(t, op, actor, rev, all_tasks, sha=None):
+    require(re.fullmatch(r"[a-z][a-z0-9-]{1,23}", actor), "public agent alias")
+    require(t["rev"] == rev and t["state"] in ALLOWED[op], "stale or invalid transition")
+    t = dict(t, rev=rev + 1, state=STEPS[op])
+    if op == "claim":
+        for other in all_tasks:
+            if other["id"] != t["id"] and other["state"] in {"CLAIMED","IN_PROGRESS","REVIEW"}:
+                for k in ("paths","contracts"):
+                    require(not set(t[k]).intersection(other[k]), "reserved: " + other["id"])
+        gen = t["generation"] + 1
+        require(t["paths"], "no approved paths")
+        t.update(owner=actor, generation=gen, branch=f'review/work/{t["id"]}/{actor}-{gen}',
+                 base=t["remote"] or t["base"], reviewer=None)
+    elif op in ("verify", "reopen"):
+        require(actor != t["owner"], "independent review required")
+        t.update(reviewer=actor)
+    else:
+        require(actor == t["owner"], "owner mismatch")
+    if op == "checkpoint":
+        require(re.fullmatch("[0-9a-f]{40}", sha or ""), "missing commit")
+        t.update(remote=sha, green=sha)
+    return t
+
+
+def views(items):
+    lines = ["# Gökbörü · görev defteri", "", "Bir satır bir görevdir. Revizyon değişmişse önce yeniden oku.", "",
+             "| İş | Durum | Sorumlu | Rev | Uzak kayıt |", "|---|---|---|---:|---|"]
+    hand = ["# Gökbörü · buradan başla", "",
+            "İnceleme tabanı [RC3](https://github.com/" + REPO + "/tree/" + BASE + "). Yayın onayı bekliyor.",
+            "", "[İşleyiş](memory/README.md) · [Görevler](TASK_LEDGER.md) · [Ürün](PROJECT_CONTEXT.md) · [Testler](TEST_REGISTRY.md) · [Kararlar](DECISIONS.md) · [Riskler](KNOWN_ISSUES.md) · [Mimari](ARCHITECTURE.md) · [Sıra](ROADMAP.md)",
+            "", "Önce görev kaydını ve hedef dalın AGENTS.md dosyasını oku. Uzak kayıt sütunu yalnız doğrulanmış gönderimleri kapsar. Yerelde kalan iş görünmeyebilir.",
+            "", "| Görev | Durum / sahip | Sonraki işlem |", "|---|---|---|"]
+    states = {item["id"]:item["state"] for item in items}
+    for t in items:
+        key = t["id"]
+        ref = f'[{key}](memory/tasks/{key}.json)'
+        who = t["owner"] or "—"
+        sha = t["remote"]
+        url = f"[{sha[:8]}](https://github.com/{REPO}/commit/{sha})" if sha else "—"
+        lines.append(f'| {ref} | {t["state"]} | {who} | {t["rev"]} | {url} |')
+        if t["state"] != "ACCEPTED":
+            todo = {"REVIEW":"Bağımsız kontrol", "VERIFIED":"Kurucu kabulü bekle",
+                    "INTERRUPTED":"Önce eski dalı ve yerel farkı denetle"}.get(t["state"], t["next"])
+            pending = [dep for dep in t["deps"] if states[dep] not in {"ACCEPTED","VERIFIED"}]
+            if pending:
+                todo = "Önce " + ", ".join(pending) + " · " + todo
+            hand.append(f'| {ref} | {t["state"]} / {who} | {todo} |')
+    hand += ["", "Kayıt zamanı ve işlem geçmişi görev dosyalarında. Eşitleme bekleyen yerel işlemler için merkez bilgisayarındaki git status ve git log kontrol edilir."]
+    return {VIEWS[0]: "\n".join(lines)+"\n", VIEWS[1]: "\n".join(hand)+"\n",
+            VIEWS[2]: "# Güncel devir\n\n[Merkez](../../HANDOFF.md) · [Eski kayıt](../../memory/legacy-session.md)\n"}
+
+
+def check():
+    items = tasks()
+    require(items, "empty memory")
+    keys = {t["id"] for t in items}
+    require(len(keys) == len(items), "duplicate task")
+    for t in items:
+        k = t["id"]
+        require(read(taskpath(k)) == t and set(t["deps"]) <= keys, k)
+        events = sorted((M/"events"/k).glob("*.json"))
+        require(len(events) == t["rev"]+1, k+" history")
+        prior = None
+        for i,p in enumerate(events):
+            e = read(p)
+            require(p.stem == f"{i:05}" and e["after"]["rev"] == i and e["before"] == prior, k+" chain")
+            if i:
+                require(advance(prior,e["action"],e["actor"],i-1,[],e["after"]["remote"]) == e["after"], k+" transition")
+            prior = e["after"]
+            if e.get("run"):
+                proof = read(M/"runs"/k/p.name)
+                require(proof["sha"] == prior["remote"] and proof["task"] == k, k+" receipt")
+        require(prior == t, k+" projection")
+        if t["state"] in {"CLAIMED","IN_PROGRESS","REVIEW"}:
+            for other in items:
+                if other["id"] != k and other["state"] in {"CLAIMED","IN_PROGRESS","REVIEW"}:
+                    for field in ("paths","contracts"):
+                        require(not set(t[field]).intersection(other[field]), "duplicate reservation")
+    for path,body in views(items).items():
+        require(Path(path).read_text() == body, path+" stale")
+    rows = read(M/"legacy-index.json")
+    for row in rows:
+        line = Path(row["source"]).read_bytes().splitlines()[row["line"]-1]
+        require(hashlib.sha256(line).hexdigest() == row["digest"], "historic record changed")
+
+
+def git(root,*args):
+    return sp.check_output(["git","-C",str(root),*args],text=True).strip()
+
+
+def gate(root):
+    # Test exactly the staged snapshot. Generated PDFs cannot dirty the worker.
+    with tempfile.TemporaryDirectory(prefix="gb-gate-") as tmp:
+        git(root,"checkout-index","--all","--prefix="+tmp+"/")
+        return run_checks(Path(tmp))
+
+
+def run_checks(root):
+    env = dict(os.environ,GOKBORU_TEST_MODE="1",GOKBORU_DB_GUARD="1")
+    def run(*args):
+        return sp.check_output(args,cwd=root,text=True,env=env)
+    require("AST_GUARD_OK" in run("python3","scripts/ast_guard.py"),"AST")
+    files = sorted((root/"gokboru/static").glob("*.js"))
+    require(files,"JS missing")
+    for p in files:
+        run("node","--check",str(p.resolve()))
+    out = run("python3","-m","pytest","tests/contracts/","-q","--tb=short")
+    passed = re.search(r"(\d+) passed",out)
+    require(passed and not re.search(r"\d+ (skipped|failed|xfailed|xpassed|errors?)\b",out),"contracts")
+    return dict(passed=int(passed[1]),steps=["AST_GUARD_OK","node --check","pytest contracts"],
+                warnings=sum(map(int,re.findall(r"(\d+) warnings?\b",out))),failed=0,skipped=0,js=len(files))
+
+
+def target(root,branch):
+    require(git(root,"branch","--show-current")==branch,"wrong branch")
+    urls = {git(root,"remote","get-url",*flags,"--all","origin") for flags in [[],["--push"]]}
+    require(len(urls)==1 and urls.pop().removesuffix(".git") in
+            {"https://github.com/"+REPO,"git@github.com:"+REPO},"wrong origin")
+    return remote(root,branch)
+
+
+def remote(root,branch):
+    value = git(root,"ls-remote","--heads","origin","refs/heads/"+branch)
+    return value.split()[0] if value else None
+
+
+def clean(root):
+    return not git(root,"status","--porcelain","--untracked-files=all")
+
+
+def publish(root,branch,expected,paths,message):
+    require(target(root,branch)==expected,"remote changed")
+    require(not git(root,"diff","--name-only") and not git(root,"ls-files","--others","--exclude-standard"),"unstaged")
+    changed = set(git(root,"diff","--cached","--name-only","--no-renames").splitlines())
+    require(changed and changed <= set(paths),"scope")
+    for p in changed:
+        file = root/p
+        require(file.is_file() and not file.is_symlink() and file.stat().st_size < 500000,"unsafe path")
+        require(file.resolve().is_relative_to(root.resolve()) and not any(x.startswith(".env") for x in file.parts),"private")
+        body = file.read_text()
+        require(not re.search(r'(?i)(?:gh[pousr]_|github_pat_|AIzaSy|sk-[a-z0-9]{20}|BEGIN [A-Z ]*PRIVATE KEY|(?:password|api_key|secret)\s*=\s*["\x27][^"\x27]{10})',body),"private content")
+    old_head = git(root,"rev-parse","HEAD")
+    tree = git(root,"write-tree")
+    proof = gate(root)
+    require(git(root,"write-tree")==tree and not git(root,"diff","--name-only") and not git(root,"ls-files","--others","--exclude-standard"),"changed during gates")
+    require(target(root,branch)==expected, "concurrent writer")
+    require(git(root,"rev-parse","HEAD")==old_head, "local branch moved")
+    git(root,"status","--short")
+    git(root,"commit","-m",message)
+    sha = git(root,"rev-parse","HEAD")
+    require(git(root,"rev-parse","HEAD^{tree}")==tree,"hook changed tree")
+    Path(git(root,"rev-parse","--absolute-git-dir"),"memory-confirmable").write_text(sha)
+    git(root,"push","origin",sha+":refs/heads/"+branch)
+    require(remote(root,branch)==sha,"push not confirmed")
+    return sha,proof
+
+
+def record(t, op, actor, rev, sha=None, proof=None):
+    after = advance(t,op,actor,rev,tasks(),sha)
+    k = t["id"]
+    name = f'{after["rev"]:05}.json'
+    e = dict(before=t,after=after,action=op,actor=actor,run=bool(proof),
+             utc=dt.datetime.now(dt.timezone.utc).isoformat())
+    path = M/"events"/k/name
+    require(not path.exists(),"duplicate event")
+    updates = {path:dump(e),taskpath(k):dump(after)}
+    if proof:
+        updates[M/"runs"/k/name] = dump(dict(proof,sha=after["remote"],task=k))
+    updates.update(views([after if x["id"]==k else x for x in tasks()]))
+    for p,body in updates.items():
+        p = Path(p)
+        p.parent.mkdir(parents=True,exist_ok=True)
+        p.write_text(body)
+    check()
+    return list(map(str,updates))
+
+
+def transaction(args):
+    root = Path.cwd()
+    head = git(root,"rev-parse","HEAD")
+    require(target(root,HUB)==head and clean(root),"sync hub first")
+    check()
+    t = read(taskpath(args.task))
+    op = args.op
+    actor = args.actor
+    rev = args.rev
+    sha = proof = None
+    if op == "claim":
+        require(all(read(taskpath(k))["state"] in {"VERIFIED","ACCEPTED"} for k in t["deps"]), "dependencies")
+        proposed = advance(t,op,actor,rev,tasks())
+        require(not remote(root,proposed["branch"]), "occupied branch")
+    if op in ("checkpoint","verify","review","pause"):
+        require(t["rev"]==rev and t["state"] in ALLOWED[op],"stale")
+        branch = t["branch"]
+        old = t["remote"] or t["base"]
+        tip = remote(root,branch)
+        if op == "checkpoint":
+            require(actor==t["owner"] and args.work, "work checkout/owner required")
+            work = Path(args.work).resolve()
+            require(target(work,branch)==tip and work!=root,"checkout mismatch")
+            local = git(work,"rev-parse","HEAD")
+            if local == old:
+                require(tip==old or (tip is None and old==t["base"]), "unexpected tip")
+                if clean(work):
+                    return rev
+                if getattr(args,"watch",False) and (not git(work,"diff","--cached","--name-only") or
+                        git(work,"diff","--name-only") or git(work,"ls-files","--others","--exclude-standard")):
+                    print("LOCAL_ONLY: waiting for an explicitly staged, consistent change",flush=True)
+                    return rev
+                sha,proof = publish(work,branch,tip,t["paths"],f'memory {t["id"]} generation {t["generation"]} rev {rev}')
+            else:
+                require(clean(work) and git(work,"show","-s","--format=%P",local)==old and (tip==local or tip==old or (tip is None and old==t["base"])),
+                        "unconfirmed commit, inspect first")
+                require(git(work,"show","-s","--format=%s",local)==f'memory {t["id"]} generation {t["generation"]} rev {rev}',"unrecognized recovery")
+                require(set(git(work,"diff","--no-renames","--name-only",old,local).splitlines())<=set(t["paths"]), "out of scope")
+                sha,proof = local,gate(work)
+                require(clean(work) and git(work,"rev-parse","HEAD")==local, "recovery changed")
+                if tip!=local:
+                    require(Path(git(work,"rev-parse","--absolute-git-dir"),"memory-confirmable").read_text()==local,"unrecognized local commit")
+                    require(target(work,branch)==tip,"recovery conflict")
+                    git(work,"push","origin",local+":refs/heads/"+branch)
+                    require(remote(work,branch)==local,"recovery not confirmed")
+        elif op=="verify":
+            require(actor!=t["owner"] and tip==old and args.work, "independent checkout required")
+            work = Path(args.work).resolve()
+            require(clean(work) and git(work,"rev-parse","HEAD")==old,"review SHA")
+            proof = gate(work)
+        else:
+            require(tip==old or (op=="pause" and tip is None and old==t["base"]), "reconcile branch")
+    updates = record(t,op,actor,rev,sha,proof)
+    git(root,"add","--",*updates)
+    print(publish(root,HUB,head,updates,f'Memory {t["id"]} {op} rev {rev+1}')[0],flush=True)
+    return rev+1
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("op",choices=["check",*ALLOWED])
+    p.add_argument("task",nargs="?")
+    p.add_argument("--rev",type=int)
+    p.add_argument("--actor")
+    p.add_argument("--work")
+    p.add_argument("--watch",action="store_true")
+    a = p.parse_args()
+    if a.op=="check":
+        check()
+        print("MEMORY_OK")
+        return
+    require(a.task and a.actor and a.rev is not None,"task, actor, rev")
+    require(not a.watch or a.op=="checkpoint","watch only for checkpoint")
+    with open(git(".","rev-parse","--git-path","project-memory.lock"),"a") as lock:
+        while True:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            a.rev = transaction(a)
+            fcntl.flock(lock,fcntl.LOCK_UN)
+            if not a.watch:
+                break
+            time.sleep(300)
+
+
+if __name__=="__main__":
+    main()

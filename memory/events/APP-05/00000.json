@@ -1,0 +1,29 @@
+{
+  "action": "seed",
+  "actor": "dexter",
+  "after": {
+    "accept": "Dört boyut, tema, dokunma, klavye ve ekran görüntüleri",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": null,
+    "contracts": [
+      "ui"
+    ],
+    "deps": [
+      "UI-MD-01"
+    ],
+    "generation": 0,
+    "green": null,
+    "id": "APP-05",
+    "next": "Biçimli metin ve cihaz incelemesi",
+    "owner": null,
+    "paths": [],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "READY",
+    "title": "Temel ekranlar"
+  },
+  "before": null,
+  "run": false,
+  "utc": "2026-12-27"
+}

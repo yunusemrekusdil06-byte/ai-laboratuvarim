@@ -1,0 +1,20 @@
+{
+  "accept": "Açık ve koyu görünüm, telefon ve tablet kabulü",
+  "base": "0df3306548794d33252c79ded10511e785a3d43f",
+  "branch": null,
+  "contracts": [
+    "ui"
+  ],
+  "deps": [],
+  "generation": 0,
+  "green": null,
+  "id": "DESIGN-01",
+  "next": "Ayrı faz onayı bekle",
+  "owner": null,
+  "paths": [],
+  "remote": null,
+  "rev": 0,
+  "reviewer": null,
+  "state": "BLOCKED",
+  "title": "Tasarım"
+}
