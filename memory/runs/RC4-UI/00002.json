@@ -1,0 +1,19 @@
+{
+  "environment": "isolated RC3-based candidate; Python 3.12 / Node 24; Chromium synthetic routes; Qt QJSEngine parser only",
+  "failed": 0,
+  "js": 31,
+  "note": "Two real browser UI acceptance and independent review remain pending; panel state mismatch observed.",
+  "passed": 209,
+  "sha": "df3d9e10380560f010f7ca379bd388a01387a471",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest contracts"
+  ],
+  "subtests": 29,
+  "task": "RC4-UI",
+  "transport": "GitHub connector",
+  "vendor_js": 1,
+  "warnings": 5
+}

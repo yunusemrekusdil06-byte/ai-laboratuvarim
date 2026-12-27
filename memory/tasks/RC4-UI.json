@@ -10,7 +10,7 @@
     "APP-01"
   ],
   "generation": 1,
-  "green": null,
+  "green": "df3d9e10380560f010f7ca379bd388a01387a471",
   "id": "RC4-UI",
   "next": "İzole sohbet, görünüm ve panel kontrolleri",
   "owner": "dexter",
@@ -23,9 +23,9 @@
     "gokboru/engineering_ledger/events.jsonl",
     "docs/rc4-evidence.md"
   ],
-  "remote": null,
-  "rev": 1,
+  "remote": "df3d9e10380560f010f7ca379bd388a01387a471",
+  "rev": 2,
   "reviewer": null,
-  "state": "CLAIMED",
+  "state": "IN_PROGRESS",
   "title": "RC4 · tarayıcı uyumu ve tasarım adayı"
 }

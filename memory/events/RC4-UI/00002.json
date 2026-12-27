@@ -1,0 +1,68 @@
+{
+  "action": "checkpoint",
+  "actor": "dexter",
+  "after": {
+    "accept": "İki tarayıcıda biçimli içerik, dört boyut ve iki temada kontroller, ayrı inceleme",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": "review/work/RC4-UI/dexter-1",
+    "contracts": [
+      "markdown",
+      "ui"
+    ],
+    "deps": [
+      "APP-01"
+    ],
+    "generation": 1,
+    "green": "df3d9e10380560f010f7ca379bd388a01387a471",
+    "id": "RC4-UI",
+    "next": "İzole sohbet, görünüm ve panel kontrolleri",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/static/vendor/marked.min.js",
+      "gokboru/static/index.html",
+      "gokboru/static/studio.css",
+      "gokboru/static/studio.js",
+      "tests/contracts/test_studio.py",
+      "gokboru/engineering_ledger/events.jsonl",
+      "docs/rc4-evidence.md"
+    ],
+    "remote": "df3d9e10380560f010f7ca379bd388a01387a471",
+    "rev": 2,
+    "reviewer": null,
+    "state": "IN_PROGRESS",
+    "title": "RC4 · tarayıcı uyumu ve tasarım adayı"
+  },
+  "before": {
+    "accept": "İki tarayıcıda biçimli içerik, dört boyut ve iki temada kontroller, ayrı inceleme",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": "review/work/RC4-UI/dexter-1",
+    "contracts": [
+      "markdown",
+      "ui"
+    ],
+    "deps": [
+      "APP-01"
+    ],
+    "generation": 1,
+    "green": null,
+    "id": "RC4-UI",
+    "next": "İzole sohbet, görünüm ve panel kontrolleri",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/static/vendor/marked.min.js",
+      "gokboru/static/index.html",
+      "gokboru/static/studio.css",
+      "gokboru/static/studio.js",
+      "tests/contracts/test_studio.py",
+      "gokboru/engineering_ledger/events.jsonl",
+      "docs/rc4-evidence.md"
+    ],
+    "remote": null,
+    "rev": 1,
+    "reviewer": null,
+    "state": "CLAIMED",
+    "title": "RC4 · tarayıcı uyumu ve tasarım adayı"
+  },
+  "run": true,
+  "utc": "2026-12-27T22:51:55.199620+00:00"
+}

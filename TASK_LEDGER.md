@@ -13,6 +13,6 @@ Bir satır bir görevdir. Revizyon değişmişse önce yeniden oku.
 | [AUTO-01](memory/tasks/AUTO-01.json) | BLOCKED | — | 0 | — |
 | [DESIGN-01](memory/tasks/DESIGN-01.json) | BLOCKED | — | 0 | — |
 | [MEM-PILOT](memory/tasks/MEM-PILOT.json) | REVIEW | dexter | 3 | [d6de1685](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/d6de1685699dbdcc50fb4726e9427036f8578cb0) |
-| [RC4-UI](memory/tasks/RC4-UI.json) | CLAIMED | dexter | 1 | — |
+| [RC4-UI](memory/tasks/RC4-UI.json) | IN_PROGRESS | dexter | 2 | [df3d9e10](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/df3d9e10380560f010f7ca379bd388a01387a471) |
 | [RELEASE-01](memory/tasks/RELEASE-01.json) | BLOCKED | — | 0 | — |
 | [UI-MD-01](memory/tasks/UI-MD-01.json) | READY | — | 0 | — |

@@ -21,3 +21,10 @@ Otomatik yerel ölçümler memory/runs altında. GitHub Actions sonucunu aynı c
 
 - Dexter düzeltmesinin [GitHub Actions koşusu 52179821445](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/actions/runs/52179821445) success; log 222 + 29 alt test, AST 120 ve secret kontrolü doğrulandı.
 - [28 Aralık ilk yedi iş ve RC4 kanıt fişi](memory/evidence/2026-12-28-dexter.md): gerçek SQLite/sentetik Turso iki yazıcı ve kesinti deneyi; Qt ayrıştırma sorunu; bağımsız servis ve gerçek tarayıcı kabulü açık.
+
+## 28 Aralık · RC4-UI ara kontrol
+- [RC4 checkpoint df3d9e10](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/df3d9e10380560f010f7ca379bd388a01387a471) · [ayrıntılı kanıt ve yeniden üretim](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/blob/df3d9e10380560f010f7ca379bd388a01387a471/docs/rc4-evidence.md).
+- Eski kodda iki regresyon testi kırmızı, adayda yeşil. AST 119, 31 birinci taraf JS + 1 vendor JS başarıyla ayrıştırıldı; 209 test, 29 alt test, 0 başarısız/atlanan, 5 bağımlılık uyarısı. Bu yalnız RC4 iş dalına aittir; merkez kodu ayrı.
+- Chromium dört boyut × iki tema: biçimlendirme, taşma ve canlı/kayıtlı Markdown için 8/8 izole senaryo geçti, panelin durum uyuşmazlığı tüm sekizinde görüldü; kabul değil. Qt QJSEngine 5.15.19 ve Node'da 24/24 parser örneği eşdeğer. Qt WebEngine DOM testi ortamda açılamadı; ikinci tarayıcının UI kanıtı ve bağımsız inceleme açık. GitHub Actions sonucu ayrıca doğrulanmalı.
+- RC4 [GitHub Actions #52183897733](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/actions/runs/52183897733) checkpoint SHA'sı için başladı; kayıt anında devam ediyor.
+- Merkez güncellemesi ayrıca yerelde MEMORY_OK, AST 120, 31 JS, 222 test + 29 alt test, 0 başarısız/atlanan ve 5 bağımlılık uyarısı ile geçti.
