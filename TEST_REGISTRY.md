@@ -18,3 +18,6 @@ Otomatik yerel ölçümler memory/runs altında. GitHub Actions sonucunu aynı c
 - Negatif prova: mevcut sürümde 4 yeni test başarısız, 9 geçti (merkez push öncesi ve sonrası kesinti, eski işçi gönderimi, retry kilidi).
 - Düzeltme: 15 merkez testi geçti; tüm sözleşmeler 222 geçti, 29 alt test geçti, 0 başarısız, 0 atlanan; AST_GUARD_OK (120 Python), tüm üst düzey statik JS sözdizimi geçti, MEMORY_OK. Yerel Python 3.12, Node 24; 5 bağımlılık uyarısı. GitHub Actions ayrıca doğrulanmalı.
 - Canlı servis, gerçek anahtar, üretim DB ve dağıtım kullanılmadı.
+
+- Dexter düzeltmesinin [GitHub Actions koşusu 52179821445](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/actions/runs/52179821445) success; log 222 + 29 alt test, AST 120 ve secret kontrolü doğrulandı.
+- [28 Aralık ilk yedi iş ve RC4 kanıt fişi](memory/evidence/2026-12-28-dexter.md): gerçek SQLite/sentetik Turso iki yazıcı ve kesinti deneyi; Qt ayrıştırma sorunu; bağımsız servis ve gerçek tarayıcı kabulü açık.
