@@ -274,11 +274,81 @@ def parse_list(values):
     return [item.strip() for raw in values for item in str(raw).split(",") if item.strip()]
 
 
+def reconcile_previous_branch(root, task):
+    """Never silently discard a previous generation's unrecorded remote work."""
+    if task["branch"]:
+        tip = remote(root, task["branch"])
+        old = task["remote"] or task["base"]
+        require(tip == old or (tip is None and old == task["base"]),
+                "reconcile previous branch")
+
+
+def recover_hub(root, args, head, tip):
+    """Replay only the exact, validated, single-event local hub commit."""
+    marker = Path(git(root, "rev-parse", "--absolute-git-dir"), "memory-confirmable")
+    if not marker.is_file() or marker.read_text() != head:
+        return None
+    op = args.op
+    rev = 0 if op == "create" else args.rev + 1
+    task = taskpath(args.task)
+    event = M / "events" / args.task / f"{rev:05}.json"
+    if not task.is_file() or not event.is_file():
+        return None
+    current, e = read(task), read(event)
+    if not (e["after"] == current and e["actor"] == args.actor and e["action"] == op):
+        return None
+    if op == "create":
+        expected = {
+            "title": args.title,
+            "state": getattr(args, "state", None) or "READY",
+            "base": getattr(args, "base", None) or BASE,
+            "paths": parse_list(getattr(args, "paths", None)),
+            "contracts": parse_list(getattr(args, "contracts", None)),
+            "deps": parse_list(getattr(args, "deps", None)),
+            "accept": getattr(args, "accept", None) or args.title,
+            "next": getattr(args, "next", None) or args.title,
+        }
+        require(all(current[k] == v for k, v in expected.items()), "different create request")
+    if op == "accept":
+        require(getattr(args, "founder_approval", False), "founder approval required")
+    parents = git(root, "show", "-s", "--format=%P", head).split()
+    require(len(parents) == 1 and tip in {parents[0], head}, "hub recovery conflict")
+    require(git(root, "show", "-s", "--format=%s", head) ==
+            f"Memory {args.task} {op} rev {rev}", "unrecognized hub recovery")
+    paths = {str(task), str(event), *VIEWS}
+    if e.get("run"):
+        paths.add(str(M / "runs" / args.task / event.name))
+    changed = set(git(root, "diff", "--name-only", "--no-renames", parents[0], head).splitlines())
+    require({str(task), str(event)} <= changed <= paths, "hub recovery scope")
+    if tip != head:
+        # Validate the still-unpublished commit, not an unrelated index or revision.
+        for path in changed:
+            scan_staged_file(root / path, root)
+        check()
+        hub_gate(root)
+        require(clean(root) and git(root, "rev-parse", "HEAD") == head
+                and target(root, HUB) == tip, "hub recovery changed")
+        if op == "claim" and e["before"]:
+            reconcile_previous_branch(root, e["before"])
+            require(not remote(root, current["branch"]), "occupied branch")
+        if op == "checkpoint":
+            require(remote(root, current["branch"]) == current["remote"], "reconcile branch")
+        git(root, "push", "origin", head + ":refs/heads/" + HUB)
+        require(remote(root, HUB) == head, "hub recovery not confirmed")
+    print(head, flush=True)
+    return rev
+
+
 def transaction(args):
     root = Path.cwd()
     head = git(root,"rev-parse","HEAD")
-    require(target(root,HUB)==head and clean(root),"sync hub first")
+    tip = target(root, HUB)
+    require(clean(root), "sync hub first")
     check()
+    recovered = recover_hub(root, args, head, tip)
+    if recovered is not None:
+        return recovered
+    require(tip == head, "sync hub first")
     op = args.op
     actor = args.actor
     if op == "create":
@@ -345,6 +415,7 @@ def transaction(args):
     if op == "claim":
         require(all(read(taskpath(k))["state"] in {"VERIFIED","ACCEPTED"} for k in t["deps"]), "dependencies")
         proposed = advance(t,op,actor,rev,tasks())
+        reconcile_previous_branch(root, t)
         require(not remote(root,proposed["branch"]), "occupied branch")
     if op in ("checkpoint","verify","review","pause"):
         require(t["rev"]==rev and t["state"] in ALLOWED[op],"stale")
@@ -386,7 +457,15 @@ def transaction(args):
             require(tip==old or (op=="pause" and tip is None and old==t["base"]), "reconcile branch")
     updates = record(t,op,actor,rev,sha,proof)
     git(root,"add","--",*updates)
-    print(publish(root,HUB,head,updates,f'Memory {t["id"]} {op} rev {rev+1}',validator=hub_gate)[0],flush=True)
+
+    def validate_hub(path):
+        receipt = hub_gate(path)
+        if op == "claim":
+            reconcile_previous_branch(root, t)
+            require(not remote(root, proposed["branch"]), "occupied branch")
+        return receipt
+
+    print(publish(root,HUB,head,updates,f'Memory {t["id"]} {op} rev {rev+1}',validator=validate_hub)[0],flush=True)
     return rev+1
 
 
@@ -394,6 +473,7 @@ def run_watch(args, lock, sleep=time.sleep):
     failures = 0
     while True:
         locked = False
+        delay = None
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             locked = True
@@ -403,13 +483,14 @@ def run_watch(args, lock, sleep=time.sleep):
             if not getattr(args, "watch", False):
                 raise
             failures += 1
-            delay = min(300, 15 * 2 ** (failures - 1))
+            delay = min(300, 15 * 2 ** min(failures - 1, 5))
             print(f"WATCH_RETRY({failures}): {type(exc).__name__}; sleeping {delay}s", flush=True)
-            sleep(delay)
-            continue
         finally:
             if locked:
                 fcntl.flock(lock, fcntl.LOCK_UN)
+        if delay is not None:
+            sleep(delay)
+            continue
         if not getattr(args, "watch", False):
             break
         sleep(300)

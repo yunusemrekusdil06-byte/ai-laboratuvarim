@@ -11,3 +11,10 @@
 Otomatik yerel ölçümler memory/runs altında. GitHub Actions sonucunu aynı commit üzerinden ayrıca doğrula. Kanıt yoksa sonuç bilinmiyor.
 
 [Pilot dalının başarılı GitHub koşusu](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/actions/runs/52155808733) · Sentetik belge, uygulama kabulünden ayrı.
+
+## 28 Aralık · Dexter merkez kurtarma denetimi
+
+- Taban: 87b2d9566d337a8dd7052c7ae6ee4eab1e58a2ad ([önceki CI](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/actions/runs/52172256622)).
+- Negatif prova: mevcut sürümde 4 yeni test başarısız, 9 geçti (merkez push öncesi ve sonrası kesinti, eski işçi gönderimi, retry kilidi).
+- Düzeltme: 15 merkez testi geçti; tüm sözleşmeler 222 geçti, 29 alt test geçti, 0 başarısız, 0 atlanan; AST_GUARD_OK (120 Python), tüm üst düzey statik JS sözdizimi geçti, MEMORY_OK. Yerel Python 3.12, Node 24; 5 bağımlılık uyarısı. GitHub Actions ayrıca doğrulanmalı.
+- Canlı servis, gerçek anahtar, üretim DB ve dağıtım kullanılmadı.

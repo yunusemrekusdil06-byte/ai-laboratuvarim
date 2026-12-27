@@ -290,3 +290,114 @@ def test_watch_transient_recovery_and_lock_release(tmp_path, monkeypatch):
     with open(lock_file, "a") as check_lock:
         fcntl.flock(check_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         fcntl.flock(check_lock, fcntl.LOCK_UN)
+
+
+@pytest.fixture
+def recovery_hub(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    hub = tmp_path / "hub"
+    dest = tmp_path / "remote.git"
+    subprocess.check_call(["git", "init", "-q", "--bare", str(dest)])
+    subprocess.check_call(["git", "init", "-q", "-b", pm.HUB, str(hub)])
+    pm.git(hub, "config", "user.email", "test@example.invalid")
+    pm.git(hub, "config", "user.name", "demo")
+    pm.git(hub, "remote", "add", "origin", str(dest))
+    monkeypatch.chdir(hub)
+    t = dict(seed(), id="DEMO", rev=0, generation=0, paths=["note.md"], deps=[],
+             owner=None, state="READY", remote=None, branch=None)
+    for p, body in {**pm.views([t]), pm.taskpath("DEMO"): pm.dump(t),
+                    pm.M / "events/DEMO/00000.json": pm.dump(dict(before=None, after=t)),
+                    pm.M / "legacy-index.json": "[]\n"}.items():
+        Path(p).parent.mkdir(parents=True, exist_ok=True)
+        Path(p).write_text(body)
+    pm.git(hub, "add", "--", "memory", *pm.VIEWS)
+    pm.git(hub, "commit", "-m", "initial")
+    pm.git(hub, "push", "origin", pm.HUB)
+    monkeypatch.setattr(pm, "target", pm.remote)
+    monkeypatch.setattr(pm, "hub_gate", lambda path: {"passed": 1})
+    return hub, SimpleNamespace(task="DEMO", actor="one", op="claim", rev=0)
+
+
+@pytest.mark.parametrize("sent", [False, True])
+def test_hub_push_interruption_replays_exact_event(recovery_hub, monkeypatch, sent):
+    hub, args = recovery_hub
+    original = pm.git
+
+    def fail_once(root, *cmd):
+        if cmd[:2] == ("push", "origin") and root == hub:
+            if sent:
+                original(root, *cmd)
+            raise subprocess.CalledProcessError(1, "git push")
+        return original(root, *cmd)
+
+    monkeypatch.setattr(pm, "git", fail_once)
+    with pytest.raises(subprocess.CalledProcessError):
+        pm.transaction(args)
+    monkeypatch.setattr(pm, "git", original)
+    head = pm.git(hub, "rev-parse", "HEAD")
+    assert pm.transaction(args) == 1
+    assert pm.remote(hub, pm.HUB) == head
+    assert pm.git(hub, "rev-list", "--count", "HEAD") == "2"
+    assert len(list((pm.M / "events/DEMO").glob("*.json"))) == 2
+
+
+def test_claim_refuses_late_old_worker_push(recovery_hub):
+    hub, args = recovery_hub
+    assert pm.transaction(args) == 1
+    args.op, args.rev = "pause", 1
+    assert pm.transaction(args) == 2
+    prior = pm.read(pm.taskpath("DEMO"))
+    pm.git(hub, "push", "origin", "HEAD:refs/heads/" + prior["branch"])
+    args.op, args.actor, args.rev = "claim", "two", 2
+    with pytest.raises(ValueError, match="reconcile previous branch"):
+        pm.transaction(args)
+    assert pm.read(pm.taskpath("DEMO")) == prior
+
+
+def test_backoff_releases_lock_before_sleep(tmp_path, monkeypatch):
+    import fcntl
+    from types import SimpleNamespace
+
+    lock_file = tmp_path / "lock"
+    monkeypatch.setattr(pm, "transaction", lambda a: (_ for _ in ()).throw(OSError("offline")))
+
+    def sleep(_):
+        with lock_file.open("a") as independent:
+            fcntl.flock(independent, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(independent, fcntl.LOCK_UN)
+        raise StopIteration
+
+    with lock_file.open("a") as lock:
+        with pytest.raises(StopIteration):
+            pm.run_watch(SimpleNamespace(watch=True, rev=0), lock, sleep=sleep)
+
+
+def test_hub_recovery_refuses_different_request(recovery_hub, monkeypatch):
+    hub, args = recovery_hub
+    original = pm.git
+
+    def fail_push(root, *cmd):
+        if cmd[:2] == ("push", "origin") and root == hub:
+            raise subprocess.CalledProcessError(1, "git push")
+        return original(root, *cmd)
+
+    monkeypatch.setattr(pm, "git", fail_push)
+    with pytest.raises(subprocess.CalledProcessError):
+        pm.transaction(args)
+    monkeypatch.setattr(pm, "git", original)
+    tip = pm.remote(hub, pm.HUB)
+    args.actor = "two"
+    with pytest.raises(ValueError, match="sync hub first"):
+        pm.transaction(args)
+    assert pm.remote(hub, pm.HUB) == tip
+
+
+def test_claim_allows_clean_paused_generation(recovery_hub):
+    hub, args = recovery_hub
+    assert pm.transaction(args) == 1
+    args.op, args.rev = "pause", 1
+    assert pm.transaction(args) == 2
+    args.op, args.actor, args.rev = "claim", "two", 2
+    assert pm.transaction(args) == 3
+    assert pm.read(pm.taskpath("DEMO"))["branch"] == "review/work/DEMO/two-2"
