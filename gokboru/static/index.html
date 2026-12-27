@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="static/vendor/katex/katex.min.css?v=1" />
   <script defer src="static/vendor/katex/katex.min.js?v=1"></script>
 
-  <script src="static/vendor/marked.min.js?v=1"></script>
+  <script src="static/vendor/marked.min.js?v=2"></script>
   <script src="static/vendor/purify.min.js?v=1"></script>
 
   <style>
@@ -1460,6 +1460,27 @@
       return { processed, mathItems };
     }
 
+    // One fail-closed HTML boundary for live and persisted chat markdown.
+    // Marked is a parser, not a sanitizer; never insert its raw HTML if
+    // DOMPurify is missing, unsupported, or throws.
+    function renderSafeMarkdownHtml(source) {
+      const text = String(source || '');
+      const fallback = () => escapeHtml(text).replace(/\n/g, '<br>');
+      const parser = window.marked;
+      const sanitizer = window.DOMPurify;
+      if (!parser || typeof parser.parse !== 'function' ||
+          !sanitizer || sanitizer.isSupported !== true ||
+          typeof sanitizer.sanitize !== 'function') return fallback();
+      try {
+        const html = parser.parse(text);
+        if (typeof html !== 'string') return fallback();
+        const safe = sanitizer.sanitize(html);
+        return typeof safe === 'string' ? safe : fallback();
+      } catch (_) {
+        return fallback();
+      }
+    }
+
     function renderStreamingLightweight(mdText, plots = []) {
       const { textWithTokens, tokens } = stashInlineChartTokens(mdText, plots);
       const uiPolish = window.GokboruUiPolish;
@@ -1473,24 +1494,15 @@
         }
         return htmlStr;
       };
-      if (!window.marked) {
-        return restoreInlineChartTokens(renderMath(escapeHtml(extracted.processed).replace(/\n/g, '<br>')), tokens);
-      }
-      try {
-        const html = marked.parse(extracted.processed);
-        const clean = window.DOMPurify ? DOMPurify.sanitize(html) : html;
-        return restoreInlineChartTokens(renderMath(clean), tokens);
-      } catch (_) {
-        return restoreInlineChartTokens(renderMath(escapeHtml(extracted.processed).replace(/\n/g, '<br>')), tokens);
-      }
+      const clean = renderSafeMarkdownHtml(extracted.processed);
+      return restoreInlineChartTokens(renderMath(clean), tokens);
     }
 
     function renderMarkdownSafe(mdText, plots = []) {
       const { textWithTokens, tokens } = stashInlineChartTokens(mdText, plots);
       const normalized = String(textWithTokens || '').replace(/\*\*\*(.+?)\*\*\*/g, '**_$1_**');
       const { processed, mathItems } = extractMathBlocks(normalized);
-      const rawHtml = window.marked ? marked.parse(processed) : escapeHtml(processed);
-      let cleanHtml = window.DOMPurify ? DOMPurify.sanitize(rawHtml) : rawHtml;
+      let cleanHtml = renderSafeMarkdownHtml(processed);
 
       if (mathItems.length) {
         cleanHtml = cleanHtml.replace(/GKBKMATHTOKEN(\d+)END/g, (_, idxStr) => {
