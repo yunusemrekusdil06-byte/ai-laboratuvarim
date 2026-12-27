@@ -20,13 +20,14 @@ M = Path("memory")
 VIEWS = ["TASK_LEDGER.md", "HANDOFF.md", ".agents/handoff/LATEST_SESSION.md"]
 BINARY_EXTS = {".png", ".webp", ".jpg", ".jpeg", ".ico", ".pdf", ".woff", ".woff2"}
 SECRET_RE = re.compile(
-    r'(?i)(?:gh[pousr]_|github_pat_|AIzaSy|sk[-_][a-z0-9]{20}|BEGIN [A-Z ]*PRIVATE KEY|(?:password|api_key|secret)\s*=\s*["\x27][^"\x27]{10})'
+    r'(?i)(?:gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|AIzaSy|sk[-_][a-z0-9]{20}|BEGIN [A-Z ]*PRIVATE KEY|(?:password|api_key|secret)\s*=\s*["\x27][^"\x27]{10})'
 )
 STEPS = {"claim": "CLAIMED", "checkpoint": "IN_PROGRESS", "review": "REVIEW",
-         "pause": "INTERRUPTED", "verify": "VERIFIED", "reopen": "READY",
+         "pause": "INTERRUPTED", "withdraw": "INTERRUPTED", "verify": "VERIFIED", "reopen": "READY",
          "unblock": "READY", "accept": "ACCEPTED"}
 ALLOWED = {"claim": {"READY", "INTERRUPTED"}, "checkpoint": {"CLAIMED", "IN_PROGRESS"},
            "review": {"IN_PROGRESS"}, "pause": {"CLAIMED", "IN_PROGRESS"},
+           "withdraw": {"REVIEW"},
            "verify": {"REVIEW"}, "reopen": {"REVIEW", "VERIFIED"},
            "unblock": {"BLOCKED"}, "accept": {"VERIFIED"}}
 
@@ -66,6 +67,10 @@ def advance(t, op, actor, rev, all_tasks, sha=None):
         require(t["paths"], "no approved paths")
         t.update(owner=actor, generation=gen, branch=f'review/work/{t["id"]}/{actor}-{gen}',
                  base=t["remote"] or t["base"], reviewer=None)
+    elif op == "withdraw":
+        require(actor == t["owner"], "owner mismatch")
+        require(t["branch"] and t["remote"] and t["remote"] == t["green"], "no reviewed checkpoint")
+        t.update(reviewer=None)
     elif op in ("verify", "reopen"):
         require(actor != t["owner"], "independent review required")
         t.update(reviewer=actor)
@@ -331,7 +336,7 @@ def recover_hub(root, args, head, tip):
         if op == "claim" and e["before"]:
             reconcile_previous_branch(root, e["before"])
             require(not remote(root, current["branch"]), "occupied branch")
-        if op == "checkpoint":
+        if op in ("checkpoint", "withdraw"):
             require(remote(root, current["branch"]) == current["remote"], "reconcile branch")
         git(root, "push", "origin", head + ":refs/heads/" + HUB)
         require(remote(root, HUB) == head, "hub recovery not confirmed")
@@ -417,7 +422,7 @@ def transaction(args):
         proposed = advance(t,op,actor,rev,tasks())
         reconcile_previous_branch(root, t)
         require(not remote(root,proposed["branch"]), "occupied branch")
-    if op in ("checkpoint","verify","review","pause"):
+    if op in ("checkpoint","verify","review","pause","withdraw"):
         require(t["rev"]==rev and t["state"] in ALLOWED[op],"stale")
         branch = t["branch"]
         old = t["remote"] or t["base"]
@@ -463,6 +468,8 @@ def transaction(args):
         if op == "claim":
             reconcile_previous_branch(root, t)
             require(not remote(root, proposed["branch"]), "occupied branch")
+        if op == "withdraw":
+            require(remote(root, t["branch"]) == t["remote"], "reconcile branch")
         return receipt
 
     print(publish(root,HUB,head,updates,f'Memory {t["id"]} {op} rev {rev+1}',validator=validate_hub)[0],flush=True)

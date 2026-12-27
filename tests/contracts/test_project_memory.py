@@ -401,3 +401,95 @@ def test_claim_allows_clean_paused_generation(recovery_hub):
     args.op, args.actor, args.rev = "claim", "two", 2
     assert pm.transaction(args) == 3
     assert pm.read(pm.taskpath("DEMO"))["branch"] == "review/work/DEMO/two-2"
+
+
+def test_owner_can_withdraw_review_but_never_self_verify():
+    t = dict(seed(), state="READY", rev=0, generation=0)
+    a = pm.advance(t, "claim", "one", 0, [])
+    b = pm.advance(a, "checkpoint", "one", 1, [], "a"*40)
+    review = pm.advance(b, "review", "one", 2, [])
+    with pytest.raises(ValueError):
+        pm.advance(review, "withdraw", "two", 3, [])
+    with pytest.raises(ValueError):
+        pm.advance(review, "withdraw", "one", 2, [])
+    with pytest.raises(ValueError):
+        pm.advance(review, "verify", "one", 3, [])
+    paused = pm.advance(review, "withdraw", "one", 3, [])
+    assert paused["state"] == "INTERRUPTED"
+    assert paused["remote"] == paused["green"] == review["remote"]
+    assert paused["branch"] == review["branch"]
+    assert paused["reviewer"] is None
+    successor = pm.advance(paused, "claim", "one", 4, [])
+    assert successor["base"] == review["remote"] and successor["generation"] == 2
+    verified = pm.advance(review, "verify", "two", 3, [])
+    with pytest.raises(ValueError):
+        pm.advance(verified, "withdraw", "one", 4, [])
+
+
+def make_review_checkpoint(hub, args):
+    assert pm.transaction(args) == 1
+    task = pm.read(pm.taskpath("DEMO"))
+    sha = pm.git(hub, "rev-parse", "HEAD")
+    pm.git(hub, "push", "origin", "HEAD:refs/heads/" + task["branch"])
+    paths = pm.record(task, "checkpoint", "one", 1, sha, {"passed": 1})
+    pm.git(hub, "add", "--", *paths)
+    pm.git(hub, "commit", "-m", "synthetic checkpoint")
+    pm.git(hub, "push", "origin", pm.HUB)
+    args.op, args.rev = "review", 2
+    assert pm.transaction(args) == 3
+    args.op, args.rev = "withdraw", 3
+    return pm.read(pm.taskpath("DEMO"))
+
+
+def test_withdraw_review_refuses_changed_worker_and_stale_review(recovery_hub):
+    hub, args = recovery_hub
+    review = make_review_checkpoint(hub, args)
+    pm.git(hub, "push", "origin", "HEAD:refs/heads/" + review["branch"])
+    with pytest.raises(ValueError, match="reconcile branch"):
+        pm.transaction(args)
+    assert pm.read(pm.taskpath("DEMO")) == review
+
+
+def test_withdraw_interrupted_hub_push_rechecks_worker(recovery_hub, monkeypatch):
+    hub, args = recovery_hub
+    review = make_review_checkpoint(hub, args)
+    original = pm.git
+    def fail_hub_push(root, *cmd):
+        if root == hub and cmd[:2] == ("push", "origin"):
+            raise subprocess.CalledProcessError(1, "git push")
+        return original(root, *cmd)
+    monkeypatch.setattr(pm, "git", fail_hub_push)
+    with pytest.raises(subprocess.CalledProcessError):
+        pm.transaction(args)
+    monkeypatch.setattr(pm, "git", original)
+    recorded = pm.read(pm.taskpath("DEMO"))
+    assert recorded["state"] == "INTERRUPTED" and recorded["remote"] == review["remote"]
+    prior_tip = pm.remote(hub, pm.HUB)
+    pm.git(hub, "push", "origin", "HEAD:refs/heads/" + review["branch"])
+    with pytest.raises(ValueError, match="reconcile branch"):
+        pm.transaction(args)
+    assert pm.remote(hub, pm.HUB) == prior_tip
+
+
+def test_secret_scan_distinguishes_regex_prefixes_from_full_tokens(tmp_path):
+    definition = tmp_path / "detector.js"
+    definition.write_text(r"const re = /ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/g;")
+    pm.scan_staged_file(definition, tmp_path)
+    for prefix in ("ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"):
+        definition.write_text("const example = '" + prefix + "a1"*18 + "';")
+        with pytest.raises(ValueError, match="private content"):
+            pm.scan_staged_file(definition, tmp_path)
+
+
+def test_withdraw_review_preserves_receipt_and_replays_once(recovery_hub):
+    hub, args = recovery_hub
+    review = make_review_checkpoint(hub, args)
+    assert pm.transaction(args) == 4
+    head = pm.git(hub, "rev-parse", "HEAD")
+    current = pm.read(pm.taskpath("DEMO"))
+    assert current["state"] == "INTERRUPTED"
+    assert current["remote"] == current["green"] == review["remote"]
+    assert current["reviewer"] is None
+    assert pm.transaction(args) == 4
+    assert pm.git(hub, "rev-parse", "HEAD") == head
+    assert len(list((pm.M / "runs/DEMO").glob("*.json"))) == 1
