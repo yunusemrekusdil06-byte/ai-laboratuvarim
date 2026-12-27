@@ -501,7 +501,7 @@
     </main>
 
     <!-- Sağ Çalışma Masası -->
-    <aside id="workspaceDrawer" class="hidden fixed xl:static inset-y-0 right-0 z-40 w-[420px] max-w-[94vw] bg-sidebar border-l border-white/[0.08] flex-col h-[100dvh] max-h-[100dvh] shadow-2xl shrink-0 overflow-hidden gb-no-select select-none">
+    <aside id="workspaceDrawer" data-panel-controller="glass-v4" aria-hidden="true" class="hidden fixed xl:static inset-y-0 right-0 z-40 w-[420px] max-w-[94vw] bg-sidebar border-l border-white/[0.08] flex-col h-[100dvh] max-h-[100dvh] shadow-2xl shrink-0 overflow-hidden gb-no-select select-none">
       <div class="px-4 py-3 border-b border-white/[0.07] flex items-center justify-between gap-2 shrink-0">
         <div class="font-display text-sm font-semibold text-sky-300 tracking-wide">Çalışma Masası</div>
         <button onclick="toggleWorkspace(false)" class="p-1.5 rounded-lg hover:bg-surfaceHover text-zinc-400 hover:text-zinc-100">
@@ -838,7 +838,8 @@
       messages: [], documents: [], notebookDocs: [],
       profile: {}, memories: [], lessons: [],
       editingMemoryId: null,
-      workspaceOpen: false, workspaceTab: 'notes',
+      // Legacy academic workspace and V4 developer panel are separate surfaces.
+      workspaceOpen: false, workspaceTab: 'notes', devPanelOpen: false,
       isStreaming: false,
       isSubmittingMessage: false,
       lastSubmittedHash: '',
@@ -3183,8 +3184,9 @@
     // SAĞ ÇALIŞMA MASASI
     // -------------------------------------------------------------------------
     function toggleWorkspace(force) {
-      state.workspaceOpen = typeof force === 'boolean' ? force : !state.workspaceOpen;
       const d = document.getElementById('workspaceDrawer');
+      if (!d || d.dataset.panelController === 'glass-v4') return false;
+      state.workspaceOpen = typeof force === 'boolean' ? force : !state.workspaceOpen;
       d.classList.toggle('hidden', !state.workspaceOpen); d.classList.toggle('flex', state.workspaceOpen);
       if (state.workspaceOpen) renderWorkspaceTab();
     }
@@ -3192,6 +3194,14 @@
       const isAdmin = Boolean(getActiveProfileMeta().is_admin);
       if (!isAdmin && (tab === 'selfcode' || tab === 'beta')) {
         showToast('Bu alan yalnızca sistem yöneticisine açıktır.', 'error');
+        return;
+      }
+      if (!document.getElementById('workspaceContent')) {
+        if (tab === 'notes' && typeof window.GbGlassV4?.openNotebooks === 'function') {
+          toggleSidebar(false);
+          return window.GbGlassV4.openNotebooks();
+        }
+        showToast('Bu akademik araç yeni çalışma alanına henüz bağlanmadı.', 'error');
         return;
       }
       state.workspaceTab = tab;
@@ -3206,6 +3216,8 @@
     }
 
     async function renderWorkspaceTab() {
+      const body = document.getElementById('workspaceContent');
+      if (!body) return;
       const isAdmin = Boolean(getActiveProfileMeta().is_admin);
       if (!isAdmin && (state.workspaceTab === 'beta' || state.workspaceTab === 'selfcode')) {
         state.workspaceTab = 'notes';
@@ -3219,7 +3231,6 @@
           ? 'px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-sky-400/15 text-sky-300 border border-sky-400/30 whitespace-nowrap'
           : 'px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-zinc-400 hover:bg-surfaceHover whitespace-nowrap';
       });
-      const body = document.getElementById('workspaceContent');
       body.innerHTML = `<div class="text-xs text-zinc-500 py-6 text-center">Yükleniyor...</div>`;
 
       try {
@@ -3802,9 +3813,10 @@
   <script src="/static/composer_sheet_v3.js?v=1"></script>
   <script src="/static/mention_picker_v3.js?v=1"></script>
   <script src="/static/sidebar_v3.js?v=1"></script>
-  <script src="/static/dual_panel_v3.js?v=1"></script>
+  <script src="/static/dual_panel_v3.js?v=2"></script>
   <script src="/static/settings_customize_v3.js?v=2"></script>
-  <script src="/static/glass_ui_v4.js?v=47"></script>
+  <script src="/static/studio.js?v=1"></script>
+  <script src="/static/glass_ui_v4.js?v=48"></script>
   <script src="/static/canvas_cards_v4.js?v=46"></script>
 
   <!-- Dalga 3 (H3.4): Gerçek getUserMedia Yarım Ekran Kamera Modalı -->

@@ -37,8 +37,17 @@
     return "genel";
   }
 
-  function ensureDevContainer() {
+  // The page explicitly chooses its drawer owner. V3 remains available for
+  // legacy pages, but may never mount into a V4-owned developer panel.
+  function legacyDrawer() {
     var drawer = document.getElementById("workspaceDrawer");
+    if (!drawer || drawer.getAttribute("data-panel-controller") === "glass-v4" ||
+        drawer.getAttribute("data-gb-v4") === "1") return null;
+    return drawer;
+  }
+
+  function ensureDevContainer() {
+    var drawer = legacyDrawer();
     if (!drawer) return null;
     var host = document.getElementById("gbDevCockpitHostV3");
     if (host) return host;
@@ -145,7 +154,7 @@
 
   function syncPanelMode(mode) {
     var m = mode || currentMode();
-    var drawer = document.getElementById("workspaceDrawer");
+    var drawer = legacyDrawer();
     if (!drawer) return;
     drawer.classList.add("gb-dual-drawer-v3");
 
@@ -168,6 +177,7 @@
   }
 
   function loadCode(htmlStr, title) {
+    if (!legacyDrawer()) return false;
     currentCode = String(htmlStr || DEFAULT_PREVIEW_HTML);
     currentTitle = String(title || "Canlı Önizleme");
     ensureDevContainer();
@@ -183,6 +193,7 @@
       global.toggleWorkspace(true);
     }
     switchDevTab("preview");
+    return true;
   }
 
   global.GokboruDualPanelV3 = {

@@ -35,4 +35,4 @@ def test_faz108_dual_panel_v3_sandbox_isolation_and_modes() -> None:
 def test_grup_c_assets_linked_in_index_html() -> None:
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     assert "/static/sidebar_v3.js?v=1" in html
-    assert "/static/dual_panel_v3.js?v=1" in html
+    assert "/static/dual_panel_v3.js?v=2" in html

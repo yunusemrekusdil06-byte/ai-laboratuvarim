@@ -75,30 +75,45 @@
     return window.innerWidth < 768;
   }
 
-  function setLeftDrawerOpen(open) {
+  function renderLeftDrawer(open) {
     const sb = document.getElementById("sidebar");
     const bd = document.getElementById("sidebarBackdrop");
     if (!sb) return;
-    if (open && isMobileView()) {
-      setRightDevPanelOpen(false);
-    }
-    sb.classList.toggle("gb-drawer-open", !!open);
+    sb.classList.toggle("gb-drawer-open", open);
     if (bd) bd.classList.toggle("hidden", !open);
+    document.getElementById("gbHamburgerBtn")?.setAttribute("aria-expanded", String(open));
+  }
+
+  function renderRightDrawer(open) {
+    const ws = document.getElementById("workspaceDrawer");
+    if (!ws) return;
+    ws.classList.toggle("hidden", !open);
+    ws.style.display = open ? "flex" : "none";
+    ws.setAttribute("aria-hidden", String(!open));
+    document.getElementById("gbDevPanelToggleBtn")?.setAttribute("aria-expanded", String(open));
+  }
+
+  let panelController;
+  function getPanelController() {
+    if (!panelController) {
+      panelController = window.GokboruStudio.createPanelController({
+        state: window.state,
+        getMode: () => document.documentElement.getAttribute("data-gb-mode"),
+        isMobile: isMobileView,
+        getLeftOpen: () => Boolean(document.getElementById("sidebar")?.classList.contains("gb-drawer-open")),
+        renderLeft: renderLeftDrawer,
+        renderRight: renderRightDrawer,
+      });
+    }
+    return panelController;
+  }
+
+  function setLeftDrawerOpen(open) {
+    return getPanelController().setLeftOpen(open);
   }
 
   function setRightDevPanelOpen(open) {
-    const ws = document.getElementById("workspaceDrawer");
-    if (!ws) return;
-    if (open && document.documentElement.getAttribute("data-gb-mode") !== "gelistirme") {
-      ws.classList.add("hidden");
-      ws.style.display = "none";
-      return;
-    }
-    if (open && isMobileView()) {
-      setLeftDrawerOpen(false);
-    }
-    ws.classList.toggle("hidden", !open);
-    ws.style.display = open ? "flex" : "none";
+    return getPanelController().setRightOpen(open);
   }
 
   /* ── 3. HEADER OVERHAUL (Hamburger + Glass Model Pill + Right Controls) ── */
@@ -114,6 +129,8 @@
       oldHam.className = "";
       oldHam.title = "Menüyü Aç / Kapat";
       oldHam.setAttribute("aria-label", "Menüyü Aç / Kapat");
+      oldHam.setAttribute("aria-controls", "sidebar");
+      oldHam.setAttribute("aria-expanded", "false");
       oldHam.onclick = function (e) {
         if (e) e.stopPropagation();
         const sb = document.getElementById("sidebar");
@@ -129,12 +146,10 @@
       devBtn.type = "button";
       devBtn.title = "Geliştirme Panelini Aç / Kapat";
       devBtn.setAttribute("aria-label", "Geliştirme Paneli");
+      devBtn.setAttribute("aria-controls", "workspaceDrawer");
+      devBtn.setAttribute("aria-expanded", "false");
       devBtn.innerHTML = `<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>`;
-      devBtn.onclick = function () {
-        const ws = document.getElementById("workspaceDrawer");
-        const isOpen = ws && !ws.classList.contains("hidden") && ws.style.display !== "none";
-        setRightDevPanelOpen(!isOpen);
-      };
+      devBtn.onclick = () => setRightDevPanelOpen();
       rightGroup.appendChild(devBtn);
     }
 
@@ -922,6 +937,8 @@
     const ws = document.getElementById("workspaceDrawer");
     if (!ws || ws.dataset.gbV4 === "1") return;
     ws.dataset.gbV4 = "1";
+    // The legacy academic body is removed by this upgrade, not merely hidden.
+    window.state.workspaceOpen = false;
 
     ws.innerHTML = `
       <div class="gb-v4-sheet-head">
@@ -993,7 +1010,10 @@
 
   function initGlassV4() {
     detectDeviceProfile();
-    window.addEventListener('resize', detectDeviceProfile);
+    window.addEventListener('resize', () => {
+      detectDeviceProfile();
+      getPanelController().reconcileViewport();
+    });
     applyThemeV4();
     if (!document.documentElement.getAttribute("data-gb-mode")) {
       document.documentElement.setAttribute("data-gb-mode", "genel");
@@ -1016,6 +1036,10 @@
     }
 
     upgradeDevPanel();
+    // Start closed even when the saved mode is development; explicit mode
+    // selection or the toggle opens it. Never restore a stale legacy drawer.
+    setRightDevPanelOpen(false);
+    renderLeftDrawer(false);
     patchWelcomeAndFooter();
 
     // Guard #messagesInner so legacy scripts cannot overwrite the real 76353 welcome logo
