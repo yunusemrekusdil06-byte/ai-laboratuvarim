@@ -35,8 +35,17 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install minimal test runner
-        run: python -m pip install --upgrade pip pytest
+      - name: Set up Node.js for frontend contracts
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install application and test dependencies
+        run: python -m pip install -r requirements.txt pytest PyYAML reportlab
+
+      - name: Check JavaScript syntax
+        run: |
+          for file in gokboru/static/*.js; do node --check "$file" || exit 1; done
 
       - name: Verify zero secrets or production DB tracked in Git
         run: |
