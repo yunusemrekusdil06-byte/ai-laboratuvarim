@@ -190,10 +190,29 @@
   }
 
   function renderEditorialPreviewHtml(title, subtitle, contentMd) {
-    const bodyHtml = typeof window.marked !== "undefined" && typeof window.marked.parse === "function"
-      ? window.marked.parse(contentMd || "")
-      : `<p>${esc(contentMd || "").replace(/\n/g, "<br>")}</p>`;
-    const safeHtml = typeof window.DOMPurify !== "undefined" ? window.DOMPurify.sanitize(bodyHtml) : bodyHtml;
+    const text = String(contentMd == null ? "" : contentMd);
+    const shared = window.GokboruStudio && typeof window.GokboruStudio.renderSafeMarkdownHtml === "function"
+      ? window.GokboruStudio.renderSafeMarkdownHtml
+      : null;
+    const fallback = () => `<p>${esc(text).replace(/\n/g, "<br>")}</p>`;
+    let safeHtml;
+    if (shared) {
+      safeHtml = shared(text, { window });
+    } else if (window.marked && typeof window.marked.parse === "function" &&
+               window.DOMPurify && window.DOMPurify.isSupported === true &&
+               typeof window.DOMPurify.sanitize === "function") {
+      try {
+        const parsed = window.marked.parse(text);
+        const cleaned = typeof parsed === "string"
+          ? window.DOMPurify.sanitize(parsed, { FORBID_TAGS: ["script", "style", "iframe", "object", "embed"] })
+          : null;
+        safeHtml = typeof cleaned === "string" ? cleaned : fallback();
+      } catch (_) {
+        safeHtml = fallback();
+      }
+    } else {
+      safeHtml = fallback();
+    }
     return `
       <article class="gb-canvas-paper-v4">
         <div class="gb-canvas-paper-kicker">GÖKBÖRÜ AI · CANLI BELGE</div>

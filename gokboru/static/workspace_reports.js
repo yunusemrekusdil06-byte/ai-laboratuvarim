@@ -4,8 +4,20 @@
   const IDLE_CLS = 'px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap text-zinc-400 hover:text-zinc-200 hover:bg-surfaceHover';
 
   let cachedReports = [];
+  let reportsRequestSeq = 0;
 
-  const esc = window.gbEsc;
+  const esc = window.gbEsc || ((v) => String(v == null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
+
+  function isAdminUser() {
+    try {
+      if (typeof window.getActiveProfileMeta === 'function') {
+        return Boolean(window.getActiveProfileMeta().is_admin);
+      }
+    } catch (_) {}
+    return false;
+  }
 
   function formatSize(bytes) {
     const b = Number(bytes || 0);
@@ -27,8 +39,9 @@
     }
   }
 
-  function renderFilteredList(query) {
-    const listEl = document.getElementById('wsReportsList');
+  function renderFilteredList(query, rootBox) {
+    const scope = rootBox || document;
+    const listEl = scope.querySelector ? (scope.querySelector('#wsReportsList') || document.getElementById('wsReportsList')) : document.getElementById('wsReportsList');
     if (!listEl) return;
     const q = String(query || '').trim().toLowerCase();
     const filtered = q
@@ -63,9 +76,16 @@
     `).join('');
   }
 
-  async function renderReportsWorkspaceTab() {
-    const box = document.getElementById('workspaceContent');
+  async function renderReportsWorkspaceTab(targetBox, isStaleFn) {
+    const box = targetBox || document.getElementById('gbAcademicContent') || document.getElementById('workspaceContent');
     if (!box) return;
+    const reqId = ++reportsRequestSeq;
+    const stillActive = () => {
+      if (reqId !== reportsRequestSeq) return false;
+      if (typeof isStaleFn === 'function' && isStaleFn()) return false;
+      if (!targetBox && typeof state !== 'undefined' && state.workspaceTab && state.workspaceTab !== 'reports') return false;
+      return true;
+    };
 
     box.innerHTML = `
       <div class="rounded-2xl border border-amber-400/25 bg-gradient-to-br from-surface via-surface to-amber-500/[0.05] p-3.5 space-y-2.5">
@@ -93,30 +113,32 @@
       </div>
     `;
 
-    const studioBtn = document.getElementById('wsOpenPdfStudioBtn');
+    const studioBtn = box.querySelector ? box.querySelector('#wsOpenPdfStudioBtn') : document.getElementById('wsOpenPdfStudioBtn');
     if (studioBtn) {
       studioBtn.onclick = () => {
         if (typeof window.openPdfStudio === 'function') window.openPdfStudio(-1);
       };
     }
 
-    const refreshBtn = document.getElementById('wsReportsRefreshBtn');
+    const refreshBtn = box.querySelector ? box.querySelector('#wsReportsRefreshBtn') : document.getElementById('wsReportsRefreshBtn');
     if (refreshBtn) {
-      refreshBtn.onclick = () => renderReportsWorkspaceTab();
+      refreshBtn.onclick = () => renderReportsWorkspaceTab(box, isStaleFn);
     }
 
-    const searchInput = document.getElementById('wsReportsSearchInput');
+    const searchInput = box.querySelector ? box.querySelector('#wsReportsSearchInput') : document.getElementById('wsReportsSearchInput');
     if (searchInput) {
-      searchInput.oninput = () => renderFilteredList(searchInput.value);
+      searchInput.oninput = () => renderFilteredList(searchInput.value, box);
     }
 
     try {
       const res = await fetch('/api/reports/list?limit=50');
       const data = await res.json();
+      if (!stillActive()) return;
       cachedReports = (data && Array.isArray(data.reports)) ? data.reports : [];
-      renderFilteredList(searchInput ? searchInput.value : '');
+      renderFilteredList(searchInput ? searchInput.value : '', box);
     } catch {
-      const listEl = document.getElementById('wsReportsList');
+      if (!stillActive()) return;
+      const listEl = box.querySelector ? box.querySelector('#wsReportsList') : document.getElementById('wsReportsList');
       if (listEl) {
         listEl.innerHTML = '<div class="text-xs text-rose-400 text-center py-4">Rapor listesi yüklenemedi.</div>';
       }
@@ -154,11 +176,17 @@
     const origRender = window.renderWorkspaceTab;
 
     window.switchWorkspaceTab = function (tab) {
+      const studio = window.GokboruStudio;
+      const allowed = studio && typeof studio.canAccessAcademicTab === 'function'
+        ? studio.canAccessAcademicTab(tab, isAdminUser())
+        : !((tab === 'selfcode' || tab === 'beta') && !isAdminUser());
+      if (!allowed) return false;
       if (tab === 'reports') {
         if (typeof state !== 'undefined') state.workspaceTab = 'reports';
         syncTabVisuals('reports');
         return renderReportsWorkspaceTab();
       }
+      reportsRequestSeq += 1;
       const repBtn = document.getElementById('wsTab_reports');
       if (repBtn) repBtn.className = IDLE_CLS;
       if (typeof origSwitch === 'function') return origSwitch.apply(this, arguments);

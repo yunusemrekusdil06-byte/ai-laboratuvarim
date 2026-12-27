@@ -1820,6 +1820,45 @@ html.light :is(#feedbackModal,#settingsModal,#notebookModal,#gbAuthModal) {
 html.light #splashScreen.gb-splash-v3, html.light #splashScreen { background: var(--gb-bg) !important; }
 html.light ::-webkit-scrollbar-thumb { background: #928b80 !important; }
 html.light :is(#quotePreviewBar,#workspaceDrawer,#gbContextMenu) :is([class*="text-sky-"],[class*="text-gold-"],[class*="text-amber-"]) { color:#534327 !important; }
+
+/* ── RC4-STUDIO: Separate Academic Workspace Dialog ──────────────────────── */
+.gb-academic-overlay {
+  z-index: 95;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.gb-academic-panel {
+  width: min(760px, 96vw);
+  height: min(680px, 90dvh);
+  border-radius: 22px;
+  border: 1px solid var(--gb-border);
+}
+.gb-academic-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--gb-border);
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+.gb-academic-tab {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--gb-text-muted);
+  border: 1px solid transparent;
+  background: transparent;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gb-academic-tab.active {
+  color: var(--gb-text);
+  background: var(--gb-glass-soft);
+  border-color: var(--gb-border);
+}
 html.light #gbSettingsV4Panel { max-width:100%; }
 
 /* Keep shortcut labels readable above the frosted light panel. */

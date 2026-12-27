@@ -1054,6 +1054,176 @@
     }
 
 
+    // ── Separate Academic Workspace Dialog (independent of Dev Panel) ────────
+    const academicTabs = [
+      { id: "notes", label: "Notlar", adminOnly: false },
+      { id: "reports", label: "Raporlar", adminOnly: false },
+      { id: "brier", label: "Tahmin Günlüğü", adminOnly: false },
+      { id: "fsrs", label: "Sınav Kartları", adminOnly: false },
+      { id: "graph", label: "Kavram Ağı", adminOnly: false },
+      { id: "jobs", label: "Araştırma", adminOnly: false },
+      { id: "selfcode", label: "Öz-Geliştir", adminOnly: true },
+      { id: "beta", label: "Beta Raporu", adminOnly: true },
+    ];
+    let academicReqSeq = 0;
+    let activeAcademicTab = "notes";
+
+    function isAcademicAdmin() {
+      try {
+        if (typeof window.getActiveProfileMeta === "function") {
+          return Boolean(window.getActiveProfileMeta().is_admin);
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    function canViewAcademicTab(tab) {
+      const studio = window.GokboruStudio;
+      if (studio && typeof studio.canAccessAcademicTab === "function") {
+        return studio.canAccessAcademicTab(tab, isAcademicAdmin());
+      }
+      if ((tab === "selfcode" || tab === "beta") && !isAcademicAdmin()) return false;
+      return academicTabs.some((item) => item.id === tab);
+    }
+
+    function ensureAcademicDialog() {
+      let ov = document.getElementById("gbAcademicDialog");
+      if (ov) return ov;
+      ov = document.createElement("div");
+      ov.id = "gbAcademicDialog";
+      ov.className = "gb-v4-overlay gb-academic-overlay";
+      ov.setAttribute("role", "dialog");
+      ov.setAttribute("aria-modal", "true");
+      ov.setAttribute("aria-label", "Akademik Çalışma Alanı");
+      ov.setAttribute("aria-hidden", "true");
+      ov.innerHTML = `
+        <div class="gb-v4-sheet-panel gb-academic-panel">
+          <div class="gb-v4-sheet-head">
+            <span class="gb-v4-sheet-title">Akademik Çalışma Alanı</span>
+            <button type="button" class="gb-sb-icon-btn" id="gbAcademicCloseBtn" aria-label="Kapat">×</button>
+          </div>
+          <div class="gb-academic-tabs" id="gbAcademicTabs" role="tablist"></div>
+          <div class="gb-v4-sheet-body" id="gbAcademicContent"></div>
+        </div>
+      `;
+      ov.addEventListener("click", (e) => {
+        if (e.target === ov) closeAcademicWorkspace();
+      });
+      document.body.appendChild(ov);
+      const closeBtn = document.getElementById("gbAcademicCloseBtn");
+      if (closeBtn) closeBtn.onclick = () => closeAcademicWorkspace();
+      return ov;
+    }
+
+    function closeAcademicWorkspace() {
+      academicReqSeq += 1;
+      const ov = document.getElementById("gbAcademicDialog");
+      if (ov) {
+        ov.classList.remove("open");
+        ov.setAttribute("aria-hidden", "true");
+      }
+      if (window.state) window.state.workspaceOpen = false;
+      return false;
+    }
+
+    function renderAcademicTabs(tab) {
+      const bar = document.getElementById("gbAcademicTabs");
+      if (!bar) return;
+      const isAdmin = isAcademicAdmin();
+      bar.innerHTML = academicTabs
+        .filter((item) => !item.adminOnly || isAdmin)
+        .map((item) => `
+          <button type="button" role="tab" data-acadtab="${item.id}" aria-selected="${item.id === tab ? "true" : "false"}"
+            class="gb-academic-tab${item.id === tab ? " active" : ""}">${item.label}</button>
+        `)
+        .join("");
+      bar.querySelectorAll("[data-acadtab]").forEach((btn) => {
+        btn.onclick = () => openAcademicWorkspace(btn.getAttribute("data-acadtab") || "notes");
+      });
+    }
+
+    async function loadAcademicTab(tab, reqId) {
+      const box = document.getElementById("gbAcademicContent");
+      if (!box) return;
+      const isStale = () => reqId !== academicReqSeq;
+      const escapeSafe = (v) => (window.GokboruStudio && typeof window.GokboruStudio.escapeHtml === "function")
+        ? window.GokboruStudio.escapeHtml(v)
+        : String(v == null ? "" : v).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+
+      box.innerHTML = `<div style="font-size:12px;color:var(--gb-text-dim);padding:24px 0;text-align:center;">Yükleniyor...</div>`;
+      try {
+        if (tab === "reports" && typeof window.renderReportsWorkspaceTab === "function") {
+          await window.renderReportsWorkspaceTab(box, isStale);
+          return;
+        }
+        if (tab === "notes") {
+          // Strict no-write opening: read only, never POST /api/notebooks on open.
+          const notebooks = (window.state && Array.isArray(window.state.notebooks)) ? window.state.notebooks : [];
+          if (!notebooks.length) {
+            if (isStale()) return;
+            box.innerHTML = `<div style="font-size:13px;color:var(--gb-text-muted);padding:12px;">Henüz bir not defteri bulunmuyor. Açılışta otomatik kayıt oluşturulmaz.</div>`;
+            return;
+          }
+          const nb = notebooks.find((n) => n.id === window.state.activeNotebookId) || notebooks[0];
+          const resp = await fetch(`/api/notebooks/${encodeURIComponent(nb.id)}/pages`);
+          const data = await resp.json();
+          if (isStale()) return;
+          const pages = (data && Array.isArray(data.pages)) ? data.pages : [];
+          box.innerHTML = pages.length
+            ? pages.map((p) => `<div class="gb-v4-group" style="padding:12px;"><strong>${escapeSafe(p.title || "Başlıksız")}</strong><div style="font-size:12px;color:var(--gb-text-muted);margin-top:4px;">${escapeSafe(String(p.content || "").slice(0, 180))}</div></div>`).join("")
+            : `<div style="font-size:13px;color:var(--gb-text-muted);padding:12px;">${escapeSafe(nb.name || "Not Defteri")} henüz boş.</div>`;
+          return;
+        }
+        const pid = encodeURIComponent((window.state && window.state.activeProfileId) || "default");
+        const endpoints = {
+          brier: `/api/predictions?profile_id=${pid}`,
+          fsrs: `/api/study-cards?profile_id=${pid}`,
+          graph: `/api/knowledge-graph?profile_id=${pid}`,
+          jobs: `/api/jobs?profile_id=${pid}`,
+          selfcode: `/api/self-code?requester_profile_id=${pid}`,
+          beta: `/api/admin/telemetry/report?requester_profile_id=${pid}`,
+        };
+        const url = endpoints[tab];
+        if (!url) return;
+        const resp = await fetch(url);
+        const data = await resp.json();
+        if (isStale()) return;
+        const count = Array.isArray(data.predictions) ? data.predictions.length
+          : Array.isArray(data.cards) ? data.cards.length
+          : Array.isArray(data.edges) ? data.edges.length
+          : Array.isArray(data.jobs) ? data.jobs.length
+          : Array.isArray(data.files) ? data.files.length
+          : null;
+        box.innerHTML = `<div class="gb-v4-group" style="padding:14px;font-size:13px;color:var(--gb-text-muted);">${escapeSafe(tab.toUpperCase())}${count !== null ? ` · ${count} kayıt` : " · Yüklendi"}</div>`;
+      } catch (err) {
+        if (isStale()) return;
+        box.innerHTML = `<div class="gb-v4-group" style="padding:14px;font-size:12px;color:#fda4af;">Veri yüklenemedi: ${escapeSafe(err && err.message ? err.message : "hata")}</div>`;
+      }
+    }
+
+    function openAcademicWorkspace(tab) {
+      const requested = String(tab || "notes");
+      if (!canViewAcademicTab(requested)) {
+        if (typeof window.showToast === "function") {
+          window.showToast("Bu alan yalnızca sistem yöneticisine açıktır.", "error");
+        }
+        return false;
+      }
+      // Explicitly never opens #workspaceDrawer or sets state.devPanelOpen.
+      const ov = ensureAcademicDialog();
+      activeAcademicTab = requested;
+      if (window.state) {
+        window.state.workspaceOpen = true;
+        window.state.workspaceTab = requested;
+      }
+      renderAcademicTabs(requested);
+      ov.classList.add("open");
+      ov.setAttribute("aria-hidden", "false");
+      const reqId = ++academicReqSeq;
+      loadAcademicTab(requested, reqId);
+      return true;
+    }
+
     // Override legacy global openers cleanly
     window.toggleSidebar = setLeftDrawerOpen;
     window.toggleWorkspace = setRightDevPanelOpen;
@@ -1062,6 +1232,8 @@
       applyTheme: applyThemeV4,
       openSettings: openSettingsV4,
       openNotebooks: openNotebooksV4,
+      openAcademicWorkspace,
+      closeAcademicWorkspace,
       openChatSheet: openChatBottomSheet,
       setLeftDrawerOpen,
       setRightDevPanelOpen,

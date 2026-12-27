@@ -1465,6 +1465,10 @@
     // Marked is a parser, not a sanitizer; never insert its raw HTML if
     // DOMPurify is missing, unsupported, or throws.
     function renderSafeMarkdownHtml(source) {
+      const studio = window.GokboruStudio;
+      if (studio && typeof studio.renderSafeMarkdownHtml === 'function') {
+        return studio.renderSafeMarkdownHtml(source, { window });
+      }
       const text = String(source || '');
       const fallback = () => escapeHtml(text).replace(/\n/g, '<br>');
       const parser = window.marked;
@@ -3190,11 +3194,20 @@
       d.classList.toggle('hidden', !state.workspaceOpen); d.classList.toggle('flex', state.workspaceOpen);
       if (state.workspaceOpen) renderWorkspaceTab();
     }
+    let workspaceRequestSeq = 0;
     function openWorkspace(tab) {
       const isAdmin = Boolean(getActiveProfileMeta().is_admin);
-      if (!isAdmin && (tab === 'selfcode' || tab === 'beta')) {
+      const studio = window.GokboruStudio;
+      const allowed = studio && typeof studio.canAccessAcademicTab === 'function'
+        ? studio.canAccessAcademicTab(tab, isAdmin)
+        : !(tab === 'selfcode' || tab === 'beta') || isAdmin;
+      if (!allowed) {
         showToast('Bu alan yalnızca sistem yöneticisine açıktır.', 'error');
-        return;
+        return false;
+      }
+      if (window.GbGlassV4 && typeof window.GbGlassV4.openAcademicWorkspace === 'function') {
+        if (typeof toggleSidebar === 'function') toggleSidebar(false);
+        return window.GbGlassV4.openAcademicWorkspace(tab);
       }
       if (!document.getElementById('workspaceContent')) {
         if (tab === 'notes' && typeof window.GbGlassV4?.openNotebooks === 'function') {
@@ -3202,7 +3215,7 @@
           return window.GbGlassV4.openNotebooks();
         }
         showToast('Bu akademik araç yeni çalışma alanına henüz bağlanmadı.', 'error');
-        return;
+        return false;
       }
       state.workspaceTab = tab;
       toggleSidebar(false);
@@ -3210,14 +3223,16 @@
     }
     function switchWorkspaceTab(tab) {
       const isAdmin = Boolean(getActiveProfileMeta().is_admin);
-      if (!isAdmin && (tab === 'selfcode' || tab === 'beta')) return;
+      if (!isAdmin && (tab === 'selfcode' || tab === 'beta')) return false;
       state.workspaceTab = tab;
-      renderWorkspaceTab();
+      return renderWorkspaceTab();
     }
 
     async function renderWorkspaceTab() {
       const body = document.getElementById('workspaceContent');
       if (!body) return;
+      const reqId = ++workspaceRequestSeq;
+      const isStale = () => reqId !== workspaceRequestSeq;
       const isAdmin = Boolean(getActiveProfileMeta().is_admin);
       if (!isAdmin && (state.workspaceTab === 'beta' || state.workspaceTab === 'selfcode')) {
         state.workspaceTab = 'notes';
@@ -3236,27 +3251,19 @@
       try {
         if (state.workspaceTab === 'beta' && isAdmin) {
           await renderAdminBetaReport(body);
+          if (isStale()) return;
         } else if (state.workspaceTab === 'notes') {
-          if (!state.notebooks || !state.notebooks.length) {
-            try {
-              const createdNb = await apiFetch('/api/notebooks', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: 'Genel Notlar', description: 'Otomatik oluşturulan çalışma defteri' }),
-              });
-              if (createdNb && createdNb.id) {
-                state.notebooks = [createdNb];
-                state.activeNotebookId = createdNb.id;
-                if (typeof renderNotebooks === 'function') renderNotebooks();
-              }
-            } catch (_nbErr) { /* sunucu defter oluşturamazsa mevcut boş listeyle devam */ }
-          }
-          const nb = state.notebooks.find(n => n.id === state.activeNotebookId) || state.notebooks[0];
+          // No-write opening: never issue POST /api/notebooks merely by opening the tab.
+          const nb = (state.notebooks || []).find(n => n.id === state.activeNotebookId) || (state.notebooks || [])[0];
           if (nb && !state.activeNotebookId) state.activeNotebookId = nb.id;
           let pages = [];
-          if (nb) { const d = await apiFetch(`/api/notebooks/${nb.id}/pages`); pages = d.pages || []; }
+          if (nb) {
+            const d = await apiFetch(`/api/notebooks/${nb.id}/pages`);
+            if (isStale()) return;
+            pages = d.pages || [];
+          }
           state._workspaceNotePages = pages;
-          const nbLabel = nb ? escapeHtml(nb.name) : 'Genel Notlar';
+          const nbLabel = nb ? escapeHtml(nb.name) : 'Henüz defter yok';
           body.innerHTML = `
             <div class="rounded-2xl bg-surface border border-sky-400/25 p-3.5 space-y-2">
               <div class="flex items-center justify-between gap-2">
