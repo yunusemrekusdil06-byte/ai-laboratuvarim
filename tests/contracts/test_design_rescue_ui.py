@@ -193,6 +193,19 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
         expect(menu).to_be_visible()
         if theme == "light":
             assert_flat_light_surfaces(page, ["#plusPopoverMenu"])
+            # V01 active appearance persists independently of hover.
+            page.mouse.move(width - 1, 1)
+            page.wait_for_function("getComputedStyle(document.getElementById('uploadBtn')).backgroundColor === 'rgb(237, 240, 243)'")
+            active = page.locator("#uploadBtn").evaluate("""e=>{
+                const c=getComputedStyle(e); return [c.borderRadius,c.backgroundColor,c.boxShadow];
+            }""")
+            assert active == ["10px", "rgb(237, 240, 243)", "none"], active
+            for icon in menu.locator("button svg").all():
+                assert icon.bounding_box()["width"] == 22
+            # Check the inset outline on a keyboard-focused menu row.
+            page.keyboard.press("Tab")
+            menu.locator("button").first.focus()
+            assert menu.locator("button").first.evaluate("e=>getComputedStyle(e).outlineOffset") == "-3px"
         assert menu.locator("button").all_inner_texts() == ["Fotoğraflar", "Kamera", "Dosyalar", "Drive", "Dokümanlar"]
         mb = menu.bounding_box()
         assert mb["x"] >= 0 and mb["y"] >= 0 and mb["x"] + mb["width"] <= width
@@ -206,6 +219,9 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
         page.locator("#d01PlusFiles").click()
         assert page.evaluate("window.__rescueFilePickerClicked === true")
         expect(menu).to_be_hidden()
+        if theme == "light":
+            page.mouse.move(width - 1, 1)
+            assert page.locator("#uploadBtn").evaluate("e=>getComputedStyle(e).borderRadius") == "9999px"
         print(f"{prefix}: plus and file input OK", flush=True)
         # Drawer uses a single V4 state machine. Open/close and search actual chat rows.
         hammer.click()

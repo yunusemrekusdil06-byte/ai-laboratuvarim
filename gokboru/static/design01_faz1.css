@@ -539,6 +539,23 @@ body.d01-active #gbMainFooterV4 {
   font-size: 13px;
   padding: 18px 4px 4px;
 }
+/* V01: keep the active attachment control distinct from a mere hover.
+   Derive it from the existing popover state, not an independent UI flag. */
+html[data-theme="light"] body.d01-active .d01-composer-host:has(#plusPopoverMenu:not(.hidden)) #uploadBtn {
+  border-radius: 10px !important;
+  background: var(--d01-surface-hover) !important;
+  border-color: var(--d01-border-strong) !important;
+  color: var(--d01-text) !important;
+}
+html[data-theme="light"] body.d01-active .d01-plus-row svg {
+  width: 22px;
+  height: 22px;
+  color: var(--d01-text);
+}
+html[data-theme="light"] body.d01-active .d01-plus-row:focus-visible {
+  outline-offset: -3px !important;
+}
+
 /* Light-mode focus remains visible without a decorative shadow. */
 html[data-theme="light"] body.d01-active #composerBox:focus-within {
   border-color: #758493 !important;
