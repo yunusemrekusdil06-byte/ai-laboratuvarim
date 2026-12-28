@@ -1,0 +1,14 @@
+{
+  "environment": "Antigravity VM + independent Gemini verification; live Chromium/Qt browser and live Turso/server acceptance pending",
+  "failed": 0,
+  "js": 32,
+  "passed": 8,
+  "sha": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest rc4_studio/panel/studio"
+  ],
+  "task": "RC4-STUDIO"
+}

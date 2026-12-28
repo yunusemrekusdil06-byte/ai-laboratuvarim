@@ -1,7 +1,7 @@
 {
   "accept": "Canvas Markdown fail-closed; akademik dialog ve geliştirme paneli ayrı; 2 motor gerçek fixture; eski yanıt yarışı, misafir RBAC ve no-write açılış; bağımsız inceleme",
   "base": "efb36c0d940a87a3e3328c81d86b4a8fe1f1b85b",
-  "branch": "review/work/RC4-STUDIO/dexter-1",
+  "branch": "review/work/RC4-STUDIO/antigravity-2",
   "contracts": [
     "ui",
     "markdown",
@@ -11,11 +11,11 @@
   "deps": [
     "APP-01"
   ],
-  "generation": 1,
-  "green": null,
+  "generation": 2,
+  "green": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
   "id": "RC4-STUDIO",
   "next": "Canvas ortak temizleme sınırı; ayrı akademik dialog; yarış ve yetkilendirme testleri; bağımsız inceleme",
-  "owner": "dexter",
+  "owner": "antigravity",
   "paths": [
     "gokboru/static/index.html",
     "gokboru/static/glass_ui_v4.js",
@@ -27,9 +27,9 @@
     "gokboru/engineering_ledger/events.jsonl",
     "docs/rc4-studio-evidence.md"
   ],
-  "remote": null,
-  "rev": 1,
+  "remote": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
+  "rev": 5,
   "reviewer": null,
-  "state": "CLAIMED",
+  "state": "REVIEW",
   "title": "RC4 devamı · Canvas güvenlik sınırı ve akademik çalışma alanı"
 }
