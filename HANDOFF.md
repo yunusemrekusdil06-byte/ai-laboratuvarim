@@ -15,9 +15,9 @@
 | [APP-06](memory/tasks/APP-06.json) | BLOCKED / — | Önce APP-02 · İzole sürüm ve veri kopyası oluştur |
 | [AUTO-01](memory/tasks/AUTO-01.json) | BLOCKED / — | Ayrı #40 onayını bekle |
 | [DESIGN-01](memory/tasks/DESIGN-01.json) | BLOCKED / — | Ayrı faz onayı bekle |
-| [MEM-PILOT](memory/tasks/MEM-PILOT.json) | REVIEW / dexter | Bağımsız kontrol |
+| [MEM-PILOT](memory/tasks/MEM-PILOT.json) | VERIFIED / dexter | Kurucu kabulü bekle |
 | [RC4-PANEL](memory/tasks/RC4-PANEL.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
-| [RC4-STUDIO](memory/tasks/RC4-STUDIO.json) | REVIEW / antigravity | Bağımsız kontrol |
+| [RC4-STUDIO](memory/tasks/RC4-STUDIO.json) | VERIFIED / antigravity | Kurucu kabulü bekle |
 | [RC4-UI](memory/tasks/RC4-UI.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [RELEASE-01](memory/tasks/RELEASE-01.json) | BLOCKED / — | Önce APP-02, APP-03, APP-04, APP-05, APP-06 · Kurucu kararını bekle |
 | [UI-MD-01](memory/tasks/UI-MD-01.json) | READY / — | Qt ve Chromium ile aynı tabloyu karşılaştır |

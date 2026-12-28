@@ -1,0 +1,14 @@
+{
+  "failed": 0,
+  "js": 32,
+  "note": "Independent Gemini Blue Team verification on c502dbbdd22683ba0b460ab02a032f3c9c0ec26e; live browser & Turso remain separate gates",
+  "passed": 8,
+  "sha": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest rc4_studio/panel/studio"
+  ],
+  "task": "RC4-STUDIO"
+}

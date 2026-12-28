@@ -15,8 +15,8 @@
     "docs/memory-pilot.md"
   ],
   "remote": "d6de1685699dbdcc50fb4726e9427036f8578cb0",
-  "rev": 3,
-  "reviewer": null,
-  "state": "REVIEW",
+  "rev": 4,
+  "reviewer": "gemini",
+  "state": "VERIFIED",
   "title": "Merkez pilotu"
 }

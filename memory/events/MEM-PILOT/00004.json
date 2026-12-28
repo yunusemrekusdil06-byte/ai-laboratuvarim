@@ -1,0 +1,50 @@
+{
+  "action": "verify",
+  "actor": "gemini",
+  "after": {
+    "accept": "Aynı SHA uzaktan okunur ve test kapıları geçer",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": "review/work/MEM-PILOT/dexter-1",
+    "contracts": [
+      "demo"
+    ],
+    "deps": [],
+    "generation": 1,
+    "green": "d6de1685699dbdcc50fb4726e9427036f8578cb0",
+    "id": "MEM-PILOT",
+    "next": "İzole iş dalında sentetik devir fişi",
+    "owner": "dexter",
+    "paths": [
+      "docs/memory-pilot.md"
+    ],
+    "remote": "d6de1685699dbdcc50fb4726e9427036f8578cb0",
+    "rev": 4,
+    "reviewer": "gemini",
+    "state": "VERIFIED",
+    "title": "Merkez pilotu"
+  },
+  "before": {
+    "accept": "Aynı SHA uzaktan okunur ve test kapıları geçer",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": "review/work/MEM-PILOT/dexter-1",
+    "contracts": [
+      "demo"
+    ],
+    "deps": [],
+    "generation": 1,
+    "green": "d6de1685699dbdcc50fb4726e9427036f8578cb0",
+    "id": "MEM-PILOT",
+    "next": "İzole iş dalında sentetik devir fişi",
+    "owner": "dexter",
+    "paths": [
+      "docs/memory-pilot.md"
+    ],
+    "remote": "d6de1685699dbdcc50fb4726e9427036f8578cb0",
+    "rev": 3,
+    "reviewer": null,
+    "state": "REVIEW",
+    "title": "Merkez pilotu"
+  },
+  "run": true,
+  "utc": "2026-12-28T00:07:46.982080+00:00"
+}

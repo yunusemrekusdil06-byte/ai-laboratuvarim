@@ -1,0 +1,11 @@
+{
+  "failed": 0,
+  "note": "Verified d6de1685699dbdcc50fb4726e9427036f8578cb0",
+  "passed": 1,
+  "sha": "d6de1685699dbdcc50fb4726e9427036f8578cb0",
+  "skipped": 0,
+  "steps": [
+    "independent_sha_and_gate_verify"
+  ],
+  "task": "MEM-PILOT"
+}
