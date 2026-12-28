@@ -72,7 +72,7 @@
 
   /* ── 2. DRAWER & PANEL MUTUAL EXCLUSION (Mobile: 1 panel at a time) ───── */
   function isMobileView() {
-    return window.innerWidth < 768;
+    return window.innerWidth < 1024;
   }
 
   function renderLeftDrawer(open) {
@@ -80,6 +80,8 @@
     const bd = document.getElementById("sidebarBackdrop");
     if (!sb) return;
     sb.classList.toggle("gb-drawer-open", open);
+    sb.inert = !open;
+    sb.setAttribute("aria-hidden", String(!open));
     if (bd) bd.classList.toggle("hidden", !open);
     document.getElementById("gbHamburgerBtn")?.setAttribute("aria-expanded", String(open));
   }
@@ -163,10 +165,11 @@
     const auth = window.__gbAuthMe;
     if (auth && auth.authenticated) {
       // Logged-in user manages account inside Settings — NEVER show name in top-right!
-      host.innerHTML = "";
+      if (host.firstChild) host.replaceChildren();
       host.style.display = "none";
     } else {
       host.style.display = "flex";
+      if (host.querySelector("#gbHeaderSignInBtn")) return;
       host.innerHTML = `
         <button id="gbHeaderSignInBtn" type="button"
           style="padding:7px 14px;border-radius:999px;background:var(--gb-cta-bg);color:var(--gb-cta-text);font-size:12px;font-weight:600;border:none;cursor:pointer;white-space:nowrap;">
@@ -984,12 +987,8 @@
     const inner = document.getElementById("messagesInner");
     if (inner && (!window.state || !window.state.messages || !window.state.messages.length)) {
       if (!inner.querySelector(".gb-welcome-v4")) {
-        inner.innerHTML = `
-          <div class="gb-welcome-v4 gb-no-select select-none">
-            <img src="/static/splash_assets/design01_g_emblem.webp" alt="Gökbörü G" class="d01-welcome-g" decoding="async" draggable="false" />
-            <h1 id="welcomeGreeting" class="gb-welcome-heading-v4">Bugün ne yapıyoruz?</h1>
-          </div>
-        `;
+        // The actual chat renderer owns both empty and populated states.
+        if (typeof window.renderWelcomeOrMessages === "function") window.renderWelcomeOrMessages();
       }
     }
     const composerWrap = document.getElementById("composerBox")?.parentElement;
@@ -1050,18 +1049,6 @@
     renderLeftDrawer(false);
     patchWelcomeAndFooter();
 
-    // Guard #messagesInner so legacy scripts cannot overwrite the real 76353 welcome logo
-    const mInner = document.getElementById("messagesInner");
-    if (mInner && typeof MutationObserver !== "undefined") {
-      const obs = new MutationObserver(() => {
-        if ((!window.state || !window.state.messages || !window.state.messages.length) && !mInner.querySelector(".gb-welcome-v4")) {
-          patchWelcomeAndFooter();
-        }
-      });
-      obs.observe(mInner, { childList: true, subtree: false });
-    }
-
-
     // ── Separate Academic Workspace Dialog (independent of Dev Panel) ────────
     const academicTabs = [
       { id: "notes", label: "Notlar", adminOnly: false },
@@ -1077,12 +1064,7 @@
     let activeAcademicTab = "notes";
 
     function isAcademicAdmin() {
-      try {
-        if (typeof window.getActiveProfileMeta === "function") {
-          return Boolean(window.getActiveProfileMeta().is_admin);
-        }
-      } catch (_) {}
-      return false;
+      return isVerifiedAdmin();
     }
 
     function canViewAcademicTab(tab) {
@@ -1238,6 +1220,7 @@
     window.openSettingsModal = () => openSettingsV4("root");
     window.GbGlassV4 = {
       applyTheme: applyThemeV4,
+      isVerifiedAdmin,
       openSettings: openSettingsV4,
       openNotebooks: openNotebooksV4,
       openAcademicWorkspace,

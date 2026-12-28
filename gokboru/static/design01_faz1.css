@@ -1,25 +1,21 @@
-/* ==========================================================================
-   Gökbörü AI — DESIGN-01 Faz 1 (v2): Saf OLED + Tam Açık Tema Düzeltmesi
-   - html[data-theme="light"] tam destekli (header, sidebar, composer, welcome, KaTeX)
-   - #gbModeSwitcherV3 eski üst mod seçici kesin gizli
-   - Mobilde tek hamburger (#d01DesktopMenuBtn sadece >=1024px)
-   - Büyük, net kırpılmış metalik G amblemi (design01_g_emblem.webp)
-   ========================================================================== */
-
+/* DESIGN-01 reference shell: geometry, color and accessible responsive layout. */
 :root {
   --d01-bg: #000000;
-  --d01-sidebar: #070709;
-  --d01-surface: #121215;
+  --d01-sidebar: #09090b;
+  --d01-surface: #19191b;
   --d01-surface-hover: #1b1b20;
-  --d01-border: rgba(255, 255, 255, 0.09);
+  --d01-border: rgba(255, 255, 255, 0.15);
   --d01-border-strong: rgba(255, 255, 255, 0.16);
   --d01-text: #f4f4f5;
   --d01-text-muted: #9ca3af;
-  --d01-text-dim: #71717a;
-  --d01-glass: rgba(20, 20, 24, 0.92);
+  --d01-text-dim: #929298;
+  --d01-glass: rgba(33, 33, 35, 0.96);
+  --d01-header-height: 74px;
+  --d01-sidebar-width: 286px;
 }
 
 html[data-theme="light"],
+html.light,
 html.light-theme,
 body.light-theme {
   --d01-bg: #f6f4ee;
@@ -34,92 +30,120 @@ body.light-theme {
   --d01-glass: rgba(255, 255, 255, 0.96);
 }
 
-/* 1. Ana Zemin */
-body.d01-active {
-  background-color: var(--d01-bg) !important;
+/* Reference layout: a single global header above the sidebar and chat. */
+body.d01-active, body.d01-active #appRoot, body.d01-active main {
+  background: var(--d01-bg) !important;
   color: var(--d01-text) !important;
 }
 
-body.d01-active main {
-  background-color: var(--d01-bg) !important;
+body.d01-active #appRoot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--d01-header-height) minmax(0, 1fr);
+  grid-template-areas: "header" "chat";
 }
 
-/* Açık temada KaTeX matematik ve mesaj metinleri kesin koyu renk */
-html[data-theme="light"] body.d01-active .katex,
-html[data-theme="light"] body.d01-active .katex *,
-html[data-theme="light"] body.d01-active .markdown-body,
-html[data-theme="light"] body.d01-active .markdown-body * {
-  color: #111827;
+body.d01-active #appRoot > main {
+  grid-area: chat;
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0;
+  min-width: 0;
 }
 
-/* 2. Temiz Üst Bar */
-body.d01-active header {
+body.d01-active #neuralMeshCanvas { display: none; }
+
+body.d01-active #appRoot > header {
+  grid-area: header;
+  width: 100%;
   background: var(--d01-bg) !important;
   border-bottom: 1px solid var(--d01-border) !important;
   backdrop-filter: none !important;
-  height: 56px !important;
-  padding: 0 16px !important;
+  height: var(--d01-header-height) !important;
+  padding: 0 26px !important;
+  color: var(--d01-text) !important;
 }
-
-/* Eski üst bar mod/katman/nokta kalabalıklarını kesin gizle */
+body.d01-active #appRoot > header > div:last-child { gap: 12px; }
+body.d01-active #appRoot > header button:not(#gbHeaderSignInBtn) {
+  min-height: 40px;
+  border: 1px solid var(--d01-border) !important;
+  background: var(--d01-surface) !important;
+  color: var(--d01-text) !important;
+  border-radius: 11px;
+  font-size: 15px;
+  padding: 0 14px;
+}
+body.d01-active #appRoot > header button:not(#gbHeaderSignInBtn) svg { color: currentColor !important; }
+body.d01-active #appRoot > header button:not(#gbHeaderSignInBtn):hover { background: var(--d01-surface-hover) !important; }
+body.d01-active #appRoot > header #gbHamburgerBtn {
+  width: 36px;
+  height: 40px;
+  padding: 0;
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--d01-text-muted) !important;
+}
+body.d01-active #gbHeaderSignInBtn {
+  min-height: 40px;
+  padding: 0 14px !important;
+  border-radius: 10px !important;
+  font-size: 15px !important;
+  background: var(--d01-text) !important;
+  color: var(--d01-bg) !important;
+}
 body.d01-active #gbModeSwitcherV3,
 body.d01-active #gbModeSwitcherWrapV3,
 body.d01-active .gb-mode-switcher-v3,
 body.d01-active #activeNotebookPill,
-body.d01-active #healthDot {
-  display: none !important;
-}
+body.d01-active #healthDot { display: none !important; }
 
-.d01-brand-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  text-decoration: none;
-  padding: 4px 2px;
-  cursor: pointer;
-}
+.d01-brand-link { display: flex; align-items: center; text-decoration: none; flex-shrink: 0; }
+.d01-brand-logo { width: 136px; height: 60px; display: block; object-fit: contain; }
 
-.d01-brand-logo {
-  height: 24px;
-  width: auto;
-  display: block;
-  object-fit: contain;
-}
-
-.d01-header-menu-btn {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  color: var(--d01-text-muted);
-  background: transparent;
-  border: 1px solid transparent;
-  cursor: pointer;
-}
-
-@media (min-width: 1024px) {
-  .d01-header-menu-btn {
-    display: inline-flex;
-  }
-}
-
-.d01-header-menu-btn:hover {
-  color: var(--d01-text);
-  background: var(--d01-surface);
-}
-
-html[data-theme="light"] body.d01-active header button {
-  color: var(--d01-text) !important;
-}
+html[data-theme="light"] body.d01-active .katex,
+html[data-theme="light"] body.d01-active .katex *,
+html[data-theme="light"] body.d01-active .markdown-body { color: #111827 !important; }
 
 /* 3. Temiz Sol Menü */
 body.d01-active #sidebar {
   background: var(--d01-sidebar) !important;
+  border: 0 !important;
   border-right: 1px solid var(--d01-border) !important;
-  width: 256px !important;
   color: var(--d01-text) !important;
+  inset: var(--d01-header-height) auto 0 0 !important;
+  width: min(310px, 88vw) !important;
+  max-width: 88vw !important;
+  height: calc(100dvh - var(--d01-header-height)) !important;
+  max-height: calc(100dvh - var(--d01-header-height)) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+body.d01-active #sidebarBackdrop {
+  top: var(--d01-header-height);
+  background: rgba(0,0,0,.36) !important;
+}
+body.d01-active #workspaceDrawer {
+  top: var(--d01-header-height) !important;
+  height: calc(100dvh - var(--d01-header-height)) !important;
+}
+@media (min-width: 1024px) {
+  body.d01-active #appRoot:has(#sidebar.gb-drawer-open) {
+    grid-template-columns: var(--d01-sidebar-width) minmax(0, 1fr);
+    grid-template-areas: "header header" "sidebar chat";
+  }
+  body.d01-active #sidebar {
+    grid-area: sidebar;
+    position: static !important;
+    inset: auto !important;
+    width: var(--d01-sidebar-width) !important;
+    max-width: var(--d01-sidebar-width) !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    transform: none !important;
+    display: none !important;
+  }
+  body.d01-active #sidebar.gb-drawer-open { display: flex !important; }
+  body.d01-active #sidebarBackdrop { display: none !important; }
 }
 
 .d01-sb-shell {
@@ -127,7 +151,7 @@ body.d01-active #sidebar {
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  padding: 12px 12px 10px;
+  padding: 24px 18px 12px;
 }
 
 .d01-sb-search-box {
@@ -140,21 +164,21 @@ body.d01-active #sidebar {
   left: 11px;
   top: 50%;
   transform: translateY(-50%);
-  width: 15px;
-  height: 15px;
+  width: 20px;
+  height: 20px;
   color: var(--d01-text-dim);
   pointer-events: none;
 }
 
 .d01-sb-search-box input {
   width: 100%;
-  height: 36px;
-  padding: 0 12px 0 34px !important;
+  height: 40px;
+  padding: 0 12px 0 38px !important;
   border-radius: 10px !important;
   background: var(--d01-surface) !important;
   border: 1px solid var(--d01-border) !important;
   color: var(--d01-text) !important;
-  font-size: 13px !important;
+  font-size: 16px !important;
   outline: none !important;
 }
 
@@ -184,9 +208,10 @@ body.d01-active #sidebar {
   justify-content: space-between;
   gap: 10px;
   width: 100%;
-  padding: 9px 10px;
+  padding: 10px 10px;
+  min-height: 42px;
   border-radius: 10px;
-  font-size: 13.5px;
+  font-size: 16px;
   font-weight: 450;
   color: var(--d01-text) !important;
   text-decoration: none;
@@ -214,8 +239,8 @@ body.d01-active #sidebar {
 }
 
 .d01-sb-item-left svg {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   color: var(--d01-text-muted);
   flex-shrink: 0;
 }
@@ -231,9 +256,9 @@ body.d01-active #sidebar {
 }
 
 .d01-sb-section-label {
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-size: 13px;
+  font-weight: 450;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--d01-text-dim);
   padding: 2px 10px 6px;
@@ -251,6 +276,10 @@ body.d01-active #sidebar {
   gap: 2px;
 }
 
+body.d01-active #chatList { padding: 0 !important; }
+body.d01-active #chatList .gb-chat-row { min-height: 42px; gap: 8px; }
+body.d01-active #chatList .gb-chat-row > span { font-size: 15px; }
+.d01-chat-glyph { width: 20px; height: 20px; flex-shrink: 0; color: var(--d01-text-muted); }
 body.d01-active #chatList button,
 body.d01-active #chatList span {
   color: var(--d01-text) !important;
@@ -263,47 +292,55 @@ body.d01-active #chatList span {
   flex-shrink: 0;
 }
 
-/* 4. Orta Karşılama Ekranı (Büyük Metalik G + "Bugün ne yapıyoruz?") */
+/* Empty state, aligned within the chat column rather than the viewport. */
+body.d01-active #messagesContainer:has(.gb-welcome-v4) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-block: 0;
+}
+body.d01-active #messagesInner:has(.gb-welcome-v4) { width: 100%; }
 body.d01-active .gb-welcome-v4 {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-  text-align: center !important;
-  min-height: 44vh;
-  padding: 24px 16px 12px !important;
-  gap: 18px !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 0;
+  padding: 0 12px !important;
+  gap: 38px;
+  max-width: none;
+  transform: translateY(32px);
 }
-
-body.d01-active .gb-welcome-logo-v4 {
-  display: none !important;
-}
-
 body.d01-active .d01-welcome-g {
-  width: 112px;
-  height: 112px;
+  /* Original transparent artwork has 95px margins inside its 512px canvas. */
+  width: 260px;
+  height: 260px;
+  margin: -48px;
   object-fit: contain;
   display: block;
-  filter: drop-shadow(0 10px 28px rgba(148, 163, 184, 0.25));
   user-select: none;
   -webkit-user-drag: none;
 }
-
 body.d01-active .gb-welcome-heading-v4 {
-  font-size: clamp(24px, 3.4vw, 34px) !important;
+  font-size: clamp(28px, 3vw, 40px) !important;
   font-weight: 500 !important;
-  letter-spacing: -0.02em !important;
+  letter-spacing: -.025em;
   color: var(--d01-text) !important;
   margin: 0 !important;
   line-height: 1.2 !important;
 }
 
+.d01-composer-region { padding: 8px 20px 14px !important; background: var(--d01-bg) !important; }
+body.d01-active .d01-composer-host { max-width: 760px; width: 100%; margin: 0 auto; }
+
 /* 5. Alt Mesaj Kutusu (2 Satırlı Composer — Koyu & Açık Tema Uyumlu) */
 body.d01-active #composerBox {
-  background: var(--d01-surface) !important;
+  background: var(--d01-composer, #202022) !important;
+  min-height: 116px;
   border: 1px solid var(--d01-border-strong) !important;
   border-radius: 22px !important;
-  padding: 12px 14px 10px !important;
+  padding: 16px 14px 12px !important;
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.28) !important;
 }
 
@@ -318,7 +355,7 @@ body.d01-active #messageInput {
   width: 100% !important;
   min-height: 36px !important;
   padding: 4px 4px 2px !important;
-  font-size: 15px !important;
+  font-size: 18px !important;
   color: var(--d01-text) !important;
 }
 
@@ -428,10 +465,10 @@ html[data-theme="light"] body.d01-active #sendBtn {
 
 /* 6. 5 Satırlık Dikey Şeffaf Cam '+' Menüsü */
 body.d01-active #plusPopoverMenu.d01-plus-glass {
-  width: 196px !important;
-  min-width: 184px !important;
+  width: 164px !important;
+  min-width: 164px !important;
   max-width: calc(100vw - 2rem) !important;
-  padding: 6px !important;
+  padding: 0 !important;
   border-radius: 16px !important;
   background: var(--d01-glass) !important;
   border: 1px solid var(--d01-border-strong) !important;
@@ -439,8 +476,9 @@ body.d01-active #plusPopoverMenu.d01-plus-glass {
   backdrop-filter: blur(24px) saturate(140%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(140%) !important;
   overflow: hidden !important;
-  bottom: calc(100% + 10px) !important;
-  left: 0 !important;
+  bottom: calc(100% - 10px) !important;
+  left: 5px !important;
+  margin: 0 !important;
 }
 
 .d01-plus-row {
@@ -448,12 +486,14 @@ body.d01-active #plusPopoverMenu.d01-plus-glass {
   align-items: center;
   gap: 11px;
   width: 100%;
-  padding: 10px 12px;
-  border-radius: 10px;
+  padding: 12px 14px;
+  min-height: 49px;
+  margin: 0 !important;
+  border-radius: 0;
   background: transparent;
   border: none;
   color: var(--d01-text) !important;
-  font-size: 13.5px;
+  font-size: 16px;
   font-weight: 450;
   text-align: left;
   cursor: pointer;
@@ -478,20 +518,97 @@ body.d01-active #plusPopoverMenu.d01-plus-glass {
   flex-shrink: 0;
 }
 
-/* Tek Telif Satırı (glass_ui_v4'ün #gbMainFooterV4'ü tek kalır) */
-#gbMainFooterV4 {
+/* One footer, owned by V4. */
+body.d01-active #gbMainFooterV4 {
   color: var(--d01-text-dim) !important;
+  font-size: 13px;
+  padding: 18px 4px 4px;
+}
+html[data-theme="light"] body.d01-active { --d01-composer: #fff; }
+body.d01-active :is(button, a, input, textarea):focus-visible {
+  outline: 2px solid var(--d01-text-muted) !important;
+  outline-offset: 2px;
+}
+@media (max-width: 1023px) {
+  body.d01-active { --d01-header-height: 62px; }
+  body.d01-active #appRoot > header { padding: 0 14px !important; }
+  body.d01-active #appRoot > header > div:last-child { gap: 6px; }
+  .d01-brand-logo { width: 108px; height: 48px; }
+  body.d01-active .gb-welcome-v4 { gap: 24px; transform: none; }
+  body.d01-active .d01-welcome-g { width: 190px; height: 190px; margin: -35px; }
+  body.d01-active #composerBox { min-height: 106px; }
+  body.d01-active .d01-sb-item { min-height: 44px; }
+  body.d01-active #gbMainFooterV4 { padding-top: 12px; font-size: 11px; }
+}
+@media (max-width: 600px) {
+  body.d01-active #appRoot > header { padding: 0 8px !important; gap: 4px; }
+  body.d01-active #appRoot > header > div:last-child { gap: 4px; }
+  .d01-brand-logo { width: 86px; height: 45px; }
+  body.d01-active #appRoot > header button:not(#gbHeaderSignInBtn) { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+  body.d01-active #gbHeaderSignInBtn { min-height: 44px; font-size: 11px !important; padding: 0 8px !important; }
+  body.d01-active .d01-composer-region { padding: 6px 12px max(8px, env(safe-area-inset-bottom)) !important; }
+  body.d01-active #composerBox { padding: 10px 10px 8px !important; }
+  body.d01-active #messageInput { font-size: 16px !important; }
+  body.d01-active :is(#uploadBtn, #micBtn, #sendBtn) { width: 44px !important; height: 44px !important; }
+  body.d01-active .d01-composer-left #tierMenuTrigger { height: 44px !important; }
+  body.d01-active #gbMainFooterV4 { font-size: 10px; }
+}
+@media (max-width: 360px) {
+  body.d01-active #appRoot > header > div:last-child { gap: 2px; }
+  .d01-brand-logo { width: 64px; }
+}
+@media (max-height: 480px) {
+  body.d01-active .gb-welcome-v4 { gap: 8px; transform: none; }
+  body.d01-active .d01-welcome-g { width: 102px; height: 102px; margin: -19px; }
+  body.d01-active .gb-welcome-heading-v4 { font-size: 22px !important; }
+}
+html[data-gb-device="pwa-app"] body.d01-active {
+  --d01-header-height: calc(62px + env(safe-area-inset-top, 0px));
 }
 
-@media (max-width: 1023px) {
-  body.d01-active header {
-    padding: 0 12px !important;
+@media (min-width: 1024px) {
+  body.d01-active .gb-welcome-v4 { transform: translateY(48px); }
+  body.d01-active #appRoot > header button[onclick*="openFeedbackModal"] svg,
+  body.d01-active #appRoot > header button[onclick*="startNewChat"] svg { display: none; }
+}
+body.d01-active #appRoot > header #gbHamburgerBtn {
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+}
+body.d01-active #gbHamburgerBtn svg { width: 24px; height: 24px; flex-shrink: 0; }
+body.d01-active #appRoot > header #gbDevPanelToggleBtn {
+  width: 40px;
+  padding: 0 !important;
+  justify-content: center;
+}
+@media (hover: hover) and (pointer: fine) {
+  body.d01-active #chatList .gb-chat-row { position: relative; }
+  body.d01-active #chatList .gb-row-action {
+    position: absolute;
+    right: 36px;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--d01-sidebar);
   }
-  .d01-brand-logo {
-    height: 22px;
-  }
-  body.d01-active .d01-welcome-g {
-    width: 96px;
-    height: 96px;
+  body.d01-active #chatList .gb-row-action:last-child { right: 4px; }
+  body.d01-active #chatList .gb-chat-row:is(:hover, :focus-within) { padding-right: 70px; }
+  body.d01-active #chatList .gb-chat-row:is(:hover, :focus-within) .gb-row-action {
+    opacity: 1;
+    pointer-events: auto;
   }
 }
+@media (max-width: 600px) {
+  body.d01-active #appRoot > header button[onclick*="openFeedbackModal"] {
+    display: inline-flex !important;
+  }
+  body.d01-active #appRoot > header #gbDevPanelToggleBtn { width: 44px; }
+  body.d01-active #appRoot > header > div:last-child { gap: 2px; }
+  body.d01-active #appRoot > header button[onclick*="openFeedbackModal"] svg { width: 18px; height: 18px; }
+}
+@media (max-width: 360px) {
+  /* At 320px, feedback remains available inside the sidebar. */
+  body.d01-active #appRoot > header button[onclick*="openFeedbackModal"] { display: none !important; }
+}
+.d01-sb-feedback { display: none; }
+@media (max-width: 360px) { .d01-sb-feedback { display: flex; } }

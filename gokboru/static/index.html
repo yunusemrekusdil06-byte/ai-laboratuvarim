@@ -120,8 +120,8 @@
   <link rel="stylesheet" href="/static/design_tokens_v2.css?v=1" />
   <link rel="stylesheet" href="/static/flagship_ui_v2.css?v=1" />
   <link rel="stylesheet" href="/static/oled_corporate_v3.css?v=1" />
-  <link rel="stylesheet" href="/static/glass_v4.css?v=49" />
-  <link rel="stylesheet" href="/static/design01_faz1.css?v=2" />
+  <link rel="stylesheet" href="/static/glass_v4.css?v=50" />
+  <link rel="stylesheet" href="/static/design01_faz1.css?v=3" />
 </head>
 <body class="bg-obsidian text-zinc-100 font-sans antialiased h-[100dvh] w-full overflow-hidden selection:bg-sky-400/30 selection:text-sky-100">
 
@@ -2430,6 +2430,7 @@
         const isActive = state.activeChatId === c.id;
         return `
           <div role="button" tabindex="0" data-chat-row="${c.id}" onclick="openChat(${c.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openChat(${c.id});}" class="gb-chat-row group flex items-center gap-1 rounded-xl px-2.5 py-1.5 ${isActive ? 'gb-chat-row-active text-zinc-100' : 'text-zinc-400 hover:bg-surface'}">
+            <svg class="d01-chat-glyph" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 11.5a8 8 0 0 1-8.5 8A9 9 0 0 1 8 18l-4 2 1.6-4A8 8 0 1 1 20 11.5Z"/></svg>
             <span class="flex-1 flex items-center gap-1.5 text-left text-[12.5px] truncate min-w-0 py-0.5">
               ${busy ? '<span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse shrink-0" title="Yanıt yazılıyor"></span>' : (state.unreadChats.has(c.id) ? '<span class="w-2 h-2 rounded-full bg-sky-400 shrink-0" title="Okunmamış yanıt"></span>' : '')}
               ${c.parent_chat_id ? '<span class="text-purple-400">⑂</span>' : ''}
@@ -2454,7 +2455,7 @@
       renderAttachedDocs();
       renderWelcomeOrMessages();
       updateSendButtonUI();
-      toggleSidebar(false);
+      if (window.innerWidth < 1024) toggleSidebar(false);
       restoreChatDraft(null);
       document.getElementById('messageInput')?.focus();
     }
@@ -2469,7 +2470,7 @@
         state.editingMessageIdx = null;
         restoreChatDraft(chatId);
         renderChats();
-        toggleSidebar(false);
+        if (window.innerWidth < 1024) toggleSidebar(false);
         const d = await apiFetch(`/api/chats/${chatId}/messages?profile_id=${encodeURIComponent(state.activeProfileId)}`);
         if (state.activeChatId !== chatId || state._chatLoadSeq !== loadSeq) return;
         state.messages = d.messages || [];
@@ -2495,7 +2496,7 @@
         const activeCtx = state.activeStreams.get(chatId);
         if (activeCtx && !activeCtx.streamEnded) paintLiveStreamForChat(chatId);
         updateSendButtonUI();
-        toggleSidebar(false);
+        if (window.innerWidth < 1024) toggleSidebar(false);
         scrollToBottom(false, true);
       } catch (err) {
         showToast(err.message, 'error');
@@ -2811,15 +2812,9 @@
       const inner = document.getElementById('messagesInner');
       if (!inner) return;
       if (!state.messages.length) {
-        const meta = getActiveProfileMeta();
-        const h = new Date().getHours();
-        const greet = h >= 5 && h < 12 ? 'Günaydın' : (h < 18 ? 'İyi günler' : (h < 22 ? 'İyi akşamlar' : 'İyi geceler'));
-        const v4Greeting = (window.__gbAuthMe && window.__gbAuthMe.authenticated)
-          ? (escapeHtml(greet) + ' ' + escapeHtml(meta.greeting_name))
-          : 'Hemen başlayalım';
         inner.innerHTML = `
           <div class="gb-welcome-v4 gb-no-select select-none">
-            <img src="/static/splash_assets/design01_g_emblem.webp" alt="Gökbörü G" class="d01-welcome-g" decoding="async" draggable="false" />
+            <img src="/static/splash_assets/gokboru_shape_transparent.webp" alt="Gökbörü G" class="d01-welcome-g" decoding="async" draggable="false" />
             <h1 id="welcomeGreeting" class="gb-welcome-heading-v4">Bugün ne yapıyoruz?</h1>
           </div>`;
         return;
@@ -3853,9 +3848,9 @@
   <script src="/static/dual_panel_v3.js?v=2"></script>
   <script src="/static/settings_customize_v3.js?v=2"></script>
   <script src="/static/studio.js?v=1"></script>
-  <script src="/static/glass_ui_v4.js?v=49"></script>
+  <script src="/static/glass_ui_v4.js?v=50"></script>
   <script src="/static/canvas_cards_v4.js?v=46"></script>
-  <script src="/static/design01_faz1.js?v=2"></script>
+  <script src="/static/design01_faz1.js?v=3"></script>
 
   <!-- Dalga 3 (H3.4): Gerçek getUserMedia Yarım Ekran Kamera Modalı -->
   <div id="gbCameraSheet" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end justify-center p-2 sm:p-4 gb-no-select">

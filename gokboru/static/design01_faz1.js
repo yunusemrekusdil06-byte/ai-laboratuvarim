@@ -1,16 +1,6 @@
-/* ==========================================================================
-   Gökbörü AI — DESIGN-01 Faz 1 (v2): Saf OLED + Tam Açık Tema Kontrolcüsü
-   - Tek telif satırı (#gbMainFooterV4 varsa ikinci kez eklemez)
-   - data-theme="light" / "dark" logo ve tema senkronizasyonu
-   - Sıkı kırpılmış büyük metalik G amblemi (design01_g_emblem.webp)
-   - Tekil toast koruması (aynı uyarı üst üste 4 kez binmez)
-   ========================================================================== */
+/* Gökbörü DESIGN-01: reference shell; V4 owns drawer state and index owns welcome. */
 (function (global) {
   "use strict";
-
-  var COPYRIGHT_TEXT = "Yunus Emre Kuşdil \u00b7 \u00a9 2026 Gökbörü AI \u00b7 Tüm hakları saklıdır.";
-  var WELCOME_TITLE = "Bugün ne yapıyoruz?";
-  var EMBLEM_SRC = "/static/splash_assets/design01_g_emblem.webp";
 
   var SVG = {
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
@@ -55,8 +45,14 @@
     var active = mode || getActiveMode();
     var genelBtn = document.getElementById("d01ModeGenel");
     var devBtn = document.getElementById("d01ModeDev");
-    if (genelBtn) genelBtn.classList.toggle("is-active", active !== "gelistirme");
-    if (devBtn) devBtn.classList.toggle("is-active", active === "gelistirme");
+    if (genelBtn) {
+      genelBtn.classList.toggle("is-active", active !== "gelistirme");
+      genelBtn.setAttribute("aria-pressed", String(active !== "gelistirme"));
+    }
+    if (devBtn) {
+      devBtn.classList.toggle("is-active", active === "gelistirme");
+      devBtn.setAttribute("aria-pressed", String(active === "gelistirme"));
+    }
   }
 
   function setupCleanHeader() {
@@ -74,20 +70,16 @@
       leftGroup.appendChild(brand);
     }
 
+    // Move the existing V4 control, preserving its handler and aria-expanded.
     var rightGroup = header.lastElementChild;
-    if (rightGroup && !document.getElementById("d01DesktopMenuBtn")) {
-      var menuBtn = document.createElement("button");
-      menuBtn.id = "d01DesktopMenuBtn";
-      menuBtn.type = "button";
-      menuBtn.className = "d01-header-menu-btn";
-      menuBtn.title = "Menüyü Aç / Kapat";
-      menuBtn.setAttribute("aria-label", "Menüyü Aç / Kapat");
-      menuBtn.innerHTML = SVG.menu;
-      menuBtn.addEventListener("click", function () {
-        var sb = document.getElementById("sidebar");
-        if (sb) sb.classList.toggle("hidden");
-      });
-      rightGroup.appendChild(menuBtn);
+    var menuBtn = document.getElementById("gbHamburgerBtn");
+    if (rightGroup && menuBtn) rightGroup.appendChild(menuBtn);
+    var root = document.getElementById("appRoot");
+    if (root) root.insertBefore(header, root.firstChild);
+    var composer = document.getElementById("composerBox");
+    if (composer && composer.parentElement) {
+      composer.parentElement.classList.add("d01-composer-host");
+      composer.parentElement.parentElement.classList.add("d01-composer-region");
     }
   }
 
@@ -166,6 +158,9 @@
     var footer = document.createElement("div");
     footer.className = "d01-sb-footer";
     footer.innerHTML =
+      '<button type="button" class="d01-sb-item d01-sb-feedback" id="d01NavFeedback">' +
+        '<span class="d01-sb-item-left">' + SVG.doc + '<span>Bildir</span></span>' +
+      '</button>' +
       '<button type="button" class="d01-sb-item" id="d01NavSettings">' +
         '<span class="d01-sb-item-left">' + SVG.settings + '<span>Ayarlar</span></span>' +
       '</button>';
@@ -177,11 +172,22 @@
     var libBtn = document.getElementById("d01NavLibrary");
     if (libBtn) {
       libBtn.addEventListener("click", function () {
-        if (typeof global.toggleSidebar === "function") global.toggleSidebar(false);
-        if (typeof global.toggleWorkspace === "function") global.toggleWorkspace(true);
+        if (global.innerWidth < 1024) global.toggleSidebar(false);
+        // Until the report service enforces ownership, do not expose the
+        // shared report list through a new guest-facing shortcut.
+        if (global.GbGlassV4 && global.GbGlassV4.isVerifiedAdmin()) {
+          global.GbGlassV4.openAcademicWorkspace("reports");
+        } else if (typeof global.showToast === "function") {
+          global.showToast("Kişisel kitaplık, rapor erişim denetimi tamamlandığında açılacak.", "info");
+        }
       });
     }
 
+    var feedback = document.getElementById("d01NavFeedback");
+    if (feedback) feedback.onclick = function () {
+      global.toggleSidebar(false);
+      global.openFeedbackModal();
+    };
     var setBtn = document.getElementById("d01NavSettings");
     if (setBtn) {
       setBtn.addEventListener("click", function () {
@@ -216,7 +222,7 @@
 
   function setupFiveRowPlusMenu() {
     var menu = document.getElementById("plusPopoverMenu");
-    if (!menu) return;
+    if (!menu || menu.dataset.d01Plus === "1") return;
     menu.classList.add("d01-plus-glass");
     menu.setAttribute("data-d01-plus", "1");
 
@@ -225,7 +231,7 @@
       { id: "d01PlusCamera", label: "Kamera", icon: SVG.camera, action: function () { if (typeof global.openCameraSheet === "function") global.openCameraSheet(); } },
       { id: "d01PlusFiles", label: "Dosyalar", icon: SVG.folder, action: function () { if (typeof global.triggerFileUploadFromPlus === "function") global.triggerFileUploadFromPlus(); } },
       { id: "d01PlusDrive", label: "Drive", icon: SVG.drive, action: function () { if (typeof global.openGoogleDrivePicker === "function") global.openGoogleDrivePicker(); } },
-      { id: "d01PlusDoc", label: "Doküman", icon: SVG.doc, action: function () { if (typeof global.triggerFileUploadFromPlus === "function") global.triggerFileUploadFromPlus(); } }
+      { id: "d01PlusDoc", label: "Dokümanlar", icon: SVG.doc, action: function () { if (typeof global.triggerFileUploadFromPlus === "function") global.triggerFileUploadFromPlus(); } }
     ];
 
     menu.innerHTML = "";
@@ -277,28 +283,6 @@
     bar.appendChild(right);
     row.appendChild(bar);
 
-    // Çift telif satırını önle: #gbMainFooterV4 zaten varsa ikinci kez ekleme
-    var dup = document.getElementById("d01CopyrightLine");
-    if (dup) dup.remove();
-    if (box.parentNode && !document.getElementById("gbMainFooterV4")) {
-      var copy = document.createElement("div");
-      copy.id = "gbMainFooterV4";
-      copy.className = "gb-main-footer-v4";
-      copy.textContent = COPYRIGHT_TEXT;
-      box.parentNode.appendChild(copy);
-    }
-  }
-
-  function enforceWelcomeScreen() {
-    var welcome = document.querySelector(".gb-welcome-v4");
-    if (!welcome) return;
-    var existingG = welcome.querySelector(".d01-welcome-g");
-    var heading = welcome.querySelector("#welcomeGreeting");
-    if (existingG && existingG.getAttribute("src") === EMBLEM_SRC && heading && heading.textContent === WELCOME_TITLE) return;
-
-    welcome.innerHTML =
-      '<img src="' + EMBLEM_SRC + '" alt="Gökbörü G" class="d01-welcome-g" decoding="async" draggable="false" />' +
-      '<h1 id="welcomeGreeting" class="gb-welcome-heading-v4">' + WELCOME_TITLE + '</h1>';
   }
 
   function installToastDedupe() {
@@ -318,15 +302,7 @@
     global.showToast = wrapped;
   }
 
-  function observeWelcomeAndTheme() {
-    var target = document.getElementById("messagesInner") || document.body;
-    if (target && typeof MutationObserver !== "undefined") {
-      var obs = new MutationObserver(function () {
-        enforceWelcomeScreen();
-      });
-      obs.observe(target, { childList: true, subtree: true });
-    }
-
+  function observeTheme() {
     if (typeof MutationObserver !== "undefined") {
       var htmlObs = new MutationObserver(function () {
         var logo = document.querySelector(".d01-brand-logo");
@@ -337,15 +313,29 @@
   }
 
   function initDesign01Faz1() {
-    if (!document.body) return;
+    if (!document.body || document.body.classList.contains("d01-active")) return;
     document.body.classList.add("d01-active");
     setupCleanHeader();
     setupCleanSidebar();
     setupComposerAndTier();
     setupFiveRowPlusMenu();
-    enforceWelcomeScreen();
     installToastDedupe();
-    observeWelcomeAndTheme();
+    observeTheme();
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && global.innerWidth < 1024 &&
+          document.getElementById("sidebar").classList.contains("gb-drawer-open")) {
+        global.GbGlassV4.setLeftDrawerOpen(false);
+        document.getElementById("gbHamburgerBtn").focus();
+      }
+    });
+    // Desktop starts docked; a resize into compact view closes the overlay.
+    var desktop = global.matchMedia("(min-width: 1024px)");
+    if (global.GbGlassV4) {
+      global.GbGlassV4.setLeftDrawerOpen(desktop.matches);
+      desktop.addEventListener("change", function (e) {
+        global.GbGlassV4.setLeftDrawerOpen(e.matches);
+      });
+    }
   }
 
   function scheduleInit() {
@@ -359,9 +349,8 @@
   }
 
   global.GokboruDesign01Faz1 = {
-    version: "2.0.0",
+    version: "3.0.0",
     init: initDesign01Faz1,
-    enforceWelcomeScreen: enforceWelcomeScreen,
     setupFiveRowPlusMenu: setupFiveRowPlusMenu
   };
 

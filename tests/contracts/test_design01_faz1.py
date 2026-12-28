@@ -30,15 +30,15 @@ def test_design01_faz1_contract_elements_present() -> None:
     css_src = (STATIC / "design01_faz1.css").read_text(encoding="utf-8")
 
     # Cache busting & asset wiring
-    assert '/static/glass_v4.css?v=49' in html
-    assert '/static/glass_ui_v4.js?v=49' in html
-    assert '/static/design01_faz1.css?v=2' in html
-    assert '/static/design01_faz1.js?v=2' in html
+    assert '/static/glass_v4.css?v=50' in html
+    assert '/static/glass_ui_v4.js?v=50' in html
+    assert '/static/design01_faz1.css?v=3' in html
+    assert '/static/design01_faz1.js?v=3' in html
 
     # Welcome screen: single metallic G + "Bugün ne yapıyoruz?"
-    assert "/static/splash_assets/design01_g_emblem.webp" in html
+    assert "/static/splash_assets/gokboru_shape_transparent.webp" in html
     assert "Bugün ne yapıyoruz?" in html
-    assert "Bugün ne yapıyoruz?" in js_src
+    assert "Bugün ne yapıyoruz?" not in js_src
 
     # Clean sidebar navigation targets (separate pages for Faz 2)
     for target in ["/not-defteri", "/eklentiler", "/veri-ekonomi"]:
@@ -56,8 +56,8 @@ def test_design01_faz1_contract_elements_present() -> None:
     assert "tierMenuWrapper" in html
     assert "tierMenuWrapper" in js_src
     assert "--d01-bg: #000000" in css_src
-    assert "Yunus Emre Kuşdil" in js_src
+    assert "Yunus Emre Kuşdil" in (STATIC / "glass_ui_v4.js").read_text(encoding="utf-8")
 
     assert 'html[data-theme="light"]' in css_src
     assert "#gbModeSwitcherV3" in css_src
-    assert (STATIC / "splash_assets" / "design01_g_emblem.webp").is_file()
+    assert (STATIC / "splash_assets" / "gokboru_shape_transparent.webp").is_file()

@@ -1,0 +1,239 @@
+"""DESIGN-RESCUE-01: static gates plus reproducible real-page browser acceptance.
+
+Run the browser checks explicitly with:
+    python -m pip install playwright
+    python -m playwright install chromium firefox
+    python tests/contracts/test_design_rescue_ui.py /tmp/design-rescue
+The actual app HTML, scripts and styles are loaded; only API data and network are isolated.
+CHROMIUM_EXECUTABLE may point to an installed Chromium-compatible binary.
+"""
+from __future__ import annotations
+
+import json
+import mimetypes
+import os
+from pathlib import Path
+from urllib.parse import urlsplit
+
+STATIC = Path(__file__).resolve().parents[2] / "gokboru" / "static"
+
+
+def test_single_shell_state_and_original_emblem():
+    html = (STATIC / "index.html").read_text()
+    design = (STATIC / "design01_faz1.js").read_text()
+    glass = (STATIC / "glass_ui_v4.js").read_text()
+    assert html.count('id="welcomeGreeting"') == 1
+    assert "gokboru_shape_transparent.webp" in html
+    assert (STATIC / "splash_assets/gokboru_shape_transparent.webp").stat().st_size > 0
+    assert "design01_g_emblem.webp" not in html + design + glass
+    assert "d01DesktopMenuBtn" not in design + glass
+    assert 'rightGroup.appendChild(menuBtn)' in design
+    assert 'global.GbGlassV4.setLeftDrawerOpen(desktop.matches)' in design
+    assert 'sb.inert = !open' in glass
+    assert 'window.renderWelcomeOrMessages()' in glass
+    assert 'return isVerifiedAdmin();' in glass
+    assert design.count('label: "Dokümanlar"') == 1
+
+
+def test_responsive_shell_declares_reference_geometry():
+    css = (STATIC / "design01_faz1.css").read_text()
+    for rule in ('--d01-header-height: 74px', '--d01-sidebar-width: 286px',
+                 'max-width: 760px', 'grid-template-areas: "header header" "sidebar chat"',
+                 'width: 260px', 'height: 260px', 'width: 164px'):
+        assert rule in css
+
+
+CHATS = [{"id": i, "title": title, "created_at": "2026-12-28",
+          "updated_at": "2026-12-28", "is_pinned": False}
+         for i, title in enumerate(("Q1 Makro Analiz", "TCMB Enflasyon Özeti",
+                                    "Not Defteri Mimarisi"), 1)]
+
+
+def fixture_route(route):
+    url = urlsplit(route.request.url)
+    path = url.path
+    if url.hostname != "gokboru.test":
+        route.abort()
+        return
+    if path == "/":
+        file = STATIC / "index.html"
+    elif path.startswith("/static/"):
+        file = (STATIC / path.removeprefix("/static/")).resolve()
+        if not file.is_relative_to(STATIC):
+            route.abort()
+            return
+    elif path in ("/not-defteri", "/eklentiler", "/veri-ekonomi"):
+        file = STATIC / (path[1:].replace("-", "_") + ".html")
+    else:
+        data = {
+            "/api/health": {"status": "ok", "profiles": [{"id": "probe", "name": "Fixture",
+                            "is_admin": False, "has_pin": False}]},
+            "/auth/me": {"authenticated": False, "is_admin": False},
+            "/api/chats": {"chats": CHATS},
+            "/api/chats/1/messages": {
+                "messages": [{"id": 1, "role": "user", "content": "Deneme", "meta": {}},
+                             {"id": 2, "role": "assistant", "content": "## Örnek\n\nMatematik: $x^2$\n\n**Güvenli metin**", "meta": {}}],
+                "documents": []},
+            "/api/notebooks": {"notebooks": []},
+        }.get(path, {})
+        if path in ("/sw.js", "/manifest.json"):
+            route.fulfill(status=404, body="")
+        else:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(data))
+        return
+    route.fulfill(status=200, content_type=mimetypes.guess_type(str(file))[0] or "application/octet-stream",
+                  body=file.read_bytes()) if file.is_file() else route.fulfill(status=404, body="")
+
+
+def verify_real_page(browser, engine, width, height, theme, outdir):
+    from playwright.sync_api import expect
+
+    context = browser.new_context(viewport={"width": width, "height": height},
+                                  has_touch=width < 1024, service_workers="block")
+    page = context.new_page()
+    page.set_default_timeout(8000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    context.route("**/*", fixture_route)
+    page.add_init_script(f"""if (window === top) {{
+        localStorage.setItem('gb_theme_v4','{theme}');
+        localStorage.setItem('gokboru_profile_id','probe');
+        localStorage.setItem('gb_workspace_mode_v3','gelistirme');
+    }}""")
+    try:
+        page.goto("http://gokboru.test/", wait_until="load")
+        page.wait_for_function("window.GokboruDesign01Faz1 && window.GbGlassV4 && state.chats.length===3 && document.body.classList.contains('d01-active')")
+        page.evaluate("dismissSplash()")
+        page.wait_for_timeout(400)
+        desktop = width >= 1024
+        hammer = page.locator("#gbHamburgerBtn")
+        sidebar = page.locator("#sidebar")
+        composer = page.locator("#composerBox")
+        logo = page.locator(".d01-welcome-g")
+        expect(hammer).to_have_count(1)
+        expect(page.locator("#d01DesktopMenuBtn")).to_have_count(0)
+        expect(page.locator("#gbMainFooterV4")).to_have_count(1)
+        expect(page.locator("#welcomeGreeting")).to_have_text("Bugün ne yapıyoruz?")
+        expect(logo).to_have_attribute("src", "/static/splash_assets/gokboru_shape_transparent.webp")
+        assert logo.evaluate("(e) => e.complete && e.naturalWidth > 0")
+        expect(hammer).to_have_attribute("aria-expanded", str(desktop).lower())
+        assert page.locator("header").bounding_box()["height"] == (74 if desktop else 62)
+        box = composer.bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= width + 1
+        assert box["y"] + box["height"] <= height
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        if desktop:
+            assert abs(sidebar.bounding_box()["width"] - 286) < 1
+            if width == 1536:
+                assert abs(box["width"] - 760) < 1 and abs(box["x"] - 531) < 2
+        else:
+            controls = page.evaluate("""()=>Array.from(document.querySelectorAll(
+                'header button, #uploadBtn, #micBtn, #sendBtn'))
+                .filter(e=>e.getClientRects().length).map(e=>{
+                    const r=e.getBoundingClientRect();
+                    return {id:e.id,x:r.x,width:r.width,height:r.height};
+                })""")
+            for b in controls:
+                assert b["x"] >= -1 and b["x"] + b["width"] <= width + 1, b
+                if width <= 600:
+                    assert min(b["width"], b["height"]) >= 43.5, b
+        assert page.locator("header").evaluate("(e)=>getComputedStyle(e).backgroundColor") == ("rgb(0, 0, 0)" if theme == "dark" else "rgb(246, 244, 238)")
+        prefix = f"{engine}-{width}-{theme}"
+        page.screenshot(path=outdir / f"{prefix}.png")
+        # Click the real plus button, verify exact labels and file chooser.
+        page.locator("#uploadBtn").click()
+        menu = page.locator("#plusPopoverMenu")
+        expect(menu).to_be_visible()
+        assert menu.locator("button").all_inner_texts() == ["Fotoğraflar", "Kamera", "Dosyalar", "Drive", "Dokümanlar"]
+        mb = menu.bounding_box()
+        assert mb["x"] >= 0 and mb["y"] >= 0 and mb["x"] + mb["width"] <= width
+        page.screenshot(path=outdir / f"{prefix}-plus.png")
+        # Observe the real native input click without opening an OS modal.
+        page.evaluate("""() => {
+          document.getElementById('fileInput').addEventListener('click', e => {
+              window.__rescueFilePickerClicked = true; e.preventDefault();
+          }, {once:true});
+        }""")
+        page.locator("#d01PlusFiles").click()
+        assert page.evaluate("window.__rescueFilePickerClicked === true")
+        expect(menu).to_be_hidden()
+        print(f"{prefix}: plus and file input OK", flush=True)
+        # Drawer uses a single V4 state machine. Open/close and search actual chat rows.
+        hammer.click()
+        expect(hammer).to_have_attribute("aria-expanded", str(not desktop).lower())
+        if desktop:
+            expect(sidebar).to_be_hidden()
+            hammer.click()
+        expect(hammer).to_have_attribute("aria-expanded", "true")
+        page.wait_for_timeout(300)
+        assert sidebar.bounding_box()["x"] >= -1
+        search = page.locator("#chatSearchInput")
+        search.fill("Makro")
+        expect(page.locator("#chatList [data-chat-row]")).to_have_count(1)
+        search.fill("")
+        expect(page.locator("#chatList [data-chat-row]")).to_have_count(3)
+        page.locator("#chatList [data-chat-row='1']").click()
+        expect(page.locator("#messagesInner")).to_contain_text("Güvenli metin")
+        expect(page.locator("#welcomeGreeting")).to_have_count(0)
+        expect(hammer).to_have_attribute("aria-expanded", str(desktop).lower())
+        expect(page.locator("#gbMainFooterV4")).to_have_count(1)
+        page.locator('header button[onclick*="startNewChat"]').click()
+        expect(page.locator("#welcomeGreeting")).to_have_count(1)
+        expect(page.locator("#gbMainFooterV4")).to_have_count(1)
+        if not desktop:
+            hammer.click()
+            page.wait_for_timeout(300)
+            page.keyboard.press("Escape")
+            expect(hammer).to_have_attribute("aria-expanded", "false")
+        print(f"{prefix}: drawer and chat OK", flush=True)
+        # Responsive overlay panels never own simultaneous compact screen state.
+        if not desktop:
+            hammer.click()
+            page.wait_for_timeout(300)
+        page.locator("#d01ModeDev").click()
+        expect(page.locator("#gbDevPanelToggleBtn")).to_have_attribute("aria-expanded", "true")
+        if not desktop:
+            expect(hammer).to_have_attribute("aria-expanded", "false")
+        page.locator("#gbDevPanelToggleBtn").click()
+        if not desktop:
+            hammer.click()
+            page.wait_for_timeout(300)
+        page.locator("#d01ModeGenel").click()
+        expect(page.locator("#gbDevPanelToggleBtn")).to_be_hidden()
+        expect(page.locator("#d01ModeGenel")).to_have_attribute("aria-pressed", "true")
+        # No fabricated admin or shared report exposure to this guest fixture.
+        assert page.evaluate("!GbGlassV4.isVerifiedAdmin()")
+        assert page.evaluate("GbGlassV4.openAcademicWorkspace('selfcode') === false")
+        assert not errors, errors
+        return {"engine": engine, "viewport": [width, height], "theme": theme,
+                "header": [0, 0, width, 74 if desktop else 62], "composer": box,
+                "menu": mb, "errors": errors, "status": "pass"}
+    finally:
+        context.close()
+
+
+if __name__ == "__main__":
+    import sys
+    from playwright.sync_api import sync_playwright
+
+    dest = Path(sys.argv[1]).resolve()
+    dest.mkdir(parents=True, exist_ok=True)
+    results = []
+    with sync_playwright() as pw:
+        for engine in ("chromium", "firefox"):
+            options = {"headless": True}
+            if engine == "chromium":
+                options["args"] = ["--no-sandbox", "--disable-dev-shm-usage"]
+                if os.environ.get("CHROMIUM_EXECUTABLE"):
+                    options["executable_path"] = os.environ["CHROMIUM_EXECUTABLE"]
+            browser = getattr(pw, engine).launch(**options)
+            try:
+                for w, h in ((1536, 864), (768, 1024), (390, 844), (320, 640)):
+                    for theme in ("dark", "light"):
+                        result = verify_real_page(browser, engine, w, h, theme, dest)
+                        results.append(result)
+                        print(json.dumps(result, ensure_ascii=False), flush=True)
+            finally:
+                browser.close()
+    (dest / "results.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
+    print(f"REAL_PAGE_PASS {len(results)} contexts", flush=True)
