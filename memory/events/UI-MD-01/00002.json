@@ -1,0 +1,50 @@
+{
+  "action": "checkpoint",
+  "actor": "antigravity",
+  "after": {
+    "accept": "Liste, kod, tablo ve yeniden açma iki motorda belgeli",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": "review/work/UI-MD-01/antigravity-1",
+    "contracts": [
+      "markdown"
+    ],
+    "deps": [],
+    "generation": 1,
+    "green": "2dc1f8db9a2370e2bd1fd00cbdb66d813bd633f1",
+    "id": "UI-MD-01",
+    "next": "Qt ve Chromium ile aynı tabloyu karşılaştır",
+    "owner": "antigravity",
+    "paths": [
+      "tests/contracts/test_markdown_browser.py"
+    ],
+    "remote": "2dc1f8db9a2370e2bd1fd00cbdb66d813bd633f1",
+    "rev": 2,
+    "reviewer": null,
+    "state": "IN_PROGRESS",
+    "title": "Markdown tarayıcı karşılaştırması"
+  },
+  "before": {
+    "accept": "Liste, kod, tablo ve yeniden açma iki motorda belgeli",
+    "base": "0df3306548794d33252c79ded10511e785a3d43f",
+    "branch": "review/work/UI-MD-01/antigravity-1",
+    "contracts": [
+      "markdown"
+    ],
+    "deps": [],
+    "generation": 1,
+    "green": null,
+    "id": "UI-MD-01",
+    "next": "Qt ve Chromium ile aynı tabloyu karşılaştır",
+    "owner": "antigravity",
+    "paths": [
+      "tests/contracts/test_markdown_browser.py"
+    ],
+    "remote": null,
+    "rev": 1,
+    "reviewer": null,
+    "state": "CLAIMED",
+    "title": "Markdown tarayıcı karşılaştırması"
+  },
+  "run": true,
+  "utc": "2026-12-28T00:09:15.055981+00:00"
+}

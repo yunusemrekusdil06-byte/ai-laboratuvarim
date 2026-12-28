@@ -1,0 +1,17 @@
+{
+  "engines": [
+    "Node.js V8 VM",
+    "Headless Google Chrome"
+  ],
+  "failed": 0,
+  "note": "Real vendor/marked.min.js + vendor/purify.min.js, zero network, GOKBORU_TEST_MODE=1 GOKBORU_DB_GUARD=1",
+  "passed": 2,
+  "sha": "2dc1f8db9a2370e2bd1fd00cbdb66d813bd633f1",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest test_markdown_browser.py"
+  ],
+  "task": "UI-MD-01"
+}

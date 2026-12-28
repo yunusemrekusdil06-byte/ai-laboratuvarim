@@ -20,6 +20,6 @@
 | [RC4-STUDIO](memory/tasks/RC4-STUDIO.json) | VERIFIED / antigravity | Kurucu kabulü bekle |
 | [RC4-UI](memory/tasks/RC4-UI.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [RELEASE-01](memory/tasks/RELEASE-01.json) | BLOCKED / — | Önce APP-02, APP-03, APP-04, APP-05, APP-06 · Kurucu kararını bekle |
-| [UI-MD-01](memory/tasks/UI-MD-01.json) | READY / — | Qt ve Chromium ile aynı tabloyu karşılaştır |
+| [UI-MD-01](memory/tasks/UI-MD-01.json) | REVIEW / antigravity | Bağımsız kontrol |
 
 Kayıt zamanı ve işlem geçmişi görev dosyalarında. Eşitleme bekleyen yerel işlemler için merkez bilgisayarındaki git status ve git log kontrol edilir.

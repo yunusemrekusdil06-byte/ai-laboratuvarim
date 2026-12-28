@@ -17,4 +17,4 @@ Bir satır bir görevdir. Revizyon değişmişse önce yeniden oku.
 | [RC4-STUDIO](memory/tasks/RC4-STUDIO.json) | VERIFIED | antigravity | 6 | [c502dbbd](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/c502dbbdd22683ba0b460ab02a032f3c9c0ec26e) |
 | [RC4-UI](memory/tasks/RC4-UI.json) | INTERRUPTED | dexter | 3 | [df3d9e10](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/df3d9e10380560f010f7ca379bd388a01387a471) |
 | [RELEASE-01](memory/tasks/RELEASE-01.json) | BLOCKED | — | 0 | — |
-| [UI-MD-01](memory/tasks/UI-MD-01.json) | READY | — | 0 | — |
+| [UI-MD-01](memory/tasks/UI-MD-01.json) | REVIEW | antigravity | 3 | [2dc1f8db](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/2dc1f8db9a2370e2bd1fd00cbdb66d813bd633f1) |
