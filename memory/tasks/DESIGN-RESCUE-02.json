@@ -30,8 +30,8 @@
     "gokboru/engineering_ledger/events.jsonl"
   ],
   "remote": "c2772939cb58e90fb1bc92b33266b7435968b9b3",
-  "rev": 4,
+  "rev": 5,
   "reviewer": null,
-  "state": "IN_PROGRESS",
+  "state": "INTERRUPTED",
   "title": "DESIGN-01 çalışma alanları kurtarma"
 }
