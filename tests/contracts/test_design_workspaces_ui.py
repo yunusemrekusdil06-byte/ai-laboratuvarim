@@ -1,0 +1,125 @@
+"""Real three-page browser acceptance against isolated FastAPI endpoints.
+
+Run: python tests/contracts/test_design_workspaces_ui.py /tmp/workspaces
+Set CHROMIUM_EXECUTABLE for a non-default Chromium installation.
+"""
+import json
+import os
+import sys
+from pathlib import Path
+from urllib.parse import urlsplit
+
+ROOT=Path(__file__).resolve().parents[2]
+STATIC=ROOT/"gokboru"/"static"
+
+def test_workspace_shared_responsive_contract():
+    css=(STATIC/"design01_workspaces.css").read_text()
+    assert "18.75fr" in css and "52.5fr" in css and "25.9fr" in css
+    assert "data-pane=center" in css and "data-theme=light" in css
+    for name in ("not_defteri","eklentiler","veri_ekonomi"):
+        assert "design01_workspaces.js?v=2" in (STATIC/(name+".html")).read_text()
+    assert 'verification==="fixture"' in (STATIC/"eklentiler.js").read_text()
+    assert "AbortController" in (STATIC/"veri_ekonomi.js").read_text()
+
+def run(out):
+    from fastapi import FastAPI
+    from fastapi.staticfiles import StaticFiles
+    from fastapi.testclient import TestClient
+    from playwright.sync_api import sync_playwright
+    sys.path.insert(0,str(ROOT))
+    from gokboru.app.design01_routes import design01_router
+    os.environ["GOKBORU_TEST_MODE"]="1"
+    os.environ["GOKBORU_DB_GUARD"]="1"
+    app=FastAPI();app.include_router(design01_router);app.mount("/static",StaticFiles(directory=STATIC),name="static")
+    client=TestClient(app)
+    out.mkdir(parents=True,exist_ok=True)
+    fixture=[{"id":"fixture1","title":"Q1 Strateji ve Analiz Notları","category":"Strateji","tag":"#analiz","pinned":True,"updated":"2026-12-28T06:24:00Z","origin":"Örnek not","tasks":[{"text":"Pazar analiz raporunu tamamla (15 Ocak)","done":True},{"text":"Yönetim kuruluna sunum hazırla","done":False}],"body":"2026 yılı ilk çeyrek stratejik hedefleri doğrultusunda, yerel ve küresel pazar dinamiklerindeki değişimleri analiz etmek önceliğimizdir. Bu doğrultuda [[Makro Model]] entegrasyonu ile operasyonel verimlilik ve tahminleme yeteneklerimizi artırmayı hedefliyoruz.\n\nÖncelikli yatırım alanlarımız, veri altyapısının ölçeklenebilirliği ve gerçek zamanlı analiz kapasitelerinin genişletilmesini kapsamaktadır.\n\nMevcut altyapının ölçeklenebilirliği, veri işleme kapasitesi ve güvenlik protokolleri öncelikli başlıklar arasında yer almaktadır.","sources":["Örnek rapor","Örnek veri tablosu"]}]+[{"id":"fixture"+str(i),"title":title,"body":"","tasks":[],"category":"Notlar","tag":"#proje"} for i,title in enumerate(["Toplantılar","Araştırma","Haftalık Plan"],2)]
+    results=[]
+    def route(r):
+        req=r.request;u=urlsplit(req.url)
+        if u.hostname!="gokboru.test":r.abort();return
+        answer=client.request(req.method,u.path+("?" +u.query if u.query else ""),content=req.post_data_buffer,headers={"content-type":req.headers.get("content-type","application/json")})
+        r.fulfill(status=answer.status_code,body=answer.content,content_type=answer.headers.get("content-type","text/plain"))
+    with sync_playwright() as p:
+        for engine in ("chromium","firefox"):
+            opts={"headless":True}
+            if engine=="chromium" and os.getenv("CHROMIUM_EXECUTABLE"):opts.update(executable_path=os.environ["CHROMIUM_EXECUTABLE"],args=["--no-sandbox","--disable-dev-shm-usage"])
+            browser=getattr(p,engine).launch(**opts)
+            for w,h in [(1536,864),(1280,800),(800,1000),(390,844)]:
+                for theme in ("dark","light"):
+                    cx=browser.new_context(viewport={"width":w,"height":h})
+                    cx.route("**/*",route)
+                    cx.add_init_script("localStorage.setItem('gb_theme_v4',"+json.dumps(theme)+");if(!localStorage.getItem('gb_d01_notes_v1'))localStorage.setItem('gb_d01_notes_v1',"+json.dumps(json.dumps(fixture,ensure_ascii=False))+");")
+                    page=cx.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    for path,ready in [("not-defteri","#noteTitleInput"),("eklentiler",".ws-plugin-card"),("veri-ekonomi",".ws-kpi")]:
+                        page.goto("http://gokboru.test/"+path);page.locator(ready).first.wait_for(state="visible")
+                        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),(engine,w,path)
+                        assert page.evaluate("document.documentElement.dataset.theme")==theme
+                        if w==1536:
+                            boxes=page.locator(".ws-panel").evaluate_all("xs=>xs.map(e=>{const b=e.getBoundingClientRect();return [b.x,b.y,b.width,b.height]})")
+                            assert abs(boxes[0][0]-48)<2 and abs(boxes[0][1]-126)<2 and abs(boxes[0][2]-270)<10,boxes
+                        if engine=="chromium" and w in (1536,390):
+                            page.screenshot(path=str(out/f"{path}-{w}-{theme}.png"),full_page=True)
+                        if path=="not-defteri":
+                            page.locator("#noteBodyInput").fill("Mekanik test metni")
+                            assert "kaydedildi" in page.locator("#noteSaveStatus").inner_text()
+                            page.locator("#noteAddTaskBtn").click()
+                            page.locator("[data-task-text]").last.fill("Gerçek test görevi")
+                            page.locator("[data-task-check]").last.check()
+                            page.locator("#noteFocusBtn").click()
+                            assert page.locator("#noteGrid").evaluate("e=>e.classList.contains('is-focus')")
+                            page.locator("#noteFocusBtn").click()
+                            if w<=1000: page.locator('[data-pane-target="right"]').click()
+                            page.locator("#noteChatInput").fill("Özetle")
+                            page.locator("#noteChatForm button").click()
+                            page.wait_for_function("document.querySelector('#noteChatFeed').innerText.includes('Mekanik test metni')")
+                            if engine=="chromium" and w==1536 and theme=="dark":page.screenshot(path=str(out/"not-defteri-etkilesim.png"),full_page=True)
+                            page.reload()
+                            assert page.locator("#noteBodyInput").input_value()=="Mekanik test metni"
+                        elif path=="eklentiler":
+                            assert page.locator(".ws-plugin-card").count()==6
+                            page.locator('[data-toggle-id="github"]').click()
+                            assert page.locator('[data-toggle-id="github"]').get_attribute("aria-pressed")=="true"
+                            page.locator('[data-layout="list"]').click()
+                            assert page.locator("#plugCardGrid").evaluate("e=>e.classList.contains('is-list')")
+                            page.locator('[data-plugin-id="tcmb"]').click()
+                            page.locator("#plugTestConnBtn").click()
+                            page.wait_for_function("document.querySelector('#plugTestFeed').innerText.includes('gerçek bağlantı değil')")
+                            page.locator('[data-tab="settings"]').click()
+                            assert "sunucu izinlerini" in page.locator("#plugSettingsPane").inner_text()
+                        else:
+                            assert "Örnek" in page.locator("#econLiveText").inner_text()
+                            page.locator('[data-range="6A"]').click()
+                            page.wait_for_function("document.querySelectorAll('#econChartSvg text').length===3")
+                            if w<=1000:page.locator('[data-pane-target="left"]').click()
+                            page.locator('[data-source="indices"]').click()
+                            page.wait_for_function("document.querySelector('#econKpiGrid').innerText.includes('bağlı gösterge yok')")
+                            if w<=1000:page.locator('[data-pane-target="left"]').click()
+                            page.locator('[data-source="tr_macro"]').click()
+                            page.locator(".ws-kpi").first.wait_for()
+                            if w<=1000:page.locator('[data-pane-target="right"]').click()
+                            page.locator("#econExportNoteBtn").click()
+                            assert page.evaluate("JSON.parse(localStorage.getItem('gb_d01_notes_v1'))[0].body.includes('Örnek')")
+                            page.evaluate("window.print=()=>window.__printed=true")
+                            page.locator("#econExportPdfBtn").click()
+                            assert page.evaluate("window.__printed===true")
+                            if engine=="chromium" and w==1536 and theme=="dark":
+                                page.pdf(path=str(out/"economy-print.pdf"),format="A4",print_background=True)
+                                assert (out/"economy-print.pdf").read_bytes().startswith(b"%PDF")
+                        assert not errors,(engine,w,theme,path,errors)
+                        results.append([engine,w,h,theme,path])
+                        print(results[-1],flush=True)
+                    cx.close()
+            cold=browser.new_context(viewport={"width":1280,"height":800})
+            cold.route("**/*",route)
+            pg=cold.new_page();pg.goto("http://gokboru.test/not-defteri")
+            assert pg.locator("#noteTitleInput").input_value()=="Yeni Not"
+            assert not pg.locator("#noteBodyInput").input_value()
+            assert "Kaynak bağlı değil" in pg.locator("#noteSourceChips").inner_text()
+            cold.close()
+            browser.close()
+    (out/"results.json").write_text(json.dumps(results,ensure_ascii=False,indent=2))
+    print(f"WORKSPACE_BROWSER_OK, {len(results)} cases",flush=True)
+
+if __name__=="__main__":
+    run(Path(sys.argv[1]))

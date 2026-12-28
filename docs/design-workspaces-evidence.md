@@ -1,0 +1,9 @@
+# DESIGN-RESCUE-02 · çalışma alanı kabul adayı
+
+- Taban: 3c24145cea59319af9a63b529ec329811b1c98f6 (ana ekran kurtarma).
+- Kurucunun kendi Not Defteri, Eklentiler ve Veri ve Ekonomi referanslarından ortak 1536×864 çerçeve: 48 px dış boşluk, 58 px başlık, 20 px kolon aralığı, yaklaşık 270/756/373 px kolonlar. Mobilde üç erişilebilir panel sekmesi; ana ekranla aynı tema tercihi.
+- Gerçek ürün HTML/CSS/JS ve izole FastAPI çalışma alanı router'ı. Örnek notlar yalnız tarayıcı testinde eklenir; üretimde örnek not enjekte edilmez. Harici ulaşım testte engellenir, sağlayıcı ve Turso/model kabulü değildir.
+- Notlar: tarayıcıya kaydedilir; yazma hatası görünür, yeni not, görev düzenleme/silme, not bazında sohbet, kaynak listesi ve odak. Eski yerel notlar korunur. Hesap bazlı sunucu not defteri eşitlemesi kabul edilmemiştir.
+- Eklentiler: yerel tercih/anahtar yapılandırması/gerçek sağlayıcı cevabı ayrıldı; filtreler, iki görünüm, ayrıntı, ayar, test ve sohbete komut aktarımı. Güvenli özel eklenti/webhook sunucu kaydı kurulmadığı için özellik açıkça işlemsizdir.
+- Ekonomi: Time range seçiminde örnek alt kümeleri, kaynak filtresi, ayrı kaynak etiketi, stale yanıt izolasyonu ve bağlantı hatası. Desteklenmeyen seri boş gösterilir. En son tek gerçek ölçüm bütün ekranın canlı olduğu anlamına gelmez. Kural tabanlı özetleme/yanıt model çağrısı değildir. PDF tarayıcının yazdırma/PDF kaydetme işleviyle yerel alınır.
+- Mekanik tekrar: `python3 scripts/ast_guard.py`, `node --check` (tüm static JS), `GOKBORU_TEST_MODE=1 GOKBORU_DB_GUARD=1 python -m pytest tests/contracts/ -q --tb=short`. Ek gerçek tarayıcı testi: `python tests/contracts/test_design_workspaces_ui.py /tmp/workspaces` (Playwright Chromium + Firefox); 1536×864, 1280×800, 800×1000, 390×844; açık/koyu; 3 sayfa = 48 vaka. PNG ve yerel yazdırma PDF kanıtı üretilir. Kurucunun görsel kabulü, gerçek sunucu/Turso/model, gerçek EVDS/FRED/Tavily ve hesap izolasyonu henüz bekler. Canlı dal işlemi yok.

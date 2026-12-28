@@ -8,7 +8,10 @@
     selectedId: "tcmb",
     category: "Tümü",
     pill: "all",
-    query: ""
+    query: "",
+    status: "all",
+    connection: {},
+    histories: {}
   };
 
   var ICONS = {
@@ -39,7 +42,8 @@
   function saveEnabledMap() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.enabledMap));
-    } catch (_e) { /* noop */ }
+      return true;
+    } catch (_e) { return false; }
   }
 
   function isPluginEnabled(p) {
@@ -52,12 +56,14 @@
   function updateSummary() {
     var active = state.plugins.filter(isPluginEnabled).length;
     var el = document.getElementById("plugActiveSummary");
-    if (el) el.textContent = active + " Aktif · Bağlı";
+    if (el) el.textContent = active + " Aktif tercih · Yerel";
   }
 
   function getFilteredPlugins() {
     var q = state.query.trim().toLowerCase();
     return state.plugins.filter(function (p) {
+      if (state.status === "aktif" && !isPluginEnabled(p)) return false;
+      if (state.status === "pasif" && isPluginEnabled(p)) return false;
       if (state.category !== "Tümü" && p.category !== state.category) return false;
       if (state.pill === "aktif" && !isPluginEnabled(p)) return false;
       if (state.pill === "pasif" && isPluginEnabled(p)) return false;
@@ -75,7 +81,7 @@
       var on = isPluginEnabled(p);
       var sel = p.id === state.selectedId ? " is-selected" : "";
       return (
-        '<div class="ws-plugin-card' + sel + '" data-plugin-id="' + esc(p.id) + '">' +
+        '<div class="ws-plugin-card' + sel + '" data-plugin-id="' + esc(p.id) + '" tabindex="0" aria-label="' + esc(p.name) + ' detayları">' +
           '<div class="ws-plugin-top">' +
             '<span class="ws-plugin-icon">' + (ICONS[p.id] || ICONS.web) + '</span>' +
             '<span class="ws-handle-pill">' + esc(p.handle) + '</span>' +
@@ -83,12 +89,12 @@
           '<div style="font-size:15px;font-weight:600;">' + esc(p.name) + '</div>' +
           '<div style="font-size:12.5px;line-height:1.45;color:#9ca3af;flex:1;">' + esc(p.description) + '</div>' +
           '<div style="display:flex;align-items:center;justify-content:space-between;padding-top:6px;">' +
-            '<span style="font-size:11.5px;color:' + (p.configured ? "#34d399" : "#9ca3af") + ';">' + (p.configured ? "Bağlı" : "Hazır") + '</span>' +
-            '<button type="button" class="ws-toggle' + (on ? " is-on" : "") + '" data-toggle-id="' + esc(p.id) + '" aria-pressed="' + (on ? "true" : "false") + '" title="Aç / Kapat"></button>' +
+            '<span style="font-size:11.5px;color:' + "var(--ws-muted)" + ';">' + (state.connection[p.id] ? "Bağlantı doğrulandı" : p.verification === "internal" ? "Dahili kayıt" : p.configured ? "Yapılandırıldı" : "Anahtar eksik") + '</span>' +
+            '<button type="button" class="ws-toggle' + (on ? " is-on" : "") + '" data-toggle-id="' + esc(p.id) + '" aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + esc(p.name) + ' yerel tercih" title="Yerel tercih"></button>' +
           '</div>' +
         '</div>'
       );
-    }).join("");
+    }).join("") || "Eşleşen eklenti yok.";
     updateSummary();
   }
 
@@ -104,12 +110,12 @@
             '<span class="ws-plugin-icon">' + (ICONS[p.id] || ICONS.web) + '</span>' +
             '<div>' +
               '<div style="font-size:15px;font-weight:600;">' + esc(p.name) + '</div>' +
-              '<div style="font-size:12px;color:' + (on ? "#34d399" : "#9ca3af") + ';">' + (on ? "Bağlı · Aktif" : "Pasif") + '</div>' +
+              '<div style="font-size:12px;color:' + "var(--ws-muted)" + ';">' + (state.connection[p.id] ? "Bağlantı doğrulandı" : p.verification === "internal" ? "Dahili kayıt" : p.configured ? "Yapılandırıldı" : "Anahtar eksik") + (on ? " · Aktif tercih" : " · Pasif tercih") + '</div>' +
             '</div>' +
           '</div>' +
           '<span class="ws-handle-pill">' + esc(p.handle) + '</span>' +
         '</div>' +
-        '<div style="font-size:13px;line-height:1.5;color:#d4d4d8;">' + esc(p.detail) + '</div>';
+        '<div style="font-size:13px;line-height:1.5;color:#d4d4d8;">' + esc(p.detail) + " Bağlantı durumu ayrı test edilir." + '</div>';
     }
     var exEl = document.getElementById("plugExamples");
     if (exEl) {
@@ -119,50 +125,52 @@
     }
     var perm = document.getElementById("plugPermissionLine");
     if (perm) perm.textContent = p.permission || "";
+    document.getElementById("plugSettingsPane").textContent = (on ? "Yerel tercih: aktif" : "Yerel tercih: pasif") + ". Bu tercih sunucu izinlerini veya motor durumunu değiştirmez. " + (p.permission || "");
+    renderHistory(p.id);
     var inp = document.getElementById("plugQuickTestInput");
     if (inp) inp.placeholder = p.handle + " ile hızlı test et...";
     var tryBtn = document.getElementById("plugTryInChatBtn");
     if (tryBtn) tryBtn.setAttribute("href", "/?mention=" + encodeURIComponent(p.handle));
   }
 
-  function appendTestMsg(text, isUser) {
-    var feed = document.getElementById("plugTestFeed");
-    if (!feed) return;
-    var div = document.createElement("div");
-    div.className = "ws-bubble" + (isUser ? " is-user" : "");
-    div.textContent = text;
-    feed.appendChild(div);
-    feed.scrollTop = feed.scrollHeight;
+  function renderHistory(id) {
+    var feed=document.getElementById("plugTestFeed");
+    feed.replaceChildren();
+    (state.histories[id]||[]).forEach(function(m){
+      var div=document.createElement("div");
+      div.className="ws-bubble"+(m.user?" is-user":"");div.textContent=m.text;feed.appendChild(div);
+    });
   }
-
+  function appendTestMsg(text,isUser,id) {
+    id=id||state.selectedId;
+    (state.histories[id]||(state.histories[id]=[])).push({text:text,user:isUser});
+    if(id===state.selectedId)renderHistory(id);
+  }
   async function runPluginTest(query) {
-    var p = state.plugins.find(function (x) { return x.id === state.selectedId; });
-    if (!p) return;
-    appendTestMsg(query || (p.handle + " bağlantı testi"), true);
+    var p=state.plugins.find(function(x){return x.id===state.selectedId;});
+    if(!p)return;
+    appendTestMsg(query||p.handle+" bağlantı testi",true,p.id);
     try {
-      var res = await fetch("/api/plugins/test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plugin_id: p.id, query: query || "" })
-      });
-      var data = await res.json();
-      var prefix = data.ok ? "Başarılı" : "Uyarı";
-      appendTestMsg(prefix + " (" + (data.latency_ms || 0) + " ms): " + (data.detail || ""), false);
-    } catch (_e) {
-      appendTestMsg("Test isteği gönderilemedi.", false);
-    }
+      var data=await window.GBWorkspace.json("/api/plugins/test",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({plugin_id:p.id,query:query||""})});
+      state.connection[p.id]=data.ok===true&&data.verification==="provider";
+      var prefix=data.verification==="fixture"?"Test modu (gerçek bağlantı değil)":data.verification==="configuration"?"Yapılandırma kontrolü":data.ok?"Sağlayıcı yanıt verdi":"Bağlantı başarısız";
+      appendTestMsg(prefix+" · "+(data.detail||""),false,p.id);
+      renderGrid();if(state.selectedId===p.id)renderDetail();
+    } catch(_) {state.connection[p.id]=false;appendTestMsg("Test isteği tamamlanamadı.",false,p.id);}
   }
 
   async function init() {
     state.enabledMap = loadEnabledMap();
+    if (!state.enabledMap || typeof state.enabledMap !== "object" || Array.isArray(state.enabledMap)) state.enabledMap={};
     try {
       var res = await fetch("/api/plugins/status");
       if (res.ok) {
         var data = await res.json();
         state.plugins = data.plugins || [];
       }
-    } catch (_e) { /* noop */ }
+    } catch (_e) { /* network unavailable */ }
     renderGrid();
+    if(!state.plugins.length){document.getElementById("plugActiveSummary").textContent="Eklentiler alınamadı";document.getElementById("plugCardGrid").textContent="Eklenti kataloğu yüklenemedi.";}
     renderDetail();
 
     var grid = document.getElementById("plugCardGrid");
@@ -175,7 +183,7 @@
           var target = state.plugins.find(function (x) { return x.id === tid; });
           if (target) {
             state.enabledMap[tid] = !isPluginEnabled(target);
-            saveEnabledMap();
+            if(!saveEnabledMap()){state.enabledMap[tid]=!state.enabledMap[tid];appendTestMsg("Yerel tercih kaydedilemedi.",false);}
             renderGrid();
             renderDetail();
           }
@@ -186,10 +194,29 @@
           state.selectedId = card.getAttribute("data-plugin-id");
           renderGrid();
           renderDetail();
+          window.GBWorkspace.selectPane("right");
         }
       });
     }
 
+    grid.addEventListener("keydown",function(e){
+      if(e.target.matches("[data-plugin-id]")&&(e.key==="Enter"||e.key===" ")){e.preventDefault();e.target.click();}
+    });
+    document.getElementById("plugStatusTags").onclick=function(e){
+      var b=e.target.closest("[data-status]");if(!b)return;
+      state.status=b.dataset.status;
+      document.querySelectorAll("[data-status]").forEach(x=>x.classList.toggle("is-active",x===b));renderGrid();
+    };
+    document.querySelectorAll(".ws-tabs [data-tab]").forEach(b=>b.onclick=function(){
+      var settings=b.dataset.tab==="settings";
+      document.querySelectorAll(".ws-tabs [data-tab]").forEach(x=>x.classList.toggle("is-active",x===b));
+      document.getElementById("plugSettingsPane").hidden=!settings;
+      document.getElementById("plugExamplesPane").hidden=settings;
+    });
+    ["plugAddCustomBtn","plugWebhookBtn"].forEach(id=>{
+      var b=document.getElementById(id);
+      b.onclick=()=>{window.GBWorkspace.selectPane("right");appendTestMsg("Özel eklenti ve webhook kaydı için güvenli sunucu bağlantısı henüz yok; işlem yapılmadı.",false);};
+    });
     var catList = document.getElementById("plugCatList");
     if (catList) {
       catList.addEventListener("click", function (e) {
@@ -201,6 +228,7 @@
         var bc = document.getElementById("plugBreadcrumb");
         if (bc) bc.textContent = state.category;
         renderGrid();
+        window.GBWorkspace.selectPane("center");
       });
     }
 

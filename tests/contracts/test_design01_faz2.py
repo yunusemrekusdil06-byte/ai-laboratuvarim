@@ -78,3 +78,27 @@ def test_design01_faz2_separate_pages_and_api_endpoints(monkeypatch) -> None:
     pt = client.post("/api/plugins/test", json={"plugin_id": "tcmb", "query": "TÜFE"})
     assert pt.status_code == 200
     assert pt.json()["ok"] is True
+
+
+def test_workspace_provenance_and_unsupported_source(monkeypatch):
+    from unittest.mock import AsyncMock
+    from gokboru.app import design01_routes as routes
+    monkeypatch.setenv("GOKBORU_TEST_MODE", "1")
+    routes._CACHE.clear()
+    client = TestClient(create_app(db=DatabaseManager(":memory:")))
+    ref = client.get("/api/economy/overview?source=tr_macro").json()
+    assert not ref["live"] and all(x["provenance"] == "reference" for x in ref["kpis"])
+    assert len(client.get("/api/economy/overview?range=1A").json()["labels"]) == 1
+    assert len(client.get("/api/economy/overview?range=6A").json()["labels"]) == 3
+    empty = client.get("/api/economy/overview?source=indices").json()
+    assert not empty["kpis"] and not empty["series_a"]["values"]
+    assert client.post("/api/plugins/test", json={"plugin_id": "tcmb"}).json()["verification"] == "fixture"
+    assert client.post("/api/economy/analyze", json={"prompt":"risk","context":"not"}).json()["mode"] == "rule_based"
+    monkeypatch.delenv("GOKBORU_TEST_MODE", raising=False)
+    monkeypatch.setenv("TCMB_EVDS_API_KEY", "test-placeholder")
+    monkeypatch.setattr(routes, "_fetch_live_evds_usdtry", AsyncMock(return_value=42.0))
+    partial = client.get("/api/economy/overview?source=tr_macro").json()
+    assert not partial["live"] and partial["partial_live"]
+    assert [x["provenance"] for x in partial["kpis"]] == ["reference","reference","provider"]
+    assert partial["series_a"]["provenance"] == "reference"
+    routes._CACHE.clear()

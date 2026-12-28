@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#050608" />
   <title>Gökbörü AI · Veri ve Ekonomi</title>
-  <link rel="stylesheet" href="/static/design01_workspaces.css?v=1" />
+  <link rel="stylesheet" href="/static/design01_workspaces.css?v=2" />
+  <script src="/static/design01_workspaces.js?v=2"></script>
 </head>
-<body>
+<body class="ws-economy">
   <div class="ws-app">
     <header class="ws-topbar">
       <div class="ws-top-left">
@@ -19,13 +20,13 @@
           <strong id="econBreadcrumb">Türkiye Makro</strong>
         </div>
       </div>
-      <div class="ws-status-pill" id="econLivePill">
+      <div class="ws-status-pill" role="status" id="econLivePill">
         <span class="ws-dot"></span>
-        <span id="econLiveText">TCMB · FRED · Canlı</span>
+        <span id="econLiveText">Veri yükleniyor</span>
       </div>
       <div class="ws-top-right">
-        <button type="button" class="ws-btn" id="econTopPdfBtn">+ PDF Rapor</button>
-        <a href="/" class="ws-btn">Sohbete Dön</a>
+        <button type="button" class="ws-btn" id="econTopPdfBtn" title="Tarayıcı yazdırma penceresinden PDF olarak kaydet">+ PDF Rapor</button>
+        <a href="/" class="ws-btn" data-icon="chat">Sohbete Dön</a>
       </div>
     </header>
 
@@ -33,18 +34,18 @@
       <aside class="ws-panel ws-left">
         <div class="ws-search">
           <svg class="ws-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input id="econSearchInput" type="search" placeholder="Gösterge ara..." />
-          <span class="ws-kbd">&#8984;K</span>
+          <input id="econSearchInput" type="search" aria-label="Çalışma alanında ara" placeholder="Gösterge ara..." />
+          <span class="ws-kbd" title="Ctrl veya Cmd + K">&#8984;K</span>
         </div>
 
         <div class="ws-sec-label">VERİ KAYNAKLARI</div>
         <div class="ws-nav-list" id="econSourceList">
-          <button type="button" class="ws-nav-item is-active" data-source="tr_macro" data-label="Türkiye Makro">Türkiye Makro</button>
-          <button type="button" class="ws-nav-item" data-source="us_global" data-label="ABD ve Küresel">ABD ve Küresel</button>
-          <button type="button" class="ws-nav-item" data-source="fx_gold" data-label="Döviz ve Altın">Döviz ve Altın</button>
-          <button type="button" class="ws-nav-item" data-source="rates_cpi" data-label="Faiz ve Enflasyon">Faiz ve Enflasyon</button>
-          <button type="button" class="ws-nav-item" data-source="indices" data-label="Endeksler">Endeksler</button>
-          <button type="button" class="ws-nav-item" data-source="news" data-label="Ekonomik Haberler">Ekonomik Haberler</button>
+          <button type="button" class="ws-nav-item is-active" data-source="tr_macro" data-label="Türkiye Makro" data-icon="graph">Türkiye Makro</button>
+          <button type="button" class="ws-nav-item" data-source="us_global" data-label="ABD ve Küresel" data-icon="globe">ABD ve Küresel</button>
+          <button type="button" class="ws-nav-item" data-source="fx_gold" data-label="Döviz ve Altın" data-icon="graph">Döviz ve Altın</button>
+          <button type="button" class="ws-nav-item" data-source="rates_cpi" data-label="Faiz ve Enflasyon" data-icon="graph">Faiz ve Enflasyon</button>
+          <button type="button" class="ws-nav-item" data-source="indices" data-label="Endeksler" data-icon="graph">Endeksler</button>
+          <button type="button" class="ws-nav-item" data-source="news" data-label="Ekonomik Haberler" data-icon="note">Ekonomik Haberler</button>
         </div>
 
         <div class="ws-sec-label">İZLEME LİSTESİ</div>
@@ -61,6 +62,7 @@
       </aside>
 
       <main class="ws-panel ws-center">
+        <p id="econPrintMeta" class="ws-print-meta"></p>
         <div class="ws-center-head">
           <h1 class="ws-page-title">Veri ve Ekonomi</h1>
           <div class="ws-seg" id="econRangeSeg">
@@ -72,9 +74,7 @@
         </div>
 
         <div class="ws-kpi-grid" id="econKpiGrid">
-          <div class="ws-kpi"><div class="ws-kpi-label">Yıllık TÜFE</div><div class="ws-kpi-val">%38,4</div><div class="ws-kpi-delta">-1,2 puan · TCMB</div></div>
-          <div class="ws-kpi"><div class="ws-kpi-label">Politika Faizi</div><div class="ws-kpi-val">%42,5</div><div class="ws-kpi-delta">Sabit · PPK</div></div>
-          <div class="ws-kpi"><div class="ws-kpi-label">USD / TRY</div><div class="ws-kpi-val">35,42</div><div class="ws-kpi-delta is-up">+%0,4 · Günlük</div></div>
+          <p>Göstergeler yükleniyor...</p>
         </div>
 
         <section class="ws-chart-card">
@@ -88,7 +88,7 @@
         <section class="ws-news-card">
           <div class="ws-center-head" style="margin-bottom:8px;">
             <strong style="font-size:15px;">Ekonomik Haberler</strong>
-            <span class="ws-status-pill" id="econNewsBadge"><span class="ws-dot"></span><span>Canlı Akış</span></span>
+            <span class="ws-status-pill" id="econNewsBadge"><span class="ws-dot"></span><span>Yükleniyor</span></span>
           </div>
           <div id="econNewsList"></div>
         </section>
@@ -104,33 +104,33 @@
           <div class="ws-box">
             <div class="ws-box-title">MAKRO ÖZET</div>
             <div id="econMacroSummary" style="font-size:13px;line-height:1.55;color:#e4e4e7;">
-              Enflasyondaki kademeli yavaşlama ile politika faizi arasındaki reel makas pozitif bölgede dengelenmektedir.
+              Veri durumu kontrol ediliyor.
             </div>
           </div>
 
-          <div>
+          <div id="econQuickPane">
             <div class="ws-sec-label" style="padding-left:2px;">HIZLI ANALİZLER</div>
             <div style="display:flex;flex-direction:column;gap:8px;">
-              <button type="button" class="ws-prompt-chip" data-prompt="Reel faiz geçişkenliğini hesapla">&#8627; Reel faiz geçişkenliğini hesapla</button>
-              <button type="button" class="ws-prompt-chip" data-prompt="FRED ABD verisiyle karşılaştır">&#8627; FRED ABD verisiyle karşılaştır</button>
+              <button type="button" class="ws-prompt-chip" data-prompt="Reel faiz geçişkenliğini hesapla">Reel faiz geçişkenliğini hesapla</button>
+              <button type="button" class="ws-prompt-chip" data-prompt="FRED ABD verisiyle karşılaştır">FRED ABD verisiyle karşılaştır</button>
             </div>
           </div>
 
-          <div class="ws-chat-feed" id="econAiFeed"></div>
+          <div class="ws-chat-feed" id="econAiFeed"></div><div id="econQueryPane" hidden class="ws-box">Bu çalışma alanı kural tabanlıdır. Model analizi için sorunuzu ana sohbete aktarabilirsiniz.</div>
 
           <div class="ws-right-actions">
-            <button type="button" class="ws-btn ws-btn-full" id="econExportNoteBtn">Not Defterine Aktar</button>
-            <button type="button" class="ws-btn ws-btn-full" id="econExportPdfBtn">PDF Rapor Oluştur</button>
+            <button type="button" class="ws-btn ws-btn-full" id="econExportNoteBtn" data-icon="note">Not Defterine Aktar</button>
+            <button type="button" class="ws-btn ws-btn-full" id="econExportPdfBtn" data-icon="note" title="Tarayıcı yazdırma penceresinden PDF olarak kaydet">PDF Rapor Oluştur</button>
           </div>
         </div>
 
         <form class="ws-input-row" id="econAskForm">
-          <input id="econAskInput" type="text" placeholder="Bu verilerle model kur veya sor..." />
+          <input id="econAskInput" aria-label="Ekonomi sorusu" type="text" placeholder="Bu verilerle model kur veya sor..." />
           <button type="submit" class="ws-send-mini" aria-label="Gönder">&#10148;</button>
         </form>
       </aside>
     </div>
   </div>
-  <script src="/static/veri_ekonomi.js?v=1"></script>
+  <script src="/static/veri_ekonomi.js?v=2"></script>
 </body>
 </html>

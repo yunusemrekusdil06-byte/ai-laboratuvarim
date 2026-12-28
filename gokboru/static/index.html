@@ -2340,6 +2340,18 @@
         document.getElementById('healthDot').className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
         renderNotebooks(); renderChats(); renderWelcomeOrMessages();
       }
+      // Workspace links prefill only allowlisted tool handles, never dispatch.
+      const mention = new URLSearchParams(location.search).get('mention');
+      if (['@tcmb','@fred','@web','@grafik','@pdf','@github'].includes(mention)) {
+        const composer = document.getElementById('messageInput');
+        if (composer && !composer.value.trim()) {
+          composer.value = mention + ' ';
+          onComposerInput(composer);
+        }
+        const cleanUrl = new URL(location.href);
+        cleanUrl.searchParams.delete('mention');
+        history.replaceState(null, '', cleanUrl);
+      }
     }
 
     async function loadNotebooks() {
