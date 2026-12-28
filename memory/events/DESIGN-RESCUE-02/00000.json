@@ -1,0 +1,44 @@
+{
+  "action": "create",
+  "actor": "dexter",
+  "after": {
+    "accept": "Kurucu referanslarına göre üç çalışma alanı; 1536 masaüstü, tablet, mobil ve tema; gerçek sayfa etkileşimi ve kaynak durumu; ayrı inceleme; canlı kabul yok.",
+    "base": "3c24145cea59319af9a63b529ec329811b1c98f6",
+    "branch": null,
+    "contracts": [
+      "design-rescue-workspaces"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 0,
+    "green": null,
+    "id": "DESIGN-RESCUE-02",
+    "next": "Not Defteri, Eklentiler ve Veri ve Ekonomi referanslarını mevcut ana ekran kurtarma noktasından onar; mekanik kanıt; canlıya dokunma.",
+    "owner": null,
+    "paths": [
+      "gokboru/static/design01_workspaces.css",
+      "gokboru/static/design01_workspaces.js",
+      "gokboru/static/not_defteri.html",
+      "gokboru/static/not_defteri.js",
+      "gokboru/static/eklentiler.html",
+      "gokboru/static/eklentiler.js",
+      "gokboru/static/veri_ekonomi.html",
+      "gokboru/static/veri_ekonomi.js",
+      "gokboru/static/index.html",
+      "gokboru/app/design01_routes.py",
+      "tests/contracts/test_design01_faz2.py",
+      "tests/contracts/test_design_workspaces_ui.py",
+      "docs/design-workspaces-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "READY",
+    "title": "DESIGN-01 çalışma alanları kurtarma"
+  },
+  "before": null,
+  "run": false,
+  "utc": "2026-12-28T03:48:26.029915+00:00"
+}

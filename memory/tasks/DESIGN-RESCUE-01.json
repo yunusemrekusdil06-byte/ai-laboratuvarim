@@ -26,8 +26,8 @@
     "gokboru/engineering_ledger/events.jsonl"
   ],
   "remote": "3c24145cea59319af9a63b529ec329811b1c98f6",
-  "rev": 4,
+  "rev": 5,
   "reviewer": null,
-  "state": "REVIEW",
+  "state": "INTERRUPTED",
   "title": "DESIGN-01 mevcut ana ekran kurtarma · referans ve gerçek DOM"
 }
