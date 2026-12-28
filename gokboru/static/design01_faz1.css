@@ -612,3 +612,22 @@ body.d01-active #appRoot > header #gbDevPanelToggleBtn {
 }
 .d01-sb-feedback { display: none; }
 @media (max-width: 360px) { .d01-sb-feedback { display: flex; } }
+
+/* Legacy OLED ID selectors otherwise win over component declarations in light mode. */
+body.d01-active #sidebar #chatSearchInput {
+  background: var(--d01-surface) !important;
+  color: var(--d01-text) !important;
+  border-color: var(--d01-border-strong) !important;
+}
+body.d01-active #sidebar .d01-sb-item {
+  color: var(--d01-text) !important;
+  background: transparent !important;
+}
+body.d01-active #sidebar .d01-sb-item span { color: inherit !important; }
+body.d01-active #sidebar .d01-sb-item svg,
+body.d01-active #sidebar .d01-sb-search-box svg,
+body.d01-active #sidebar .d01-chat-glyph { color: var(--d01-text-muted) !important; }
+body.d01-active #sidebar .d01-sb-item:is(:hover, :focus-visible, .is-active) {
+  background: var(--d01-surface-hover) !important;
+  border-color: var(--d01-border) !important;
+}

@@ -138,6 +138,29 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
                 if width <= 600:
                     assert min(b["width"], b["height"]) >= 43.5, b
         assert page.locator("header").evaluate("(e)=>getComputedStyle(e).backgroundColor") == ("rgb(0, 0, 0)" if theme == "dark" else "rgb(246, 244, 238)")
+        # Verify actual computed foreground/background contrast, not CSS strings.
+        if desktop:
+            surface_colors = page.evaluate("""() => {
+              const color=(q,property)=>getComputedStyle(document.querySelector(q))[property];
+              return {input: color('#chatSearchInput','backgroundColor'),
+                inputText: color('#chatSearchInput','color'),
+                sidebar: color('#sidebar','backgroundColor'),
+                nav: color('#d01NavNotebook span span','color'),
+                active: color('#d01ModeDev','backgroundColor'),
+                activeText: color('#d01ModeDev span span','color')};
+            }""")
+            def luminance(rgb):
+                vals = [int(v) / 255 for v in rgb.removeprefix("rgb(").removesuffix(")").split(", ")]
+                return sum(w * (v/12.92 if v <= .04045 else ((v+.055)/1.055)**2.4)
+                           for w,v in zip((.2126,.7152,.0722),vals))
+            def contrast(a,b):
+                x,y=sorted((luminance(a),luminance(b)))
+                return (y+.05)/(x+.05)
+            assert contrast(surface_colors["input"],surface_colors["inputText"]) >= 4.5, surface_colors
+            assert contrast(surface_colors["sidebar"],surface_colors["nav"]) >= 4.5, surface_colors
+            assert contrast(surface_colors["active"],surface_colors["activeText"]) >= 4.5, surface_colors
+            if theme == "light":
+                assert luminance(surface_colors["input"]) > .75, surface_colors
         prefix = f"{engine}-{width}-{theme}"
         page.screenshot(path=outdir / f"{prefix}.png")
         # Click the real plus button, verify exact labels and file chooser.

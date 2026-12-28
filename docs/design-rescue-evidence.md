@@ -9,7 +9,7 @@ Yalnız inceleme dalı; canlı dağıtım, veri taşıma ve harici model çağr�
 - Üç ayrı karşılama metni üreticisi ve iki hamburger kontrolü kaldırıldı: index sohbet/karşılama durumunu üretir, V4 tek panel durum makinesini ve telifi yönetir, DESIGN-01 yalnız yerleşimi düzenler.
 - 1536x864 referans ölçüleri: 74 px global üst bar, 286 px açık sol menü, 760 px genişliğinde mesaj kutusu; özgün kare amblem, 40 px karşılama başlığı, 164 px ve beş satırlı ekleme menüsü.
 - Masaüstünde sohbet açma ve yeni sohbet sol paneli kapatmaz; 1024 px altı iki panel aynı anda açılmaz. Kapalı menü inert; Escape kapatır. Kullanıcı kimliği eşitleme mevcut düğümü gereksiz yere yeniden oluşturmaz.
-- Açık/koyu yüzeyler ve mobil dokunma alanları düzenlendi. 320 px'de Bildir sol menüden erişilir.
+- Açık/koyu yüzeylerin eski OLED ID seçicileriyle çakışması giderildi; gerçek computed renklerle arama, navigasyon ve seçili mod yazısı için kontrast ≥4.5:1 kontrolü eklendi. Mobil dokunma alanları düzenlendi. 320 px'de Bildir sol menüden erişilir.
 - Eski Kitaplık düğmesi geliştirici panelini açmaya çalışıyordu. Doğrulanmış yönetici için gerçek akademik rapor alanına yönlendirilir; misafir kişisel arşiv için açık bir erişim-denetimi bekleme bildirimi alır. Sunucuda rapor sahipliği ayrıca çözülmelidir. Öz-geliştir/beta düğümleri doğrulanmış oturumu gerektirir (istemci kısıtı sunucu yetkilendirmesi değildir).
 - Misafir Alaz/Kün kilitleri değiştirilmedi. Kullanıcının gerçek sohbet verisi, örnek ekran içerikleri ve API anahtarları eklenmedi.
 
