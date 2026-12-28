@@ -986,9 +986,8 @@
       if (!inner.querySelector(".gb-welcome-v4")) {
         inner.innerHTML = `
           <div class="gb-welcome-v4 gb-no-select select-none">
-            <img src="/static/splash_assets/gokboru_shape_transparent.webp" alt="Gökbörü" class="gb-welcome-emblem-v4" decoding="async" draggable="false" />
-            <img src="${getLogoSrc()}" alt="GÖKBÖRÜ" class="gb-welcome-logo-v4" />
-            <h1 id="welcomeGreeting" class="gb-welcome-heading-v4">${getRotatingGreeting()}</h1>
+            <img src="/static/splash_assets/layer_0_G.webp" alt="Gökbörü G" class="d01-welcome-g" decoding="async" draggable="false" />
+            <h1 id="welcomeGreeting" class="gb-welcome-heading-v4">Bugün ne yapıyoruz?</h1>
           </div>
         `;
       }

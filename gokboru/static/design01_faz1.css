@@ -1,0 +1,495 @@
+/* ==========================================================================
+   Gökbörü AI — DESIGN-01 Faz 1: Saf OLED Ana Ekran Sözleşmesi
+   Kurucu Onaylı Tasarım (79114 / 79116):
+   - Saf OLED #000000 ana alan, #070709 sol menü, temiz üst bar
+   - Sol menü: Ara..., Not Defteri, Kitaplık, Eklentiler, Veri ve Ekonomi,
+     MOD (Genel Mod / Geliştirici Mod), SON SOHBETLER, altta Ayarlar
+   - Orta karşılama: yalnızca tek metalik G amblemi (layer_0_G.webp) +
+     "Bugün ne yapıyoruz?"
+   - Alt mesaj kutusu: 5 satırlık dikey şeffaf cam '+' menüsü +
+     D5 kilitli Yalın/Alaz/Kün seçici + telif alt satırı
+   ========================================================================== */
+
+:root {
+  --d01-bg: #000000;
+  --d01-sidebar: #070709;
+  --d01-surface: #121215;
+  --d01-surface-hover: #1b1b20;
+  --d01-border: rgba(255, 255, 255, 0.09);
+  --d01-border-strong: rgba(255, 255, 255, 0.16);
+  --d01-text: #f4f4f5;
+  --d01-text-muted: #9ca3af;
+  --d01-text-dim: #71717a;
+  --d01-glass: rgba(22, 22, 26, 0.84);
+}
+
+html.light-theme,
+body.light-theme {
+  --d01-bg: #f8fafc;
+  --d01-sidebar: #f1f5f9;
+  --d01-surface: #ffffff;
+  --d01-surface-hover: #e2e8f0;
+  --d01-border: rgba(15, 23, 42, 0.1);
+  --d01-border-strong: rgba(15, 23, 42, 0.18);
+  --d01-text: #0f172a;
+  --d01-text-muted: #475569;
+  --d01-text-dim: #64748b;
+  --d01-glass: rgba(255, 255, 255, 0.92);
+}
+
+/* 1. Saf OLED Ana Zemin */
+body.d01-active {
+  background-color: var(--d01-bg) !important;
+  color: var(--d01-text) !important;
+}
+
+body.d01-active main {
+  background-color: var(--d01-bg) !important;
+}
+
+/* 2. Temiz Üst Bar */
+body.d01-active header {
+  background: var(--d01-bg) !important;
+  border-bottom: 1px solid var(--d01-border) !important;
+  backdrop-filter: none !important;
+  height: 58px !important;
+  padding: 0 18px !important;
+}
+
+body.d01-active #gbModeSwitcherWrapV3,
+body.d01-active #activeNotebookPill,
+body.d01-active #healthDot {
+  display: none !important;
+}
+
+.d01-brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  padding: 4px 2px;
+  cursor: pointer;
+}
+
+.d01-brand-logo {
+  height: 26px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.d01-header-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--d01-text) !important;
+  background: var(--d01-surface) !important;
+  border: 1px solid var(--d01-border) !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+  cursor: pointer;
+}
+
+.d01-header-btn:hover {
+  background: var(--d01-surface-hover) !important;
+  border-color: var(--d01-border-strong) !important;
+}
+
+.d01-header-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  color: var(--d01-text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.d01-header-menu-btn:hover {
+  color: var(--d01-text);
+  background: var(--d01-surface);
+}
+
+/* 3. Temiz Sol Menü */
+body.d01-active #sidebar {
+  background: var(--d01-sidebar) !important;
+  border-right: 1px solid var(--d01-border) !important;
+  width: 256px !important;
+}
+
+.d01-sb-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 12px 12px 10px;
+}
+
+.d01-sb-search-box {
+  position: relative;
+  margin-bottom: 12px;
+}
+
+.d01-sb-search-box svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  color: var(--d01-text-dim);
+  pointer-events: none;
+}
+
+.d01-sb-search-box input {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px 0 34px !important;
+  border-radius: 10px !important;
+  background: var(--d01-surface) !important;
+  border: 1px solid var(--d01-border) !important;
+  color: var(--d01-text) !important;
+  font-size: 13px !important;
+  outline: none !important;
+}
+
+.d01-sb-search-box input:focus {
+  border-color: var(--d01-border-strong) !important;
+}
+
+.d01-sb-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 2px;
+}
+
+.d01-sb-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--d01-border);
+}
+
+.d01-sb-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 450;
+  color: var(--d01-text);
+  text-decoration: none;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.d01-sb-item:hover {
+  background: var(--d01-surface);
+}
+
+.d01-sb-item.is-active {
+  background: var(--d01-surface-hover);
+  border-color: var(--d01-border);
+}
+
+.d01-sb-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.d01-sb-item-left svg {
+  width: 16px;
+  height: 16px;
+  color: var(--d01-text-muted);
+  flex-shrink: 0;
+}
+
+.d01-sb-item.is-active .d01-sb-item-left svg {
+  color: var(--d01-text);
+}
+
+.d01-sb-check {
+  font-size: 13px;
+  color: var(--d01-text);
+  opacity: 0;
+}
+
+.d01-sb-item.is-active .d01-sb-check {
+  opacity: 1;
+}
+
+.d01-sb-section-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--d01-text-dim);
+  padding: 2px 10px 6px;
+}
+
+.d01-sb-mode-block {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--d01-border);
+}
+
+.d01-sb-chats-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.d01-sb-footer {
+  padding-top: 10px;
+  margin-top: 8px;
+  border-top: 1px solid var(--d01-border);
+  flex-shrink: 0;
+}
+
+/* 4. Orta Karşılama Ekranı (Tek Metalik G + "Bugün ne yapıyoruz?") */
+body.d01-active .gb-welcome-v4 {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  min-height: 44vh;
+  padding: 24px 16px 12px !important;
+  gap: 20px !important;
+}
+
+body.d01-active .gb-welcome-logo-v4 {
+  display: none !important;
+}
+
+body.d01-active .d01-welcome-g {
+  width: 118px;
+  height: 118px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 12px 32px rgba(148, 163, 184, 0.22));
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+body.d01-active .gb-welcome-heading-v4 {
+  font-size: clamp(26px, 3.4vw, 34px) !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.02em !important;
+  color: var(--d01-text) !important;
+  margin: 0 !important;
+  line-height: 1.2 !important;
+}
+
+/* 5. Alt Mesaj Kutusu (2 Satırlı Saf OLED Composer) */
+body.d01-active #composerBox {
+  background: var(--d01-surface) !important;
+  border: 1px solid var(--d01-border-strong) !important;
+  border-radius: 22px !important;
+  padding: 12px 14px 10px !important;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55) !important;
+}
+
+body.d01-active #composerNormalRow.d01-composer-stack {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+}
+
+body.d01-active #messageInput {
+  width: 100% !important;
+  min-height: 36px !important;
+  padding: 4px 4px 2px !important;
+  font-size: 15px !important;
+  color: var(--d01-text) !important;
+}
+
+.d01-composer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.d01-composer-left,
+.d01-composer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+body.d01-active #uploadBtn {
+  width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: var(--d01-text-muted) !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+}
+
+body.d01-active #uploadBtn:hover,
+body.d01-active #uploadBtn.is-open {
+  color: var(--d01-text) !important;
+  background: var(--d01-surface-hover) !important;
+  border-color: var(--d01-border) !important;
+}
+
+/* Alt Mesaj Kutusundaki D5 Kilitli Yalın/Alaz/Kün Seçici */
+body.d01-active .d01-composer-left #tierMenuWrapper {
+  position: relative;
+}
+
+body.d01-active .d01-composer-left #tierMenuTrigger {
+  height: 34px !important;
+  padding: 0 12px !important;
+  border-radius: 9999px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid var(--d01-border) !important;
+  color: var(--d01-text) !important;
+  font-size: 13px !important;
+  gap: 7px !important;
+}
+
+body.d01-active .d01-composer-left #tierMenuTrigger:hover {
+  background: var(--d01-surface-hover) !important;
+  border-color: var(--d01-border-strong) !important;
+}
+
+body.d01-active .d01-composer-left #tierDropdownMenu {
+  top: auto !important;
+  bottom: calc(100% + 10px) !important;
+  left: 0 !important;
+  margin-top: 0 !important;
+  background: var(--d01-glass) !important;
+  border: 1px solid var(--d01-border-strong) !important;
+  backdrop-filter: blur(22px) !important;
+  -webkit-backdrop-filter: blur(22px) !important;
+}
+
+body.d01-active #micBtn {
+  width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: var(--d01-text-muted) !important;
+}
+
+body.d01-active #sendBtn {
+  width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+  border: none !important;
+}
+
+html.light-theme body.d01-active #sendBtn {
+  background: #0f172a !important;
+  color: #ffffff !important;
+}
+
+/* 6. 5 Satırlık Dikey Şeffaf Cam '+' Menüsü */
+body.d01-active #plusPopoverMenu.d01-plus-glass {
+  width: 196px !important;
+  min-width: 184px !important;
+  max-width: calc(100vw - 2rem) !important;
+  padding: 6px !important;
+  border-radius: 16px !important;
+  background: var(--d01-glass) !important;
+  border: 1px solid var(--d01-border-strong) !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65) !important;
+  backdrop-filter: blur(24px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(140%) !important;
+  overflow: hidden !important;
+  bottom: calc(100% + 10px) !important;
+  left: 0 !important;
+}
+
+.d01-plus-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: transparent;
+  border: none;
+  color: var(--d01-text);
+  font-size: 13.5px;
+  font-weight: 450;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.d01-plus-row + .d01-plus-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.d01-plus-row:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+}
+
+.d01-plus-row svg {
+  width: 17px;
+  height: 17px;
+  color: var(--d01-text-muted);
+  flex-shrink: 0;
+}
+
+/* 7. Alt Telif Satırı */
+.d01-copyright-line {
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--d01-text-dim);
+  padding: 10px 8px 2px;
+  user-select: none;
+}
+
+@media (max-width: 1023px) {
+  body.d01-active header {
+    padding: 0 12px !important;
+  }
+  .d01-brand-logo {
+    height: 22px;
+  }
+  body.d01-active .d01-welcome-g {
+    width: 96px;
+    height: 96px;
+  }
+}
