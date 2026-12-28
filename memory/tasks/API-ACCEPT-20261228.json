@@ -7,16 +7,16 @@
   ],
   "deps": [],
   "generation": 1,
-  "green": null,
+  "green": "f0cefcef6866e2e662401a7d62ab2ef9735a7c32",
   "id": "API-ACCEPT-20261228",
   "next": "Test isolated adoption of known synthetic commit.",
   "owner": "dexter",
   "paths": [
     "docs/api-acceptance-probe-20261228.md"
   ],
-  "remote": null,
-  "rev": 1,
+  "remote": "f0cefcef6866e2e662401a7d62ab2ef9735a7c32",
+  "rev": 2,
   "reviewer": null,
-  "state": "CLAIMED",
+  "state": "INTERRUPTED",
   "title": "Isolated acceptance fixture only"
 }

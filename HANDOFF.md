@@ -8,7 +8,7 @@
 
 | Görev | Durum / sahip | Sonraki işlem |
 |---|---|---|
-| [API-ACCEPT-20261228](memory/tasks/API-ACCEPT-20261228.json) | CLAIMED / dexter | Test isolated adoption of known synthetic commit. |
+| [API-ACCEPT-20261228](memory/tasks/API-ACCEPT-20261228.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [APP-02](memory/tasks/APP-02.json) | BLOCKED / — | Ayrı deneme hedefi doğrula |
 | [APP-03](memory/tasks/APP-03.json) | BLOCKED / — | Test yetkisi ve maliyet sınırını doğrula |
 | [APP-04](memory/tasks/APP-04.json) | BLOCKED / — | Önce APP-02, APP-03 · Ayrı verilerle üç katmanda HTTP ve tarayıcı kontrolü |

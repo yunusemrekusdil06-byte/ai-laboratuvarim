@@ -1,0 +1,50 @@
+{
+  "action": "adopt",
+  "actor": "dexter",
+  "after": {
+    "accept": "Synthetic ledger only; never activate",
+    "base": "6feabd4b155a8f42342f436133f048db8b5b45a3",
+    "branch": "review/work/API-ACCEPT-20261228/dexter-1",
+    "contracts": [
+      "synthetic-ledger-acceptance"
+    ],
+    "deps": [],
+    "generation": 1,
+    "green": "f0cefcef6866e2e662401a7d62ab2ef9735a7c32",
+    "id": "API-ACCEPT-20261228",
+    "next": "Test isolated adoption of known synthetic commit.",
+    "owner": "dexter",
+    "paths": [
+      "docs/api-acceptance-probe-20261228.md"
+    ],
+    "remote": "f0cefcef6866e2e662401a7d62ab2ef9735a7c32",
+    "rev": 2,
+    "reviewer": null,
+    "state": "INTERRUPTED",
+    "title": "Isolated acceptance fixture only"
+  },
+  "before": {
+    "accept": "Synthetic ledger only; never activate",
+    "base": "6feabd4b155a8f42342f436133f048db8b5b45a3",
+    "branch": "review/work/API-ACCEPT-20261228/dexter-1",
+    "contracts": [
+      "synthetic-ledger-acceptance"
+    ],
+    "deps": [],
+    "generation": 1,
+    "green": null,
+    "id": "API-ACCEPT-20261228",
+    "next": "Test isolated adoption of known synthetic commit.",
+    "owner": "dexter",
+    "paths": [
+      "docs/api-acceptance-probe-20261228.md"
+    ],
+    "remote": null,
+    "rev": 1,
+    "reviewer": null,
+    "state": "CLAIMED",
+    "title": "Isolated acceptance fixture only"
+  },
+  "run": true,
+  "utc": "2026-12-28T20:14:41.052274+00:00"
+}

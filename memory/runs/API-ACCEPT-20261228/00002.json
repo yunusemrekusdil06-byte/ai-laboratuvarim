@@ -1,0 +1,17 @@
+{
+  "adopted_from": "6feabd4b155a8f42342f436133f048db8b5b45a3",
+  "failed": 0,
+  "founder_approval": true,
+  "js": 31,
+  "old_worker_stopped": true,
+  "passed": 263,
+  "sha": "f0cefcef6866e2e662401a7d62ab2ef9735a7c32",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest contracts"
+  ],
+  "task": "API-ACCEPT-20261228",
+  "warnings": 5
+}
