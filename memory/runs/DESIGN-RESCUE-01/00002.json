@@ -1,0 +1,23 @@
+{
+  "actual_browser_contexts": 16,
+  "ast_python": 129,
+  "code_parent": "d2b7507bd2a1748b7c63fafcc217f0efc14bc584",
+  "evidence": "docs/design-rescue-evidence.md",
+  "failed": 0,
+  "js": 36,
+  "limitations": "Old CLI fixtures executed using actual Chromium via local adapter; standalone Playwright acceptance not yet CI-integrated. Workspace visual corrections and server auth/PDF/provider/camera risks still open.",
+  "passed": 230,
+  "review": "Independent reviewer/founder visual acceptance pending",
+  "services": "isolated fixture HTTP only; no live model/Turso or device acceptance",
+  "sha": "c2da6989f7aa986dcead7f3501fff7bc3c342f22",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest contracts",
+    "Chromium/Firefox real index.html 16/16"
+  ],
+  "subtests": 30,
+  "task": "DESIGN-RESCUE-01",
+  "warnings": 6
+}
