@@ -23,8 +23,8 @@
     "tests/contracts/test_markdown_browser.py"
   ],
   "remote": "d6a2ae0f36efa80a584f28eb6612c218c4f3c2af",
-  "rev": 7,
-  "reviewer": null,
-  "state": "REVIEW",
+  "rev": 9,
+  "reviewer": "gemini",
+  "state": "ACCEPTED",
   "title": "RC4 aday dalı · Kabul edilmiş RC4 ve APP çalışmalarının birleşimi"
 }

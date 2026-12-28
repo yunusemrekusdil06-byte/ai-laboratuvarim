@@ -8,3 +8,4 @@
 | D4 | İki eski defteri koru. Yeni mühendislik dersleri uygulama altına. | Mevcut okuyucu bu yolu kullanır. Arşiv eşlemesi memory/legacy-index.json içinde. |
 | D5 | Kurucu %100 kota; misafir 10 Yalın / 2 Alaz / Kün kilitli; kayıtlı kullanıcılar toplam ≤%35 kota (dolunca yalnızca Yalın + kilitli Alaz/Kün mesajları). | Kurucu kararı (28 Aralık 2026). |
 | D6 | Geniş 15 sağlayıcılı model filosu (deploy/render-live 6.1.0-dalga1-clean) korunur; dar 2 sağlayıcılı RC3 havuzu iptal edildi. | Kurucu kararı (28 Aralık 2026). |
+| D7 | Kurucu onayıyla RC4 adayı (d6a2ae0) canlı deploy/render-live dalına yayınlandı; geri dönüş etiketi rollback-pre-rc4-20261228. | Kurucu yayın onayı (28 Aralık 2026). |

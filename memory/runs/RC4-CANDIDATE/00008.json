@@ -1,0 +1,12 @@
+{
+  "failed": 0,
+  "passed": 224,
+  "sha": "d6a2ae0f36efa80a584f28eb6612c218c4f3c2af",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK 125",
+    "32 JS OK",
+    "pytest contracts 224 passed"
+  ],
+  "task": "RC4-CANDIDATE"
+}

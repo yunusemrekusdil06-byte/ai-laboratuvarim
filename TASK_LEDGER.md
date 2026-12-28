@@ -16,7 +16,7 @@ Bir satır bir görevdir. Revizyon değişmişse önce yeniden oku.
 | [AUTO-01](memory/tasks/AUTO-01.json) | BLOCKED | — | 0 | — |
 | [DESIGN-01](memory/tasks/DESIGN-01.json) | BLOCKED | — | 0 | — |
 | [MEM-PILOT](memory/tasks/MEM-PILOT.json) | ACCEPTED | dexter | 5 | [d6de1685](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/d6de1685699dbdcc50fb4726e9427036f8578cb0) |
-| [RC4-CANDIDATE](memory/tasks/RC4-CANDIDATE.json) | REVIEW | antigravity | 7 | [d6a2ae0f](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/d6a2ae0f36efa80a584f28eb6612c218c4f3c2af) |
+| [RC4-CANDIDATE](memory/tasks/RC4-CANDIDATE.json) | ACCEPTED | antigravity | 9 | [d6a2ae0f](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/d6a2ae0f36efa80a584f28eb6612c218c4f3c2af) |
 | [RC4-PANEL](memory/tasks/RC4-PANEL.json) | INTERRUPTED | dexter | 4 | [efb36c0d](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/efb36c0d940a87a3e3328c81d86b4a8fe1f1b85b) |
 | [RC4-STUDIO](memory/tasks/RC4-STUDIO.json) | ACCEPTED | antigravity | 7 | [c502dbbd](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/c502dbbdd22683ba0b460ab02a032f3c9c0ec26e) |
 | [RC4-UI](memory/tasks/RC4-UI.json) | INTERRUPTED | dexter | 3 | [df3d9e10](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/df3d9e10380560f010f7ca379bd388a01387a471) |
