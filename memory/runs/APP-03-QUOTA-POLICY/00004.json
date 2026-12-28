@@ -1,0 +1,12 @@
+{
+  "failed": 0,
+  "passed": 4,
+  "sha": "31ae4987f1e2fb280b928a42c892056ac8b55fb7",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "JS_OK",
+    "pytest test_app03_quota_policy.py 0.17s"
+  ],
+  "task": "APP-03-QUOTA-POLICY"
+}

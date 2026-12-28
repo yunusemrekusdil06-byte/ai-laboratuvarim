@@ -1,0 +1,11 @@
+{
+  "failed": 0,
+  "passed": 2,
+  "sha": "9bdfba3f6792918da9b16c35dae7e0d9d2ce8cf5",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "pytest test_app02_turso_prova.py 2.19s"
+  ],
+  "task": "APP-02-TURSO"
+}

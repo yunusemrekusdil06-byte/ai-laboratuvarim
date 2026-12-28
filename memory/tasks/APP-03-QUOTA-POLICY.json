@@ -22,8 +22,8 @@
     "docs/app03-quota-evidence.md"
   ],
   "remote": "31ae4987f1e2fb280b928a42c892056ac8b55fb7",
-  "rev": 3,
-  "reviewer": null,
-  "state": "REVIEW",
+  "rev": 5,
+  "reviewer": "gemini",
+  "state": "ACCEPTED",
   "title": "APP-03 devamı · Kurucu %100, Misafir 10/2/0 ve Kayıtlı %35 kota + kurumsal kilit UI"
 }

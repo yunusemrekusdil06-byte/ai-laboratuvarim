@@ -17,8 +17,8 @@
     "docs/app02-turso-evidence.md"
   ],
   "remote": "9bdfba3f6792918da9b16c35dae7e0d9d2ce8cf5",
-  "rev": 3,
-  "reviewer": null,
-  "state": "REVIEW",
+  "rev": 5,
+  "reviewer": "gemini",
+  "state": "ACCEPTED",
   "title": "APP-02 devamı · İzole Turso iki yazıcı, kesinti, yeniden başlatma ve geri okuma provası"
 }
