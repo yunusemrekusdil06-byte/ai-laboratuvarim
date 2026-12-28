@@ -8,6 +8,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+import sys
+_GOKBORU_DIR = str(Path(__file__).resolve().parents[2] / 'gokboru')
+if _GOKBORU_DIR not in sys.path:
+    sys.path.insert(0, _GOKBORU_DIR)
 from gokboru.app.db import DatabaseManager
 from gokboru.app.main import create_app
 

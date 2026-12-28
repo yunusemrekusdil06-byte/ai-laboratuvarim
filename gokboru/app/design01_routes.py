@@ -116,15 +116,23 @@ def _reference_economy_series(rng: str, source: str) -> Dict[str, Any]:
 
 
 async def _fetch_live_evds_usdtry(api_key: str) -> float | None:
+    clean_key = (api_key or "").strip()
+    if not clean_key:
+        return None
     end = datetime.utcnow()
-    start = end - timedelta(days=14)
+    start = end - timedelta(days=21)
     url = (
-        "https://evds2.tcmb.gov.tr/service/evds/"
+        "https://evds3.tcmb.gov.tr/igmevdsms-dis/"
         f"series=TP.DK.USD.A.YTL&startDate={start.strftime('%d-%m-%Y')}"
         f"&endDate={end.strftime('%d-%m-%Y')}&type=json"
     )
-    async with httpx.AsyncClient(timeout=6.0) as client:
-        resp = await client.get(url, headers={"key": api_key})
+    headers = {
+        "key": clean_key,
+        "Accept": "application/json",
+        "User-Agent": "Mozilla/5.0 (compatible; GokboruAI/4.1)",
+    }
+    async with httpx.AsyncClient(timeout=8.0) as client:
+        resp = await client.get(url, headers=headers)
         if resp.status_code != 200:
             return None
         items = resp.json().get("items") or []
@@ -142,7 +150,7 @@ async def _fetch_live_fred_latest(api_key: str, series_id: str) -> float | None:
     url = "https://api.stlouisfed.org/fred/series/observations"
     params = {
         "series_id": series_id,
-        "api_key": api_key,
+        "api_key": (api_key or "").strip(),
         "file_type": "json",
         "sort_order": "desc",
         "limit": 5,
@@ -462,14 +470,14 @@ async def api_plugins_test(body: PluginTestRequest) -> JSONResponse:
     detail = f"{meta['name']} canlı bağlantısı doğrulandı."
     try:
         if pid == "tcmb":
-            val = await _fetch_live_evds_usdtry(os.getenv(env_key, ""))
+            val = await _fetch_live_evds_usdtry((os.getenv(env_key) or "").strip())
             if val is not None:
                 detail = f"TCMB EVDS 3 canlı yanıt verdi (USD/TRY: {val})."
             else:
                 ok = False
                 detail = "TCMB EVDS 3 yanıt döndürmedi veya anahtar reddedildi."
         elif pid == "fred":
-            val = await _fetch_live_fred_latest(os.getenv(env_key, ""), "FEDFUNDS")
+            val = await _fetch_live_fred_latest((os.getenv(env_key) or "").strip(), "FEDFUNDS")
             if val is not None:
                 detail = f"FRED canlı yanıt verdi (FEDFUNDS: %{val})."
             else:
@@ -487,7 +495,7 @@ async def api_plugins_test(body: PluginTestRequest) -> JSONResponse:
             async with httpx.AsyncClient(timeout=6.0) as client:
                 r = await client.post(
                     "https://api.tavily.com/search",
-                    json={"api_key": os.getenv(env_key, ""), "query": body.query or "TCMB", "max_results": 1},
+                    json={"api_key": (os.getenv(env_key) or "").strip(), "query": body.query or "TCMB", "max_results": 1},
                 )
                 ok = r.status_code == 200
                 detail = "Tavily Web Arama canlı doğrulandı." if ok else f"Tavily HTTP {r.status_code}"
