@@ -1,0 +1,37 @@
+{
+  "action": "create",
+  "actor": "founder",
+  "after": {
+    "accept": "Tüm sözleşme testleri 0 failed 0 skipped",
+    "base": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
+    "branch": null,
+    "contracts": [
+      "rc4-candidate"
+    ],
+    "deps": [
+      "RC4-STUDIO",
+      "UI-MD-01",
+      "APP-05-SCREENS",
+      "APP-02-TURSO",
+      "APP-03-QUOTA-POLICY"
+    ],
+    "generation": 0,
+    "green": null,
+    "id": "RC4-CANDIDATE",
+    "next": "review/rc4-candidate dalı bağımsız doğrulama ve canlı dış servis kapıları",
+    "owner": null,
+    "paths": [
+      "tests/contracts/test_rc3_workflows.py",
+      "tests/contracts/test_faz1_12_overhaul.py",
+      "tests/contracts/test_markdown_browser.py"
+    ],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "READY",
+    "title": "RC4 aday dalı · Kabul edilmiş RC4 ve APP çalışmalarının birleşimi"
+  },
+  "before": null,
+  "run": false,
+  "utc": "2026-12-28T00:46:22.786573+00:00"
+}

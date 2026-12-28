@@ -1,0 +1,16 @@
+{
+  "duration_sec": 50.45,
+  "failed": 0,
+  "js": 32,
+  "note": "Unified branch review/rc4-candidate; live Turso, live API keys and models.json pool decision remain open external gates",
+  "passed": 224,
+  "sha": "43b5584582ad496d8a853caa296e3172fc4d426d",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest tests/contracts/"
+  ],
+  "subtests_passed": 29,
+  "task": "RC4-CANDIDATE"
+}
