@@ -1,13 +1,16 @@
 /* ==========================================================================
-   Gökbörü AI — DESIGN-01 Faz 1: Saf OLED Ana Ekran Kontrolcüsü
-   - Mevcut D5 kilitli Yalın/Alaz/Kün, chat/sidebar/auth ve sözleşme
-     kancalarını koruyarak Kurucu onaylı DESIGN-01 Faz 1 arayüzünü uygular.
+   Gökbörü AI — DESIGN-01 Faz 1 (v2): Saf OLED + Tam Açık Tema Kontrolcüsü
+   - Tek telif satırı (#gbMainFooterV4 varsa ikinci kez eklemez)
+   - data-theme="light" / "dark" logo ve tema senkronizasyonu
+   - Sıkı kırpılmış büyük metalik G amblemi (design01_g_emblem.webp)
+   - Tekil toast koruması (aynı uyarı üst üste 4 kez binmez)
    ========================================================================== */
 (function (global) {
   "use strict";
 
   var COPYRIGHT_TEXT = "Yunus Emre Kuşdil \u00b7 \u00a9 2026 Gökbörü AI \u00b7 Tüm hakları saklıdır.";
   var WELCOME_TITLE = "Bugün ne yapıyoruz?";
+  var EMBLEM_SRC = "/static/splash_assets/design01_g_emblem.webp";
 
   var SVG = {
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
@@ -26,10 +29,15 @@
     menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>'
   };
 
-  function getLogoSrc() {
-    var isLight = document.documentElement.classList.contains("light-theme") ||
+  function isLightTheme() {
+    var attr = document.documentElement.getAttribute("data-theme");
+    if (attr === "light") return true;
+    return document.documentElement.classList.contains("light-theme") ||
       (document.body && document.body.classList.contains("light-theme"));
-    return isLight ? "/static/splash_assets/logo_header_light.webp" : "/static/splash_assets/logo_header.webp";
+  }
+
+  function getLogoSrc() {
+    return isLightTheme() ? "/static/splash_assets/logo_header_light.webp" : "/static/splash_assets/logo_header.webp";
   }
 
   function getActiveMode() {
@@ -57,7 +65,7 @@
     header.setAttribute("data-d01-header", "1");
 
     var leftGroup = header.firstElementChild;
-    if (leftGroup) {
+    if (leftGroup && !header.querySelector(".d01-brand-link")) {
       var brand = document.createElement("a");
       brand.href = "/";
       brand.className = "d01-brand-link";
@@ -77,12 +85,7 @@
       menuBtn.innerHTML = SVG.menu;
       menuBtn.addEventListener("click", function () {
         var sb = document.getElementById("sidebar");
-        if (!sb) return;
-        if (global.innerWidth < 1024 && typeof global.toggleSidebar === "function") {
-          global.toggleSidebar(sb.classList.contains("-translate-x-full"));
-        } else {
-          sb.classList.toggle("hidden");
-        }
+        if (sb) sb.classList.toggle("hidden");
       });
       rightGroup.appendChild(menuBtn);
     }
@@ -98,9 +101,7 @@
     var notebookList = document.getElementById("notebookList");
     var adminBtn = document.getElementById("sidebarAdminReportBtn");
 
-    if (searchInput) {
-      searchInput.setAttribute("placeholder", "Ara...");
-    }
+    if (searchInput) searchInput.setAttribute("placeholder", "Ara...");
 
     var shell = document.createElement("div");
     shell.className = "d01-sb-shell";
@@ -276,10 +277,13 @@
     bar.appendChild(right);
     row.appendChild(bar);
 
-    if (box.parentNode && !document.getElementById("d01CopyrightLine")) {
+    // Çift telif satırını önle: #gbMainFooterV4 zaten varsa ikinci kez ekleme
+    var dup = document.getElementById("d01CopyrightLine");
+    if (dup) dup.remove();
+    if (box.parentNode && !document.getElementById("gbMainFooterV4")) {
       var copy = document.createElement("div");
-      copy.id = "d01CopyrightLine";
-      copy.className = "d01-copyright-line";
+      copy.id = "gbMainFooterV4";
+      copy.className = "gb-main-footer-v4";
       copy.textContent = COPYRIGHT_TEXT;
       box.parentNode.appendChild(copy);
     }
@@ -290,26 +294,46 @@
     if (!welcome) return;
     var existingG = welcome.querySelector(".d01-welcome-g");
     var heading = welcome.querySelector("#welcomeGreeting");
-    if (existingG && heading && heading.textContent === WELCOME_TITLE) return;
+    if (existingG && existingG.getAttribute("src") === EMBLEM_SRC && heading && heading.textContent === WELCOME_TITLE) return;
 
     welcome.innerHTML =
-      '<img src="/static/splash_assets/layer_0_G.webp" alt="Gökbörü G" class="d01-welcome-g" decoding="async" draggable="false" />' +
+      '<img src="' + EMBLEM_SRC + '" alt="Gökbörü G" class="d01-welcome-g" decoding="async" draggable="false" />' +
       '<h1 id="welcomeGreeting" class="gb-welcome-heading-v4">' + WELCOME_TITLE + '</h1>';
+  }
+
+  function installToastDedupe() {
+    if (typeof global.showToast !== "function" || global.showToast._d01Deduped) return;
+    var orig = global.showToast;
+    var lastMsg = "";
+    var lastAt = 0;
+    function wrapped(msg, type) {
+      var now = Date.now();
+      var key = String(msg || "");
+      if (key && key === lastMsg && (now - lastAt) < 4000) return;
+      lastMsg = key;
+      lastAt = now;
+      return orig.apply(this, arguments);
+    }
+    wrapped._d01Deduped = true;
+    global.showToast = wrapped;
   }
 
   function observeWelcomeAndTheme() {
     var target = document.getElementById("messagesInner") || document.body;
-    if (!target || typeof MutationObserver === "undefined") return;
-    var obs = new MutationObserver(function () {
-      enforceWelcomeScreen();
-    });
-    obs.observe(target, { childList: true, subtree: true });
+    if (target && typeof MutationObserver !== "undefined") {
+      var obs = new MutationObserver(function () {
+        enforceWelcomeScreen();
+      });
+      obs.observe(target, { childList: true, subtree: true });
+    }
 
-    var htmlObs = new MutationObserver(function () {
-      var logo = document.querySelector(".d01-brand-logo");
-      if (logo) logo.setAttribute("src", getLogoSrc());
-    });
-    htmlObs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    if (typeof MutationObserver !== "undefined") {
+      var htmlObs = new MutationObserver(function () {
+        var logo = document.querySelector(".d01-brand-logo");
+        if (logo) logo.setAttribute("src", getLogoSrc());
+      });
+      htmlObs.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
+    }
   }
 
   function initDesign01Faz1() {
@@ -320,6 +344,7 @@
     setupComposerAndTier();
     setupFiveRowPlusMenu();
     enforceWelcomeScreen();
+    installToastDedupe();
     observeWelcomeAndTheme();
   }
 
@@ -334,7 +359,7 @@
   }
 
   global.GokboruDesign01Faz1 = {
-    version: "1.0.0",
+    version: "2.0.0",
     init: initDesign01Faz1,
     enforceWelcomeScreen: enforceWelcomeScreen,
     setupFiveRowPlusMenu: setupFiveRowPlusMenu

@@ -32,11 +32,11 @@ def test_design01_faz1_contract_elements_present() -> None:
     # Cache busting & asset wiring
     assert '/static/glass_v4.css?v=49' in html
     assert '/static/glass_ui_v4.js?v=49' in html
-    assert '/static/design01_faz1.css?v=1' in html
-    assert '/static/design01_faz1.js?v=1' in html
+    assert '/static/design01_faz1.css?v=2' in html
+    assert '/static/design01_faz1.js?v=2' in html
 
     # Welcome screen: single metallic G + "Bugün ne yapıyoruz?"
-    assert "/static/splash_assets/layer_0_G.webp" in html
+    assert "/static/splash_assets/design01_g_emblem.webp" in html
     assert "Bugün ne yapıyoruz?" in html
     assert "Bugün ne yapıyoruz?" in js_src
 
@@ -57,3 +57,7 @@ def test_design01_faz1_contract_elements_present() -> None:
     assert "tierMenuWrapper" in js_src
     assert "--d01-bg: #000000" in css_src
     assert "Yunus Emre Kuşdil" in js_src
+
+    assert 'html[data-theme="light"]' in css_src
+    assert "#gbModeSwitcherV3" in css_src
+    assert (STATIC / "splash_assets" / "design01_g_emblem.webp").is_file()

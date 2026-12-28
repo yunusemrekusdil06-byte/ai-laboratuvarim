@@ -986,7 +986,7 @@
       if (!inner.querySelector(".gb-welcome-v4")) {
         inner.innerHTML = `
           <div class="gb-welcome-v4 gb-no-select select-none">
-            <img src="/static/splash_assets/layer_0_G.webp" alt="Gökbörü G" class="d01-welcome-g" decoding="async" draggable="false" />
+            <img src="/static/splash_assets/design01_g_emblem.webp" alt="Gökbörü G" class="d01-welcome-g" decoding="async" draggable="false" />
             <h1 id="welcomeGreeting" class="gb-welcome-heading-v4">Bugün ne yapıyoruz?</h1>
           </div>
         `;
