@@ -1,0 +1,29 @@
+{
+  "action": "create",
+  "actor": "dexter",
+  "after": {
+    "accept": "Synthetic ledger only; never activate",
+    "base": "6feabd4b155a8f42342f436133f048db8b5b45a3",
+    "branch": null,
+    "contracts": [
+      "synthetic-ledger-acceptance"
+    ],
+    "deps": [],
+    "generation": 0,
+    "green": null,
+    "id": "API-ACCEPT-20261228",
+    "next": "Test isolated adoption of known synthetic commit.",
+    "owner": null,
+    "paths": [
+      "docs/api-acceptance-probe-20261228.md"
+    ],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "READY",
+    "title": "Isolated acceptance fixture only"
+  },
+  "before": null,
+  "run": false,
+  "utc": "2026-12-28T20:11:26.377856+00:00"
+}

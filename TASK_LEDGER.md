@@ -4,6 +4,7 @@ Bir satır bir görevdir. Revizyon değişmişse önce yeniden oku.
 
 | İş | Durum | Sorumlu | Rev | Uzak kayıt |
 |---|---|---|---:|---|
+| [API-ACCEPT-20261228](memory/tasks/API-ACCEPT-20261228.json) | CLAIMED | dexter | 1 | — |
 | [APP-01](memory/tasks/APP-01.json) | ACCEPTED | — | 0 | [0df33065](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/0df3306548794d33252c79ded10511e785a3d43f) |
 | [APP-02-TURSO](memory/tasks/APP-02-TURSO.json) | ACCEPTED | antigravity | 5 | [9bdfba3f](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/9bdfba3f6792918da9b16c35dae7e0d9d2ce8cf5) |
 | [APP-02](memory/tasks/APP-02.json) | BLOCKED | — | 0 | — |
