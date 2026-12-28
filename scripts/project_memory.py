@@ -7,7 +7,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess as sp
 import sys
 import time
@@ -174,22 +173,13 @@ def gate(root):
         return run_checks(Path(tmp))
 
 
-def _pytest_cmd():
-    pytest_bin = shutil.which("pytest")
-    return [pytest_bin] if pytest_bin else [sys.executable, "-m", "pytest"]
-
-
 def run_hub_checks(root):
     env = dict(os.environ, GOKBORU_TEST_MODE="1", GOKBORU_DB_GUARD="1", PYTHONPATH=str(root))
     def run(*args):
         return sp.check_output(args, cwd=root, text=True, env=env)
     require("MEMORY_OK" in run(sys.executable, "scripts/project_memory.py", "check"), "memory check")
-    require("AST_GUARD_OK" in run(sys.executable, "scripts/ast_guard.py"), "AST")
-    out = run(*_pytest_cmd(), "tests/contracts/test_project_memory.py", "-q", "--tb=short")
-    passed = re.search(r"(\d+) passed", out)
-    require(passed and not re.search(r"\d+ (skipped|failed|xfailed|xpassed|errors?)\b", out), "contracts")
-    return dict(passed=int(passed[1]), steps=["MEMORY_OK", "AST_GUARD_OK", "pytest project_memory"],
-                warnings=sum(map(int, re.findall(r"(\d+) warnings?\b", out))), failed=0, skipped=0)
+    proof = run_checks(root)
+    return dict(proof, steps=["MEMORY_OK", *proof["steps"]])
 
 
 def hub_gate(root):
@@ -202,12 +192,12 @@ def run_checks(root):
     env = dict(os.environ,GOKBORU_TEST_MODE="1",GOKBORU_DB_GUARD="1")
     def run(*args):
         return sp.check_output(args,cwd=root,text=True,env=env)
-    require("AST_GUARD_OK" in run("python3","scripts/ast_guard.py"),"AST")
+    require("AST_GUARD_OK" in run(sys.executable,"scripts/ast_guard.py"),"AST")
     files = sorted((root/"gokboru/static").glob("*.js"))
     require(files,"JS missing")
     for p in files:
         run("node","--check",str(p.resolve()))
-    out = run("python3","-m","pytest","tests/contracts/","-q","--tb=short")
+    out = run(sys.executable,"-m","pytest","tests/contracts/","-q","--tb=short")
     passed = re.search(r"(\d+) passed",out)
     require(passed and not re.search(r"\d+ (skipped|failed|xfailed|xpassed|errors?)\b",out),"contracts")
     return dict(passed=int(passed[1]),steps=["AST_GUARD_OK","node --check","pytest contracts"],
@@ -567,7 +557,7 @@ def main():
     global API_SESSION
     API_SESSION = None
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("op", choices=["check", "create", "api-validate", "api-resume", *ALLOWED])
+    p.add_argument("op", choices=["check", "create", "api-plan", "api-validate", "api-resume", *ALLOWED])
     p.add_argument("task", nargs="?")
     p.add_argument("--rev", type=int)
     p.add_argument("--actor")
@@ -588,11 +578,15 @@ def main():
         check()
         print("MEMORY_OK")
         return
-    if a.op in {"api-validate", "api-resume"}:
+    if a.op in {"api-plan", "api-validate", "api-resume"}:
         require(a.api_session and not a.watch, "explicit API session required")
         session = api.ApiSession(a.api_session, Path.cwd())
         with open(git(".", "rev-parse", "--git-path", "project-memory.lock"), "a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if a.op == "api-plan":
+                session.recover_plan(scan_staged_file)
+                print("API_PENDING " + str(session.directory / "plan.json"), flush=True)
+                sys.exit(75)
             sha = (session.validate_prepared if a.op == "api-validate" else session.resume)(scan_staged_file)
         print(("API_VALIDATED " if a.op == "api-validate" else "API_RESUMED ") + sha)
         return

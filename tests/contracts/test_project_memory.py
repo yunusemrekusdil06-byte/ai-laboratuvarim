@@ -838,3 +838,87 @@ def test_real_coordinator_api_claim_replay(recovery_hub,tmp_path,monkeypatch):
     assert pm.transaction(args)==1
     assert pm.git(hub,"rev-parse","HEAD")==sha
     assert pm.clean(hub)
+
+
+def test_hub_checks_require_full_contract_gate(tmp_path, monkeypatch):
+    calls = []
+    proof = dict(passed=300, failed=0, skipped=0, steps=[
+        "AST_GUARD_OK", "node --check", "pytest contracts"], js=31)
+    def command(args, **kwargs):
+        calls.append(args)
+        if "scripts/project_memory.py" in args:
+            return "MEMORY_OK"
+        raise AssertionError("hub must delegate to the complete gate")
+    monkeypatch.setattr(pm.sp, "check_output", command)
+    monkeypatch.setattr(pm, "run_checks", lambda root: proof)
+    receipt = pm.run_hub_checks(tmp_path)
+    assert receipt["passed"] == 300
+    assert receipt["js"] == 31
+    assert receipt["steps"] == ["MEMORY_OK", *proof["steps"]]
+    assert len(calls) == 1
+
+
+def test_api_recovers_plan_after_export_interruption(api_case, monkeypatch):
+    from scripts import project_memory_api as transport
+    hub, directory, base, session, proof = api_case
+    original = transport.put_once
+    def interrupt(path, data):
+        if path == directory / "plan.json":
+            raise OSError("simulated interruption before export")
+        return original(path, data)
+    monkeypatch.setattr(transport, "put_once", interrupt)
+    with pytest.raises(OSError, match="interruption"):
+        pm.publish(hub, pm.HUB, base, ["note.md"], "Memory DEMO claim rev 1",
+                   validator=lambda _: proof)
+    assert session.pending.exists()
+    assert not (directory / "plan.json").exists()
+    monkeypatch.setattr(transport, "put_once", original)
+    recovered = transport.ApiSession(directory, hub)
+    plan = recovered.recover_plan(pm.scan_staged_file)
+    assert (directory / "plan.json").is_file()
+    assert plan["tree"] == pm.git(hub, "write-tree")
+    assert plan["parent"] == base
+    sha = _api_prepared(api_case, plan)
+    assert recovered.validate_prepared(pm.scan_staged_file) == sha
+    _api_confirm(api_case, plan, sha)
+    assert recovered.resume(pm.scan_staged_file) == sha
+    assert pm.git(hub, "rev-list", "--count", "HEAD") == "2"
+
+
+def test_api_recovery_rejects_changed_snapshot(api_case, monkeypatch):
+    from scripts import project_memory_api as transport
+    hub, directory, base, session, proof = api_case
+    plan = _api_plan(api_case)
+    (directory / "plan.json").unlink()
+    (hub / "note.md").write_text("changed after planning")
+    with pytest.raises(ValueError):
+        session.recover_plan(pm.scan_staged_file)
+    assert not (directory / "plan.json").exists()
+    assert session.pending.exists()
+    assert pm.git(hub, "rev-parse", "HEAD") == base
+
+
+def test_pending_record_atomic_no_overwrite(tmp_path, monkeypatch):
+    from scripts import project_memory_api as transport
+    path = tmp_path / "record.json"
+    original = transport.os.link
+    def stop(*args):
+        raise OSError("simulated publication interruption")
+    monkeypatch.setattr(transport.os, "link", stop)
+    with pytest.raises(OSError):
+        transport.put_once(path, {"value": 1})
+    assert not path.exists()
+    monkeypatch.setattr(transport.os, "link", original)
+    transport.put_once(path, {"value": 1})
+    with pytest.raises(FileExistsError):
+        transport.put_once(path, {"value": 2})
+    assert transport.read(path) == {"value": 1}
+
+
+def test_hub_gate_propagates_failed_full_gate(tmp_path, monkeypatch):
+    monkeypatch.setattr(pm.sp, "check_output", lambda *args, **kwargs: "MEMORY_OK")
+    def fail(_):
+        raise ValueError("full application gate failed")
+    monkeypatch.setattr(pm, "run_checks", fail)
+    with pytest.raises(ValueError, match="full application gate failed"):
+        pm.run_hub_checks(tmp_path)

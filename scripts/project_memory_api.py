@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 import time
 
 REPO = "yunusemrekusdil06-byte/ai-laboratuvarim"
@@ -85,13 +86,24 @@ def staged(root):
 
 
 def put_once(path, data):
-    # Exclusive creation; a crash with a partial file is fail-closed.
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-    with os.fdopen(os.open(path, flags, 0o600), "w") as f:
-        json.dump(data, f, sort_keys=True, indent=2)
-        f.write("\n")
-        f.flush()
-        os.fsync(f.fileno())
+    # Persist a complete record before publishing its name, without replacing
+    # any existing record. A partial temporary file is never a receipt.
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, prefix=".memory-tmp-",
+                                     delete=False) as f:
+        tmp = Path(f.name)
+        try:
+            json.dump(data, f, sort_keys=True, indent=2)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+            os.link(tmp, path)
+            fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        finally:
+            tmp.unlink()
 
 
 def read(path):
@@ -145,16 +157,36 @@ class ApiSession:
                     parent=parent, base_tree=gt(root, "rev-parse", parent+"^{tree}"),
                     tree=tree, entries=entries, message=message, proof=proof)
         plan["plan_id"] = digest(plan)
-        put_once(self.pending, dict(plan_id=plan["plan_id"], directory=str(self.directory)))
+        put_once(self.pending, self.pending_record(plan))
         put_once(self.directory/"plan.json", plan)
         raise ApiPending(str(self.directory/"plan.json"))
 
-    def plan(self):
-        plan = read(self.directory/"plan.json")
+    def pending_record(self, plan):
+        return dict(plan_id=plan["plan_id"], directory=str(self.directory), plan=plan)
+
+    def validate_plan(self, plan):
         content = {k: v for k, v in plan.items() if k != "plan_id"}
         require(plan.get("plan_id") == digest(content) and plan.get("version") == 1
                 and plan.get("repo") == REPO and plan.get("coordinator") == str(self.coordinator)
                 and allowed(plan.get("branch")), "API plan identity")
+        return plan
+
+    def plan(self):
+        return self.validate_plan(read(self.directory/"plan.json"))
+
+    def recover_plan(self, scanner):
+        """Re-export the exact durable plan after an interrupted local export."""
+        marker = read(self.pending)
+        require(marker.get("directory") == str(self.directory) and
+                isinstance(marker.get("plan"), dict), "API plan recovery requires matching pending record")
+        plan = self.validate_plan(marker["plan"])
+        require(marker == self.pending_record(plan), "different API plan pending")
+        self.validate_current(plan, scanner)
+        export = self.directory/"plan.json"
+        if export.exists() or export.is_symlink():
+            require(read(export) == plan, "API exported plan changed")
+        else:
+            put_once(export, plan)
         return plan
 
     def validate_current(self, plan, scanner, submitted=None):
@@ -200,7 +232,7 @@ class ApiSession:
 
     def check_pending(self, plan, completed=False):
         if self.pending.exists():
-            require(read(self.pending) == dict(plan_id=plan["plan_id"], directory=str(self.directory)),
+            require(read(self.pending) == self.pending_record(plan),
                     "different API plan pending")
         else:
             require(completed, "API pending plan missing")
