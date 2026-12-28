@@ -15,7 +15,7 @@ Bir satır bir görevdir. Revizyon değişmişse önce yeniden oku.
 | [APP-06](memory/tasks/APP-06.json) | BLOCKED | — | 0 | — |
 | [AUTO-01](memory/tasks/AUTO-01.json) | BLOCKED | — | 0 | — |
 | [DESIGN-01](memory/tasks/DESIGN-01.json) | BLOCKED | — | 0 | — |
-| [DESIGN-RESCUE-01](memory/tasks/DESIGN-RESCUE-01.json) | IN_PROGRESS | dexter | 3 | [3c24145c](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/3c24145cea59319af9a63b529ec329811b1c98f6) |
+| [DESIGN-RESCUE-01](memory/tasks/DESIGN-RESCUE-01.json) | REVIEW | dexter | 4 | [3c24145c](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/3c24145cea59319af9a63b529ec329811b1c98f6) |
 | [MEM-PILOT](memory/tasks/MEM-PILOT.json) | ACCEPTED | dexter | 5 | [d6de1685](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/d6de1685699dbdcc50fb4726e9427036f8578cb0) |
 | [RC4-CANDIDATE](memory/tasks/RC4-CANDIDATE.json) | ACCEPTED | antigravity | 9 | [d6a2ae0f](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/d6a2ae0f36efa80a584f28eb6612c218c4f3c2af) |
 | [RC4-PANEL](memory/tasks/RC4-PANEL.json) | INTERRUPTED | dexter | 4 | [efb36c0d](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/efb36c0d940a87a3e3328c81d86b4a8fe1f1b85b) |

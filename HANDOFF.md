@@ -15,7 +15,7 @@
 | [APP-06](memory/tasks/APP-06.json) | BLOCKED / — | Önce APP-02 · İzole sürüm ve veri kopyası oluştur |
 | [AUTO-01](memory/tasks/AUTO-01.json) | BLOCKED / — | Ayrı #40 onayını bekle |
 | [DESIGN-01](memory/tasks/DESIGN-01.json) | BLOCKED / — | Ayrı faz onayı bekle |
-| [DESIGN-RESCUE-01](memory/tasks/DESIGN-RESCUE-01.json) | IN_PROGRESS / dexter | Ana ekran ve ekleme menüsünü mevcut bağlantıları koruyarak gerçek referansa yaklaştır; gerçek tarayıcı kanıtı; sonraki çalışma alanları ayrı kapsam; canlı dal yok. |
+| [DESIGN-RESCUE-01](memory/tasks/DESIGN-RESCUE-01.json) | REVIEW / dexter | Bağımsız kontrol |
 | [RC4-PANEL](memory/tasks/RC4-PANEL.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [RC4-UI](memory/tasks/RC4-UI.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [RELEASE-01](memory/tasks/RELEASE-01.json) | BLOCKED / — | Önce APP-02, APP-03, APP-04, APP-05, APP-06 · Kurucu kararını bekle |
