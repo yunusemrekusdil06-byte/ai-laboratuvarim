@@ -10,3 +10,4 @@
 | D6 | Geniş 15 sağlayıcılı model filosu (deploy/render-live 6.1.0-dalga1-clean) korunur; dar 2 sağlayıcılı RC3 havuzu iptal edildi. | Kurucu kararı (28 Aralık 2026). |
 | D7 | Kurucu onayıyla RC4 adayı (d6a2ae0) canlı deploy/render-live dalına yayınlandı; geri dönüş etiketi rollback-pre-rc4-20261228. | Kurucu yayın onayı (28 Aralık 2026). |
 | D8 | DESIGN-01 Faz 1 (review/design-01-faz1 @ aafa419) ve Faz 2 (review/design-01-faz2 @ 5834bf0) inceleme dallarına alındı; Veri ve Ekonomi, Eklentiler ve Not Defteri ayrı sayfalar (/veri-ekonomi, /eklentiler, /not-defteri) olarak kuruldu. deploy/render-live henüz değiştirilmedi. | Kurucu onayı (28 Aralık 2026) · 225 sözleşme testi yeşil (AST_GUARD_OK, node --check OK). |
+| D9 | Kurucu onayıyla DESIGN-01 Faz 1 + Faz 2 (5834bf0) canlı deploy/render-live dalına yayınlandı; geri dönüş etiketi rollback-pre-design01-20261228 (d6a2ae0). | Kurucu tam yayın onayı (28 Aralık 2026). |
