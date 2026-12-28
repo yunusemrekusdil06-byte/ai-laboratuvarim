@@ -11,7 +11,7 @@
 | [APP-02](memory/tasks/APP-02.json) | BLOCKED / — | Ayrı deneme hedefi doğrula |
 | [APP-03](memory/tasks/APP-03.json) | BLOCKED / — | Test yetkisi ve maliyet sınırını doğrula |
 | [APP-04](memory/tasks/APP-04.json) | BLOCKED / — | Önce APP-02, APP-03 · Ayrı verilerle üç katmanda HTTP ve tarayıcı kontrolü |
-| [APP-05-SCREENS](memory/tasks/APP-05-SCREENS.json) | READY / — | 4 boyut × 2 tema, dokunma hedefi, klavye erişimi ve ekran kanıtı |
+| [APP-05-SCREENS](memory/tasks/APP-05-SCREENS.json) | REVIEW / antigravity | Bağımsız kontrol |
 | [APP-05](memory/tasks/APP-05.json) | READY / — | Biçimli metin ve cihaz incelemesi |
 | [APP-06](memory/tasks/APP-06.json) | BLOCKED / — | Önce APP-02 · İzole sürüm ve veri kopyası oluştur |
 | [AUTO-01](memory/tasks/AUTO-01.json) | BLOCKED / — | Ayrı #40 onayını bekle |

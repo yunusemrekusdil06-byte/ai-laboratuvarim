@@ -1,0 +1,56 @@
+{
+  "action": "claim",
+  "actor": "antigravity",
+  "after": {
+    "accept": "Dört boyut, iki tema, dokunma, klavye ve gerçek tarayıcı doğrulaması",
+    "base": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
+    "branch": "review/work/APP-05-SCREENS/antigravity-1",
+    "contracts": [
+      "ui-screens"
+    ],
+    "deps": [
+      "UI-MD-01"
+    ],
+    "generation": 1,
+    "green": null,
+    "id": "APP-05-SCREENS",
+    "next": "4 boyut × 2 tema, dokunma hedefi, klavye erişimi ve ekran kanıtı",
+    "owner": "antigravity",
+    "paths": [
+      "tests/contracts/test_app05_screens.py",
+      "docs/app05-device-evidence.md"
+    ],
+    "remote": null,
+    "rev": 1,
+    "reviewer": null,
+    "state": "CLAIMED",
+    "title": "APP-05 devamı · Temel ekranlar (4 boyut × 2 tema, dokunma ve klavye)"
+  },
+  "before": {
+    "accept": "Dört boyut, iki tema, dokunma, klavye ve gerçek tarayıcı doğrulaması",
+    "base": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
+    "branch": null,
+    "contracts": [
+      "ui-screens"
+    ],
+    "deps": [
+      "UI-MD-01"
+    ],
+    "generation": 0,
+    "green": null,
+    "id": "APP-05-SCREENS",
+    "next": "4 boyut × 2 tema, dokunma hedefi, klavye erişimi ve ekran kanıtı",
+    "owner": null,
+    "paths": [
+      "tests/contracts/test_app05_screens.py",
+      "docs/app05-device-evidence.md"
+    ],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "READY",
+    "title": "APP-05 devamı · Temel ekranlar (4 boyut × 2 tema, dokunma ve klavye)"
+  },
+  "run": false,
+  "utc": "2026-12-28T00:14:34.791424+00:00"
+}

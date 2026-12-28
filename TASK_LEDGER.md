@@ -8,7 +8,7 @@ Bir satır bir görevdir. Revizyon değişmişse önce yeniden oku.
 | [APP-02](memory/tasks/APP-02.json) | BLOCKED | — | 0 | — |
 | [APP-03](memory/tasks/APP-03.json) | BLOCKED | — | 0 | — |
 | [APP-04](memory/tasks/APP-04.json) | BLOCKED | — | 0 | — |
-| [APP-05-SCREENS](memory/tasks/APP-05-SCREENS.json) | READY | — | 0 | — |
+| [APP-05-SCREENS](memory/tasks/APP-05-SCREENS.json) | REVIEW | antigravity | 3 | [99fffc28](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/99fffc28aa105a476165b87f0b263de24f808bcd) |
 | [APP-05](memory/tasks/APP-05.json) | READY | — | 0 | — |
 | [APP-06](memory/tasks/APP-06.json) | BLOCKED | — | 0 | — |
 | [AUTO-01](memory/tasks/AUTO-01.json) | BLOCKED | — | 0 | — |

@@ -1,0 +1,14 @@
+{
+  "failed": 0,
+  "note": "Headless Chrome with real glass_v4.css and studio.js, zero network, GOKBORU_TEST_MODE=1 GOKBORU_DB_GUARD=1; live server/Turso and physical device testing remain separate",
+  "passed": 1,
+  "sha": "99fffc28aa105a476165b87f0b263de24f808bcd",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest test_app05_screens.py (4 viewports x 2 themes)"
+  ],
+  "task": "APP-05-SCREENS",
+  "views": 8
+}
