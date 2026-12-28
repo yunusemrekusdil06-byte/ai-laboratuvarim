@@ -21,6 +21,15 @@ def test_workspace_shared_responsive_contract():
     assert 'verification==="fixture"' in (STATIC/"eklentiler.js").read_text()
     assert "AbortController" in (STATIC/"veri_ekonomi.js").read_text()
 
+def test_workspace_light_theme_flat_surface_contract():
+    css=(STATIC/"design01_workspaces.css").read_text()
+    light=css.split(":root[data-theme=light] {",1)[1].split("}",1)[0]
+    for token,value in {"--ws-page-surface":"var(--ws-bg)","--ws-card-surface":"var(--ws-card)","--ws-panel-shadow":"none","--ws-selected-shadow":"none","--ws-topbar-filter":"none"}.items():
+        assert f"{token}: {value};" in light
+    assert "gradient(" not in light
+    for name in ("not_defteri","eklentiler","veri_ekonomi"):
+        assert "design01_workspaces.css?v=3" in (STATIC/(name+".html")).read_text()
+
 def run(out):
     from fastapi import FastAPI
     from fastapi.staticfiles import StaticFiles
@@ -55,6 +64,9 @@ def run(out):
                         page.goto("http://gokboru.test/"+path);page.locator(ready).first.wait_for(state="visible")
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),(engine,w,path)
                         assert page.evaluate("document.documentElement.dataset.theme")==theme
+                        if theme=="light":
+                            surfaces=page.locator("body,.ws-topbar,.ws-panel,.ws-box,.ws-chart-card,.ws-news-card,.ws-kpi,.ws-tasks-box,.ws-plugin-card")
+                            assert surfaces.evaluate_all("xs=>xs.every(e=>{const s=getComputedStyle(e);return s.backgroundImage==='none'&&s.boxShadow==='none'&&s.backdropFilter==='none'})"),(engine,w,path)
                         if w==1536:
                             boxes=page.locator(".ws-panel").evaluate_all("xs=>xs.map(e=>{const b=e.getBoundingClientRect();return [b.x,b.y,b.width,b.height]})")
                             assert abs(boxes[0][0]-48)<2 and abs(boxes[0][1]-126)<2 and abs(boxes[0][2]-270)<10,boxes

@@ -9,6 +9,12 @@
   --ws-panel: linear-gradient(145deg,#121418ef,#1b2026f0 65%,#222a30e8);
   --ws-card: #ffffff07;
   --ws-card-hover: #ffffff0e;
+  --ws-page-surface: radial-gradient(ellipse at 95% 3%, #26313b70, transparent 42%), radial-gradient(ellipse at 8% 98%, #29394270, transparent 40%), var(--ws-bg);
+  --ws-card-surface: linear-gradient(130deg,var(--ws-card),var(--ws-card-hover));
+  --ws-panel-shadow: inset 0 1px 0 #ffffff08;
+  --ws-selected-shadow: inset 0 0 14px #c3d1de20;
+  --ws-selected-border: #b6c3ce;
+  --ws-topbar-filter: blur(18px);
   --ws-border: rgba(215,225,235,.19);
   --ws-border-strong: rgba(215,225,235,.32);
   --ws-text: #f4f4f5;
@@ -56,7 +62,7 @@ html, body {
   min-height: 58px;
   position: relative;
   border: 1px solid var(--ws-border);
-  backdrop-filter: blur(18px);
+  backdrop-filter: var(--ws-topbar-filter);
 }
 
 .ws-top-left,
@@ -751,11 +757,11 @@ html, body {
 }
 
 /* Shared workspace reference geometry — one responsive layout, not duplicated panels. */
-body { background: radial-gradient(ellipse at 95% 3%, #26313b70, transparent 42%), radial-gradient(ellipse at 8% 98%, #29394270, transparent 40%), var(--ws-bg); }
+body { background: var(--ws-page-surface); }
 .ws-dot { background:var(--ws-muted);box-shadow:none;flex-shrink:0; }
 .ws-status-pill { white-space:normal; }
 .ws-topbar > .ws-status-pill { margin-inline:auto; max-width:34%; }
-.ws-panel { box-shadow:inset 0 1px 0 #ffffff08; }
+.ws-panel { box-shadow:var(--ws-panel-shadow); }
 .ws-search { margin-bottom:28px; }
 .ws-search input { font-size:15px; }
 .ws-sec-label { font-weight:400; letter-spacing:0; }
@@ -773,13 +779,13 @@ body { background: radial-gradient(ellipse at 95% 3%, #26313b70, transparent 42%
 .ws-right-body .ws-box { font-size:15px; line-height:1.5; }
 .ws-input-row { margin:12px 0 0; min-height:44px; border-radius:9px; }
 .ws-input-row input { font-size:14px; }
-.ws-box, .ws-chart-card, .ws-news-card, .ws-kpi, .ws-tasks-box, .ws-plugin-card { border-radius:12px; background:linear-gradient(130deg,var(--ws-card),var(--ws-card-hover)); }
+.ws-box, .ws-chart-card, .ws-news-card, .ws-kpi, .ws-tasks-box, .ws-plugin-card { border-radius:12px; background:var(--ws-card-surface); }
 .ws-kpi-grid { gap:16px; margin-top:10px; margin-bottom:20px; }
 .ws-kpi { min-height:116px; padding:17px; }
 .ws-kpi-label,.ws-kpi-delta { font-size:14px; }
 .ws-chart-card { padding:16px; margin-bottom:20px; }
 .ws-chart-svg { height:210px; }
-.ws-plugin-card.is-selected { border-color:#b6c3ce;box-shadow:inset 0 0 14px #c3d1de20; background:var(--ws-card-hover); }
+.ws-plugin-card.is-selected { border-color:var(--ws-selected-border);box-shadow:var(--ws-selected-shadow); background:var(--ws-card-hover); }
 .ws-plugin-card .ws-plugin-icon svg { width:30px;height:30px; }
 .ws-plugin-card > div:last-child { border-top:1px solid var(--ws-border); margin-top:auto; }
 .ws-plugin-card > div:nth-child(2) { font-size:18px!important; }
@@ -809,8 +815,26 @@ body { background: radial-gradient(ellipse at 95% 3%, #26313b70, transparent 42%
 [hidden] { display:none!important; }
 :focus-visible { outline:2px solid var(--ws-accent)!important; outline-offset:2px; }
 button:disabled { opacity:.5; cursor:not-allowed; }
-:root[data-theme=light] { color-scheme:light;--ws-bg:#e6eaee;--ws-panel:linear-gradient(145deg,#fafbfd,#e9edf1);--ws-card:#27394a05;--ws-card-hover:#27394a0e;--ws-border:#8f9daa65;--ws-border-strong:#60758780;--ws-text:#18222b;--ws-muted:#46515b;--ws-dim:#52616e;--ws-accent:#1869a7;--ws-green:#176c50; }
-:root[data-theme=light] body { background:radial-gradient(ellipse at 95% 3%,#9ab2c766,transparent 42%),var(--ws-bg); }
+:root[data-theme=light] {
+  color-scheme: light;
+  --ws-bg: #f4f5f7;
+  --ws-panel: #ffffff;
+  --ws-card: #f7f8fa;
+  --ws-card-hover: #edf0f3;
+  --ws-border: #d5dbe1;
+  --ws-border-strong: #9ba8b5;
+  --ws-text: #18222b;
+  --ws-muted: #46515b;
+  --ws-dim: #52616e;
+  --ws-accent: #1869a7;
+  --ws-green: #176c50;
+  --ws-page-surface: var(--ws-bg);
+  --ws-card-surface: var(--ws-card);
+  --ws-panel-shadow: none;
+  --ws-selected-shadow: none;
+  --ws-selected-border: #758493;
+  --ws-topbar-filter: none;
+}
 :root[data-theme=light] .ws-right-body [style*="color:#"],:root[data-theme=light] .ws-center [style*="color:#"] { color:var(--ws-muted)!important; }
 :root[data-theme=light] .ws-toggle { background:#bac2c9; }
 :root[data-theme=light] .ws-toggle.is-on { background:#647b90; }
