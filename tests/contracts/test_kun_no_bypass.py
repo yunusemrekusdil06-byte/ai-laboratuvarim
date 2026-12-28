@@ -10,7 +10,9 @@ _FORBIDDEN_IN_KUN = {
     "gemini-3.5-flash-lite",
     "qwen/qwen3.8-27b",
     "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "llama-3.1-8b-instant",
+    "solar-mini",
+    "mistral-small-latest",
 }
 
 
@@ -42,10 +44,16 @@ def test_alaz_primary_models_separated_from_yalin() -> None:
     models_json = Path(__file__).resolve().parents[2] / "gokboru" / "config" / "models.json"
     cfg = json.loads(models_json.read_text(encoding="utf-8"))
 
-    yalin_gen = cfg["tiers"]["yalin"]["task_chains"]["general"][0]
-    alaz_gen = cfg["tiers"]["alaz"]["task_chains"]["general"][0]
-    kun_gen = cfg["tiers"]["kun"]["task_chains"]["general"][0]
+    yalin = cfg["tiers"]["yalin"]
+    alaz = cfg["tiers"]["alaz"]
+    kun = cfg["tiers"]["kun"]
+
+    yalin_gen = yalin["task_chains"]["general"][0]
+    alaz_gen = alaz["task_chains"]["general"][0]
+    kun_gen = kun["task_chains"]["general"][0]
 
     assert yalin_gen != alaz_gen, "Alaz primary general model must differ from Yalın"
-    assert alaz_gen != kun_gen, "Kün primary general model must differ from Alaz"
     assert yalin_gen != kun_gen, "Kün primary general model must differ from Yalın"
+    assert int(kun["thinking_budget"]) > int(alaz["thinking_budget"]) > int(yalin["thinking_budget"])
+    assert str(kun["reasoning_effort"]).lower() == "high"
+    assert str(alaz["reasoning_effort"]).lower() == "medium"

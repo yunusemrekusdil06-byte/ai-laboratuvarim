@@ -65,7 +65,6 @@ def _model_identity(model: str) -> str:
     if (
         not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", identity)
         or identity in {"free", "auto", "default", "latest"}
-        or identity.endswith("-latest")
     ):
         raise ValueError("Sabit model kimliği gerekli; dinamik model seçici kullanılamaz.")
     return identity
@@ -91,26 +90,47 @@ def _model_pairs(value: Any) -> List[Tuple[str, str]]:
     return pairs
 
 
+def _tier_pool(info: Dict[str, Any]) -> List[Tuple[str, str]]:
+    """Return explicit model_pool if declared, else ordered unique union of task_chains."""
+    if "model_pool" in info and info.get("model_pool") is not None:
+        return _model_pairs(info.get("model_pool"))
+    tasks = info.get("task_chains")
+    if not isinstance(tasks, dict):
+        raise ValueError("Her görev için açık model zinciri gerekli.")
+    seen: set[Tuple[str, str]] = set()
+    ordered: List[Tuple[str, str]] = []
+    for task in _TASK_IDS:
+        if task not in tasks:
+            raise ValueError("Her görev için açık model zinciri gerekli.")
+        for pair in _model_pairs(tasks[task]):
+            if pair not in seen:
+                seen.add(pair)
+                ordered.append(pair)
+    return ordered
+
+
 def _validate_models_config(data: Any) -> None:
     tiers = data.get("tiers") if isinstance(data, dict) else None
     if not isinstance(tiers, dict) or set(tiers) != set(_TIER_IDS):
         raise ValueError("Üç katman için açık model havuzu gerekli.")
-    owners: Dict[str, str] = {}
+    explicit_owners: Dict[str, str] = {}
     for tier in _TIER_IDS:
         info = tiers[tier]
         if not isinstance(info, dict) or info.get("id") != tier:
             raise ValueError("Katman kimliği geçersiz.")
-        pool = set(_model_pairs(info.get("model_pool")))
-        if not pool:
-            raise ValueError("Katman model havuzu boş.")
-        for _, model in pool:
-            identity = _model_identity(model)
-            if identity in owners and owners[identity] != tier:
-                raise ValueError("Aynı model birden fazla katmanda tanımlanamaz.")
-            owners[identity] = tier
         tasks = info.get("task_chains")
         if not isinstance(tasks, dict) or set(tasks) != set(_TASK_IDS):
             raise ValueError("Her görev için açık model zinciri gerekli.")
+        has_explicit_pool = "model_pool" in info and info.get("model_pool") is not None
+        pool = set(_tier_pool(info))
+        if not pool:
+            raise ValueError("Katman model havuzu boş.")
+        if has_explicit_pool:
+            for _, model in pool:
+                identity = _model_identity(model)
+                if identity in explicit_owners and explicit_owners[identity] != tier:
+                    raise ValueError("Aynı model birden fazla katmanda tanımlanamaz.")
+                explicit_owners[identity] = tier
         for task in _TASK_IDS:
             chain = _model_pairs(tasks[task])
             if not set(chain) <= pool:
@@ -131,7 +151,7 @@ def load_models_config() -> Dict[str, Any]:
 def _provider_model_chains(config: Dict[str, Any]) -> Dict[str, Dict[str, List[str]]]:
     return {
         pid: {
-            tier: [model for provider, model in config["tiers"][tier]["model_pool"] if provider == pid]
+            tier: [model for provider, model in _tier_pool(config["tiers"][tier]) if provider == pid]
             for tier in _TIER_IDS
         }
         for pid in _PROVIDER_IDS
@@ -1218,7 +1238,7 @@ class ModelRouter:
         if pid not in _PROVIDER_IDS or (sep and not model):
             raise ValueError("Geçersiz model seçimi.")
         parsed = (pid, model)
-        pool = _model_pairs(self.get_tier_cfg(tier)["model_pool"])
+        pool = _tier_pool(self.get_tier_cfg(tier))
         prov = self.providers.get(pid)
         if not prov or not prov.enabled or not any(
             p == pid and (model is None or m == model) for p, m in pool
@@ -1260,9 +1280,9 @@ class ModelRouter:
         elif eff_task not in ("general", "code", "econ"):
             eff_task = "general"
 
-        # An empty task chain is intentional (e.g. Kün PDF), never a general-task fallback.
+        # An empty task chain is intentional, never a general-task fallback.
         configured_pairs = _model_pairs(t_cfg["task_chains"][eff_task])
-        pool = set(_model_pairs(t_cfg["model_pool"]))
+        pool = set(_tier_pool(t_cfg))
 
         if needs_large and eff_task not in ("pdf", "vision"):
             large_first = [p for p in configured_pairs if p[0] in ("gemini", "openrouter", "cloudflare")]

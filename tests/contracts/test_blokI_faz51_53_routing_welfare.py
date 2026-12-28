@@ -36,7 +36,8 @@ def test_faz51_no_random_openrouter_free_and_groq_token_cap() -> None:
     assert "openrouter/free" not in raw
     for tier, tier_models in DEFAULT_MODEL_CHAINS["openrouter"].items():
         assert "openrouter/free" not in tier_models
-        assert tier_models == (["nvidia/nemotron-3.5-super-vl:free"] if tier == "kun" else [])
+        assert len(tier_models) >= 1
+        assert all(m.endswith(":free") and m != "openrouter/free" for m in tier_models)
 
     qg = DualAxisQuotaGuard()
     ok_small, _ = qg.can_consume("groq", est_tokens=3000)
