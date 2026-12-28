@@ -9,7 +9,7 @@
     "RC4-CANDIDATE"
   ],
   "generation": 2,
-  "green": "250e821b912ae11df951a883bc007bdd75829639",
+  "green": "c2772939cb58e90fb1bc92b33266b7435968b9b3",
   "id": "DESIGN-RESCUE-02",
   "next": "Not Defteri, Eklentiler ve Veri ve Ekonomi referanslarını mevcut ana ekran kurtarma noktasından onar; mekanik kanıt; canlıya dokunma.",
   "owner": "dexter",
@@ -29,9 +29,9 @@
     "docs/design-workspaces-evidence.md",
     "gokboru/engineering_ledger/events.jsonl"
   ],
-  "remote": "250e821b912ae11df951a883bc007bdd75829639",
-  "rev": 3,
+  "remote": "c2772939cb58e90fb1bc92b33266b7435968b9b3",
+  "rev": 4,
   "reviewer": null,
-  "state": "CLAIMED",
+  "state": "IN_PROGRESS",
   "title": "DESIGN-01 çalışma alanları kurtarma"
 }
