@@ -922,3 +922,15 @@ def test_hub_gate_propagates_failed_full_gate(tmp_path, monkeypatch):
     monkeypatch.setattr(pm, "run_checks", fail)
     with pytest.raises(ValueError, match="full application gate failed"):
         pm.run_hub_checks(tmp_path)
+
+
+def test_create_preserves_projection_order_for_prefix_task_ids(recovery_hub):
+    from types import SimpleNamespace
+    hub, _ = recovery_hub
+    args = SimpleNamespace(op="create", task="DEMO-SUB", actor="one",
+                           title="Related synthetic task", paths=["other.md"],
+                           contracts=["projection-order"], deps=[], state="READY")
+    assert pm.transaction(args) == 0
+    pm.check()
+    assert [t["id"] for t in pm.tasks()] == ["DEMO-SUB", "DEMO"]
+    assert pm.remote(hub, pm.HUB) == pm.git(hub, "rev-parse", "HEAD")
