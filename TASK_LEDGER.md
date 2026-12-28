@@ -8,13 +8,14 @@ Bir satır bir görevdir. Revizyon değişmişse önce yeniden oku.
 | [APP-02](memory/tasks/APP-02.json) | BLOCKED | — | 0 | — |
 | [APP-03](memory/tasks/APP-03.json) | BLOCKED | — | 0 | — |
 | [APP-04](memory/tasks/APP-04.json) | BLOCKED | — | 0 | — |
+| [APP-05-SCREENS](memory/tasks/APP-05-SCREENS.json) | READY | — | 0 | — |
 | [APP-05](memory/tasks/APP-05.json) | READY | — | 0 | — |
 | [APP-06](memory/tasks/APP-06.json) | BLOCKED | — | 0 | — |
 | [AUTO-01](memory/tasks/AUTO-01.json) | BLOCKED | — | 0 | — |
 | [DESIGN-01](memory/tasks/DESIGN-01.json) | BLOCKED | — | 0 | — |
-| [MEM-PILOT](memory/tasks/MEM-PILOT.json) | VERIFIED | dexter | 4 | [d6de1685](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/d6de1685699dbdcc50fb4726e9427036f8578cb0) |
+| [MEM-PILOT](memory/tasks/MEM-PILOT.json) | ACCEPTED | dexter | 5 | [d6de1685](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/d6de1685699dbdcc50fb4726e9427036f8578cb0) |
 | [RC4-PANEL](memory/tasks/RC4-PANEL.json) | INTERRUPTED | dexter | 4 | [efb36c0d](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/efb36c0d940a87a3e3328c81d86b4a8fe1f1b85b) |
-| [RC4-STUDIO](memory/tasks/RC4-STUDIO.json) | VERIFIED | antigravity | 6 | [c502dbbd](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/c502dbbdd22683ba0b460ab02a032f3c9c0ec26e) |
+| [RC4-STUDIO](memory/tasks/RC4-STUDIO.json) | ACCEPTED | antigravity | 7 | [c502dbbd](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/c502dbbdd22683ba0b460ab02a032f3c9c0ec26e) |
 | [RC4-UI](memory/tasks/RC4-UI.json) | INTERRUPTED | dexter | 3 | [df3d9e10](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/df3d9e10380560f010f7ca379bd388a01387a471) |
 | [RELEASE-01](memory/tasks/RELEASE-01.json) | BLOCKED | — | 0 | — |
-| [UI-MD-01](memory/tasks/UI-MD-01.json) | REVIEW | antigravity | 3 | [2dc1f8db](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/2dc1f8db9a2370e2bd1fd00cbdb66d813bd633f1) |
+| [UI-MD-01](memory/tasks/UI-MD-01.json) | VERIFIED | antigravity | 4 | [2dc1f8db](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/2dc1f8db9a2370e2bd1fd00cbdb66d813bd633f1) |

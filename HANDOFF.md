@@ -11,15 +11,14 @@
 | [APP-02](memory/tasks/APP-02.json) | BLOCKED / — | Ayrı deneme hedefi doğrula |
 | [APP-03](memory/tasks/APP-03.json) | BLOCKED / — | Test yetkisi ve maliyet sınırını doğrula |
 | [APP-04](memory/tasks/APP-04.json) | BLOCKED / — | Önce APP-02, APP-03 · Ayrı verilerle üç katmanda HTTP ve tarayıcı kontrolü |
-| [APP-05](memory/tasks/APP-05.json) | READY / — | Önce UI-MD-01 · Biçimli metin ve cihaz incelemesi |
+| [APP-05-SCREENS](memory/tasks/APP-05-SCREENS.json) | READY / — | 4 boyut × 2 tema, dokunma hedefi, klavye erişimi ve ekran kanıtı |
+| [APP-05](memory/tasks/APP-05.json) | READY / — | Biçimli metin ve cihaz incelemesi |
 | [APP-06](memory/tasks/APP-06.json) | BLOCKED / — | Önce APP-02 · İzole sürüm ve veri kopyası oluştur |
 | [AUTO-01](memory/tasks/AUTO-01.json) | BLOCKED / — | Ayrı #40 onayını bekle |
 | [DESIGN-01](memory/tasks/DESIGN-01.json) | BLOCKED / — | Ayrı faz onayı bekle |
-| [MEM-PILOT](memory/tasks/MEM-PILOT.json) | VERIFIED / dexter | Kurucu kabulü bekle |
 | [RC4-PANEL](memory/tasks/RC4-PANEL.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
-| [RC4-STUDIO](memory/tasks/RC4-STUDIO.json) | VERIFIED / antigravity | Kurucu kabulü bekle |
 | [RC4-UI](memory/tasks/RC4-UI.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [RELEASE-01](memory/tasks/RELEASE-01.json) | BLOCKED / — | Önce APP-02, APP-03, APP-04, APP-05, APP-06 · Kurucu kararını bekle |
-| [UI-MD-01](memory/tasks/UI-MD-01.json) | REVIEW / antigravity | Bağımsız kontrol |
+| [UI-MD-01](memory/tasks/UI-MD-01.json) | VERIFIED / antigravity | Kurucu kabulü bekle |
 
 Kayıt zamanı ve işlem geçmişi görev dosyalarında. Eşitleme bekleyen yerel işlemler için merkez bilgisayarındaki git status ve git log kontrol edilir.

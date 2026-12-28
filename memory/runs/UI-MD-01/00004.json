@@ -1,0 +1,13 @@
+{
+  "failed": 0,
+  "note": "Verified 2dc1f8db9a2370e2bd1fd00cbdb66d813bd633f1; Qt/QJSEngine remains a separate RC4 host check",
+  "passed": 2,
+  "sha": "2dc1f8db9a2370e2bd1fd00cbdb66d813bd633f1",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "JS_OK",
+    "pytest test_markdown_browser.py (Node VM + headless Chrome)"
+  ],
+  "task": "UI-MD-01"
+}

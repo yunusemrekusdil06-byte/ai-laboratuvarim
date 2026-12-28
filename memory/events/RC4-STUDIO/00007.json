@@ -1,0 +1,76 @@
+{
+  "action": "accept",
+  "actor": "founder",
+  "after": {
+    "accept": "Canvas Markdown fail-closed; akademik dialog ve geliştirme paneli ayrı; 2 motor gerçek fixture; eski yanıt yarışı, misafir RBAC ve no-write açılış; bağımsız inceleme",
+    "base": "efb36c0d940a87a3e3328c81d86b4a8fe1f1b85b",
+    "branch": "review/work/RC4-STUDIO/antigravity-2",
+    "contracts": [
+      "ui",
+      "markdown",
+      "canvas-html",
+      "academic-workspace"
+    ],
+    "deps": [
+      "APP-01"
+    ],
+    "generation": 2,
+    "green": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
+    "id": "RC4-STUDIO",
+    "next": "Canvas ortak temizleme sınırı; ayrı akademik dialog; yarış ve yetkilendirme testleri; bağımsız inceleme",
+    "owner": "antigravity",
+    "paths": [
+      "gokboru/static/index.html",
+      "gokboru/static/glass_ui_v4.js",
+      "gokboru/static/glass_v4.css",
+      "gokboru/static/canvas_cards_v4.js",
+      "gokboru/static/workspace_reports.js",
+      "gokboru/static/studio.js",
+      "tests/contracts/test_rc4_studio.py",
+      "gokboru/engineering_ledger/events.jsonl",
+      "docs/rc4-studio-evidence.md"
+    ],
+    "remote": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
+    "rev": 7,
+    "reviewer": "gemini",
+    "state": "ACCEPTED",
+    "title": "RC4 devamı · Canvas güvenlik sınırı ve akademik çalışma alanı"
+  },
+  "before": {
+    "accept": "Canvas Markdown fail-closed; akademik dialog ve geliştirme paneli ayrı; 2 motor gerçek fixture; eski yanıt yarışı, misafir RBAC ve no-write açılış; bağımsız inceleme",
+    "base": "efb36c0d940a87a3e3328c81d86b4a8fe1f1b85b",
+    "branch": "review/work/RC4-STUDIO/antigravity-2",
+    "contracts": [
+      "ui",
+      "markdown",
+      "canvas-html",
+      "academic-workspace"
+    ],
+    "deps": [
+      "APP-01"
+    ],
+    "generation": 2,
+    "green": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
+    "id": "RC4-STUDIO",
+    "next": "Canvas ortak temizleme sınırı; ayrı akademik dialog; yarış ve yetkilendirme testleri; bağımsız inceleme",
+    "owner": "antigravity",
+    "paths": [
+      "gokboru/static/index.html",
+      "gokboru/static/glass_ui_v4.js",
+      "gokboru/static/glass_v4.css",
+      "gokboru/static/canvas_cards_v4.js",
+      "gokboru/static/workspace_reports.js",
+      "gokboru/static/studio.js",
+      "tests/contracts/test_rc4_studio.py",
+      "gokboru/engineering_ledger/events.jsonl",
+      "docs/rc4-studio-evidence.md"
+    ],
+    "remote": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
+    "rev": 6,
+    "reviewer": "gemini",
+    "state": "VERIFIED",
+    "title": "RC4 devamı · Canvas güvenlik sınırı ve akademik çalışma alanı"
+  },
+  "run": false,
+  "utc": "2026-12-28T00:13:22.266998+00:00"
+}
