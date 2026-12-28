@@ -1,0 +1,37 @@
+{
+  "action": "create",
+  "actor": "dexter",
+  "after": {
+    "accept": "D12 ana sohbet V01/V02 açık mod yüzeyleri; DESIGN-RESCUE-01 ve -02 devamı; mevcut işlevler ve koyu mod korunur; gerçek tarayıcı kanıtı; canlı dal yok.",
+    "base": "c2772939cb58e90fb1bc92b33266b7435968b9b3",
+    "branch": null,
+    "contracts": [
+      "design-shell-light-d12"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 0,
+    "green": null,
+    "id": "DESIGN-SHELL-LIGHT-01",
+    "next": "D12 ana sohbet V01/V02 açık mod yüzeyleri; DESIGN-RESCUE-01 ve -02 devamı; mevcut işlevler ve koyu mod korunur; gerçek tarayıcı kanıtı; canlı dal yok.",
+    "owner": null,
+    "paths": [
+      "gokboru/static/design01_faz1.css",
+      "gokboru/static/glass_v4.css",
+      "gokboru/static/index.html",
+      "tests/contracts/test_design01_faz1.py",
+      "tests/contracts/test_design_rescue_ui.py",
+      "docs/design-rescue-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "READY",
+    "title": "D12 ana sohbet V01/V02 açık mod yüzeyleri; DESIGN-RESCUE-01 ve -02 devamı; mevcut işlevler ve koyu mod korunur; gerçek tarayıcı kanıtı; canlı dal yok."
+  },
+  "before": null,
+  "run": false,
+  "utc": "2026-12-28T20:42:53.249038+00:00"
+}
