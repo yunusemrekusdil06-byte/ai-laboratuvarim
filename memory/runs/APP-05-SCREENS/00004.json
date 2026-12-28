@@ -1,0 +1,12 @@
+{
+  "failed": 0,
+  "passed": 1,
+  "sha": "99fffc28aa105a476165b87f0b263de24f808bcd",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "JS_OK",
+    "8-view Chrome test 7.49s"
+  ],
+  "task": "APP-05-SCREENS"
+}

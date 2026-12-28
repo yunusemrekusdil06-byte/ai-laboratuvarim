@@ -1,0 +1,31 @@
+{
+  "action": "create",
+  "actor": "founder",
+  "after": {
+    "accept": "İki yazıcı, kesinti, yeniden başlatma ve geri okuma 0 veri kaybıyla geçer",
+    "base": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
+    "branch": null,
+    "contracts": [
+      "backup-prova"
+    ],
+    "deps": [],
+    "generation": 0,
+    "green": null,
+    "id": "APP-02-TURSO",
+    "next": "Yerel izole sahte Turso HTTP sunucusunda iki yazıcı, kesinti, flush ve geri okuma",
+    "owner": null,
+    "paths": [
+      "gokboru/app/turso_sync.py",
+      "tests/contracts/test_app02_turso_prova.py",
+      "docs/app02-turso-evidence.md"
+    ],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "READY",
+    "title": "APP-02 devamı · İzole Turso iki yazıcı, kesinti, yeniden başlatma ve geri okuma provası"
+  },
+  "before": null,
+  "run": false,
+  "utc": "2026-12-28T00:29:23.561345+00:00"
+}

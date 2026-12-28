@@ -18,8 +18,8 @@
     "docs/app05-device-evidence.md"
   ],
   "remote": "99fffc28aa105a476165b87f0b263de24f808bcd",
-  "rev": 3,
-  "reviewer": null,
-  "state": "REVIEW",
+  "rev": 5,
+  "reviewer": "gemini",
+  "state": "ACCEPTED",
   "title": "APP-05 devamı · Temel ekranlar (4 boyut × 2 tema, dokunma ve klavye)"
 }

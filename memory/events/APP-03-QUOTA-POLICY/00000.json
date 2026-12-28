@@ -1,0 +1,36 @@
+{
+  "action": "create",
+  "actor": "founder",
+  "after": {
+    "accept": "Kurucu %100, misafir 10 Yalın/2 Alaz/Kün kilitli, kayıtlı ≤%35 tavan + tam Türkçe mesajlar ve testler yeşil",
+    "base": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
+    "branch": null,
+    "contracts": [
+      "quota-policy"
+    ],
+    "deps": [],
+    "generation": 0,
+    "green": null,
+    "id": "APP-03-QUOTA-POLICY",
+    "next": "Backend kota politikası, API durum yanıtı ve monokrom kilitli katman seçici UI",
+    "owner": null,
+    "paths": [
+      "gokboru/app/dynamic_quota.py",
+      "gokboru/app/main.py",
+      "gokboru/static/mode_switcher_v3.js",
+      "gokboru/static/glass_ui_v4.js",
+      "gokboru/static/glass_v4.css",
+      "gokboru/static/index.html",
+      "tests/contracts/test_app03_quota_policy.py",
+      "docs/app03-quota-evidence.md"
+    ],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "READY",
+    "title": "APP-03 devamı · Kurucu %100, Misafir 10/2/0 ve Kayıtlı %35 kota + kurumsal kilit UI"
+  },
+  "before": null,
+  "run": false,
+  "utc": "2026-12-28T00:29:23.561345+00:00"
+}

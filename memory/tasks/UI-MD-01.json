@@ -15,8 +15,8 @@
     "tests/contracts/test_markdown_browser.py"
   ],
   "remote": "2dc1f8db9a2370e2bd1fd00cbdb66d813bd633f1",
-  "rev": 4,
+  "rev": 5,
   "reviewer": "gemini",
-  "state": "VERIFIED",
+  "state": "ACCEPTED",
   "title": "Markdown tarayıcı karşılaştırması"
 }

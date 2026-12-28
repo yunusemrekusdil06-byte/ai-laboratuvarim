@@ -8,10 +8,11 @@
 
 | Görev | Durum / sahip | Sonraki işlem |
 |---|---|---|
+| [APP-02-TURSO](memory/tasks/APP-02-TURSO.json) | READY / — | Yerel izole sahte Turso HTTP sunucusunda iki yazıcı, kesinti, flush ve geri okuma |
 | [APP-02](memory/tasks/APP-02.json) | BLOCKED / — | Ayrı deneme hedefi doğrula |
+| [APP-03-QUOTA-POLICY](memory/tasks/APP-03-QUOTA-POLICY.json) | READY / — | Backend kota politikası, API durum yanıtı ve monokrom kilitli katman seçici UI |
 | [APP-03](memory/tasks/APP-03.json) | BLOCKED / — | Test yetkisi ve maliyet sınırını doğrula |
 | [APP-04](memory/tasks/APP-04.json) | BLOCKED / — | Önce APP-02, APP-03 · Ayrı verilerle üç katmanda HTTP ve tarayıcı kontrolü |
-| [APP-05-SCREENS](memory/tasks/APP-05-SCREENS.json) | REVIEW / antigravity | Bağımsız kontrol |
 | [APP-05](memory/tasks/APP-05.json) | READY / — | Biçimli metin ve cihaz incelemesi |
 | [APP-06](memory/tasks/APP-06.json) | BLOCKED / — | Önce APP-02 · İzole sürüm ve veri kopyası oluştur |
 | [AUTO-01](memory/tasks/AUTO-01.json) | BLOCKED / — | Ayrı #40 onayını bekle |
@@ -19,6 +20,5 @@
 | [RC4-PANEL](memory/tasks/RC4-PANEL.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [RC4-UI](memory/tasks/RC4-UI.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [RELEASE-01](memory/tasks/RELEASE-01.json) | BLOCKED / — | Önce APP-02, APP-03, APP-04, APP-05, APP-06 · Kurucu kararını bekle |
-| [UI-MD-01](memory/tasks/UI-MD-01.json) | VERIFIED / antigravity | Kurucu kabulü bekle |
 
 Kayıt zamanı ve işlem geçmişi görev dosyalarında. Eşitleme bekleyen yerel işlemler için merkez bilgisayarındaki git status ve git log kontrol edilir.
