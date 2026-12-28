@@ -1,0 +1,72 @@
+{
+  "action": "claim",
+  "actor": "dexter",
+  "after": {
+    "accept": "Kurucunun Gökbörü referanslarında kare metalik amblem, tek header/hamburger/footer ve geniş masaüstü kompozisyonu; mobil ve tablet taşmasız; açık/koyu okunurluk; gerçek index.html ile iki motor, gerçek tıklama; ayrı inceleme ve kurucu görsel kabulü.",
+    "base": "d2b7507bd2a1748b7c63fafcc217f0efc14bc584",
+    "branch": "review/work/DESIGN-RESCUE-01/dexter-1",
+    "contracts": [
+      "design-rescue-shell",
+      "ui"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 1,
+    "green": null,
+    "id": "DESIGN-RESCUE-01",
+    "next": "Ana ekran ve ekleme menüsünü mevcut bağlantıları koruyarak gerçek referansa yaklaştır; gerçek tarayıcı kanıtı; sonraki çalışma alanları ayrı kapsam; canlı dal yok.",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/static/index.html",
+      "gokboru/static/glass_ui_v4.js",
+      "gokboru/static/glass_v4.css",
+      "gokboru/static/design01_faz1.js",
+      "gokboru/static/design01_faz1.css",
+      "tests/contracts/test_design01_faz1.py",
+      "tests/contracts/test_design_rescue_ui.py",
+      "docs/design-rescue-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": null,
+    "rev": 1,
+    "reviewer": null,
+    "state": "CLAIMED",
+    "title": "DESIGN-01 mevcut ana ekran kurtarma · referans ve gerçek DOM"
+  },
+  "before": {
+    "accept": "Kurucunun Gökbörü referanslarında kare metalik amblem, tek header/hamburger/footer ve geniş masaüstü kompozisyonu; mobil ve tablet taşmasız; açık/koyu okunurluk; gerçek index.html ile iki motor, gerçek tıklama; ayrı inceleme ve kurucu görsel kabulü.",
+    "base": "d2b7507bd2a1748b7c63fafcc217f0efc14bc584",
+    "branch": null,
+    "contracts": [
+      "design-rescue-shell",
+      "ui"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 0,
+    "green": null,
+    "id": "DESIGN-RESCUE-01",
+    "next": "Ana ekran ve ekleme menüsünü mevcut bağlantıları koruyarak gerçek referansa yaklaştır; gerçek tarayıcı kanıtı; sonraki çalışma alanları ayrı kapsam; canlı dal yok.",
+    "owner": null,
+    "paths": [
+      "gokboru/static/index.html",
+      "gokboru/static/glass_ui_v4.js",
+      "gokboru/static/glass_v4.css",
+      "gokboru/static/design01_faz1.js",
+      "gokboru/static/design01_faz1.css",
+      "tests/contracts/test_design01_faz1.py",
+      "tests/contracts/test_design_rescue_ui.py",
+      "docs/design-rescue-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "READY",
+    "title": "DESIGN-01 mevcut ana ekran kurtarma · referans ve gerçek DOM"
+  },
+  "run": false,
+  "utc": "2026-12-28T03:16:59.689638+00:00"
+}
