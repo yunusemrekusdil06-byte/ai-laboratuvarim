@@ -290,27 +290,39 @@
               class="hidden absolute left-0 top-full mt-2 w-[270px] sm:w-[290px] rounded-2xl bg-sidebar/95 border border-white/[0.1] shadow-2xl backdrop-blur-xl p-2 space-y-1 z-50">
               <button type="button" id="tierOption_yalin" onclick="selectTierFromMenu('yalin')"
                 class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-surfaceHover transition-colors flex items-center justify-between gap-2">
-                <div>
-                  <div class="text-sm font-semibold text-zinc-100">Yalın</div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm font-semibold text-zinc-100">Yalın</span>
+                    <span id="tierLock_yalin" class="gb-tier-lock-slot hidden" aria-hidden="true"><svg class="gb-tier-lock-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+                  </div>
                   <div class="text-[11px] text-zinc-400 mt-0.5">Hızlı ve kompakt yanıtlar</div>
+                  <div id="tierLockMsg_yalin" class="gb-tier-lock-msg hidden"></div>
                 </div>
                 <span id="tierCheck_yalin" class="hidden text-sky-400 text-sm font-bold">✓</span>
               </button>
 
               <button type="button" id="tierOption_alaz" onclick="selectTierFromMenu('alaz')"
                 class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-surfaceHover transition-colors flex items-center justify-between gap-2">
-                <div>
-                  <div class="text-sm font-semibold text-zinc-100">Alaz</div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm font-semibold text-zinc-100">Alaz</span>
+                    <span id="tierLock_alaz" class="gb-tier-lock-slot hidden" aria-hidden="true"><svg class="gb-tier-lock-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+                  </div>
                   <div class="text-[11px] text-zinc-400 mt-0.5">Derin ve dengeli analiz</div>
+                  <div id="tierLockMsg_alaz" class="gb-tier-lock-msg hidden"></div>
                 </div>
                 <span id="tierCheck_alaz" class="hidden text-sky-400 text-sm font-bold">✓</span>
               </button>
 
               <button type="button" id="tierOption_kun" onclick="selectTierFromMenu('kun')"
                 class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-surfaceHover transition-colors flex items-center justify-between gap-2">
-                <div>
-                  <div class="text-sm font-semibold text-zinc-100">Kün</div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm font-semibold text-zinc-100">Kün</span>
+                    <span id="tierLock_kun" class="gb-tier-lock-slot hidden" aria-hidden="true"><svg class="gb-tier-lock-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+                  </div>
                   <div class="text-[11px] text-zinc-400 mt-0.5">Üst düzey muhakeme ve kapsamlı rapor</div>
+                  <div id="tierLockMsg_kun" class="gb-tier-lock-msg hidden"></div>
                 </div>
                 <span id="tierCheck_kun" class="hidden text-sky-400 text-sm font-bold">✓</span>
               </button>
@@ -1035,6 +1047,9 @@
       if (!menu) return;
       const isHidden = menu.classList.toggle('hidden');
       if (chev) chev.classList.toggle('rotate-180', !isHidden);
+      if (!isHidden && window.GokboruModeV3 && typeof window.GokboruModeV3.syncQuotaStatus === 'function') {
+        window.GokboruModeV3.syncQuotaStatus();
+      }
     }
 
     function closeTierMenu() {
@@ -1045,12 +1060,27 @@
     }
 
     function selectTierFromMenu(tier) {
+      const api = window.GokboruModeV3;
+      const opt = document.getElementById(`tierOption_${tier}`);
+      const locked = (api && typeof api.isTierLocked === 'function' && api.isTierLocked(tier))
+        || (opt && opt.getAttribute('data-locked') === 'true');
+      if (locked) {
+        const msg = (api && typeof api.getLockMessage === 'function' && api.getLockMessage(tier))
+          || (tier === 'kun' ? 'Kün modunu kullanmak için hesap oluşturun' : `Şu an Gökbörü'ye çok ilgi olduğundan geçici olarak ${tier === 'alaz' ? 'Alaz' : 'Kün'} modu kullanılamıyor`);
+        if (typeof showToast === 'function') showToast(msg, 'info');
+        setTier('yalin');
+        return false;
+      }
       setTier(tier);
       closeTierMenu();
+      return true;
     }
 
     function setTier(tier) {
-      state.tier = ['yalin', 'alaz', 'kun'].includes(tier) ? tier : 'alaz';
+      const next = ['yalin', 'alaz', 'kun'].includes(tier) ? tier : 'alaz';
+      const api = window.GokboruModeV3;
+      const locked = api && typeof api.isTierLocked === 'function' && api.isTierLocked(next);
+      state.tier = locked ? 'yalin' : next;
       localStorage.setItem('gokboru_tier_v4', state.tier);
       if (state.activeChatId) saveChatTier(state.activeChatId, state.tier);
       renderTierControls();

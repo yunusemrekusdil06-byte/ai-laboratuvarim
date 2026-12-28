@@ -180,21 +180,109 @@
     setMode(current, true);
   }
 
+  var LOCK_SVG = '<svg class="gb-tier-lock-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+  var DEFAULT_LOCK_MESSAGES = {
+    guest_kun: "Kün modunu kullanmak için hesap oluşturun",
+    busy_alaz: "Şu an Gökbörü'ye çok ilgi olduğundan geçici olarak Alaz modu kullanılamıyor",
+    busy_kun: "Şu an Gökbörü'ye çok ilgi olduğundan geçici olarak Kün modu kullanılamıyor"
+  };
+  var lastQuotaStatus = null;
+
+  function getTierMeta(tier) {
+    if (!lastQuotaStatus || !lastQuotaStatus.tiers) return null;
+    return lastQuotaStatus.tiers[tier] || null;
+  }
+
+  function isTierLocked(tier) {
+    var meta = getTierMeta(tier);
+    if (meta) return Boolean(meta.locked);
+    if (lastQuotaStatus && Array.isArray(lastQuotaStatus.locked_tiers)) {
+      return lastQuotaStatus.locked_tiers.indexOf(tier) !== -1;
+    }
+    return false;
+  }
+
+  function getLockMessage(tier) {
+    var meta = getTierMeta(tier);
+    if (meta && meta.lock_message) return String(meta.lock_message);
+    if (lastQuotaStatus && lastQuotaStatus.lock_messages && lastQuotaStatus.lock_messages[tier]) {
+      return String(lastQuotaStatus.lock_messages[tier]);
+    }
+    if (tier === "kun") return DEFAULT_LOCK_MESSAGES.guest_kun;
+    if (tier === "alaz") return DEFAULT_LOCK_MESSAGES.busy_alaz;
+    return "";
+  }
+
+  function applyQuotaStatus(payload) {
+    if (!payload || typeof payload !== "object") return null;
+    lastQuotaStatus = payload;
+    global.__gbQuotaState = payload;
+
+    var tiers = ["yalin", "alaz", "kun"];
+    for (var i = 0; i < tiers.length; i++) {
+      var t = tiers[i];
+      var locked = isTierLocked(t);
+      var msg = locked ? getLockMessage(t) : "";
+      var opt = typeof document !== "undefined" ? document.getElementById("tierOption_" + t) : null;
+      var lockEl = typeof document !== "undefined" ? document.getElementById("tierLock_" + t) : null;
+      var msgEl = typeof document !== "undefined" ? document.getElementById("tierLockMsg_" + t) : null;
+      if (opt) {
+        opt.setAttribute("data-locked", locked ? "true" : "false");
+        opt.setAttribute("aria-disabled", locked ? "true" : "false");
+        if (opt.classList) opt.classList.toggle("is-locked", locked);
+      }
+      if (lockEl) {
+        if (!lockEl.innerHTML || lockEl.innerHTML.indexOf("<svg") === -1) lockEl.innerHTML = LOCK_SVG;
+        if (lockEl.classList) lockEl.classList.toggle("hidden", !locked);
+        lockEl.setAttribute("aria-hidden", locked ? "false" : "true");
+      }
+      if (msgEl) {
+        msgEl.textContent = msg;
+        if (msgEl.classList) msgEl.classList.toggle("hidden", !locked || !msg);
+      }
+    }
+
+    if (global.state && isTierLocked(global.state.tier) && typeof global.setTier === "function") {
+      global.setTier("yalin");
+    }
+    return payload;
+  }
+
+  function syncQuotaStatus(profileId) {
+    if (typeof global.fetch !== "function") return Promise.resolve(null);
+    var pid = profileId;
+    if (!pid && global.state && global.state.activeProfileId) pid = global.state.activeProfileId;
+    var url = "/api/quota/status?profile_id=" + encodeURIComponent(pid || "guest");
+    return global.fetch(url)
+      .then(function (r) { return r && r.ok ? r.json() : null; })
+      .then(function (d) { return d ? applyQuotaStatus(d) : null; })
+      .catch(function () { return null; });
+  }
+
   global.GokboruModeV3 = {
     STORAGE_KEY: STORAGE_KEY,
     MODES: VALID_MODES,
+    LOCK_SVG: LOCK_SVG,
     getMode: getSavedMode,
     setMode: setMode,
     toggleMenu: toggleModeMenu,
     closeMenu: closeModeMenu,
-    mount: mountModeSwitcher
+    mount: mountModeSwitcher,
+    applyQuotaStatus: applyQuotaStatus,
+    syncQuotaStatus: syncQuotaStatus,
+    isTierLocked: isTierLocked,
+    getLockMessage: getLockMessage
   };
 
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", mountModeSwitcher);
+      document.addEventListener("DOMContentLoaded", function () {
+        mountModeSwitcher();
+        syncQuotaStatus();
+      });
     } else {
       mountModeSwitcher();
+      syncQuotaStatus();
     }
   }
 })(typeof window !== "undefined" ? window : globalThis);

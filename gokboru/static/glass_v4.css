@@ -1859,6 +1859,35 @@ html.light :is(#quotePreviewBar,#workspaceDrawer,#gbContextMenu) :is([class*="te
   background: var(--gb-glass-soft);
   border-color: var(--gb-border);
 }
+
+/* ── APP-03-QUOTA-POLICY: Monochrome 1.75px SVG Tier Lock UI ─────────────── */
+.gb-tier-lock-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gb-text-muted);
+  flex-shrink: 0;
+}
+.gb-tier-lock-ico {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  flex-shrink: 0;
+}
+.gb-tier-lock-msg {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--gb-text-muted);
+  margin-top: 3px;
+}
+#tierDropdownMenu button.is-locked {
+  opacity: 0.72;
+}
+html.light .gb-tier-lock-slot,
+html.light .gb-tier-lock-msg {
+  color: #52525b;
+}
 html.light #gbSettingsV4Panel { max-width:100%; }
 
 /* Keep shortcut labels readable above the frosted light panel. */
