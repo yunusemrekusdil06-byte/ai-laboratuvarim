@@ -449,7 +449,8 @@ def transaction(args):
             "utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         }
         updates = {ev_path: dump(ev), tp: dump(t)}
-        updates.update(views(sorted([*all_items, t], key=lambda x: x["id"])))
+        # Match tasks()'s canonical filename order, including prefix IDs.
+        updates.update(views(sorted([*all_items, t], key=lambda x: taskpath(x["id"]).name)))
         for p, body in updates.items():
             p = Path(p)
             p.parent.mkdir(parents=True, exist_ok=True)
