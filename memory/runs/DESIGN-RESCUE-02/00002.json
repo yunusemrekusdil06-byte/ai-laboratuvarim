@@ -1,0 +1,17 @@
+{
+  "adopted_from": "3c24145cea59319af9a63b529ec329811b1c98f6",
+  "failed": 0,
+  "founder_approval": true,
+  "js": 37,
+  "old_worker_stopped": true,
+  "passed": 232,
+  "sha": "250e821b912ae11df951a883bc007bdd75829639",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest contracts"
+  ],
+  "task": "DESIGN-RESCUE-02",
+  "warnings": 11
+}
