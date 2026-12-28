@@ -1,0 +1,24 @@
+{
+  "actual_browser_contexts": 16,
+  "ast_python": 129,
+  "code_parent": "c2da6989f7aa986dcead7f3501fff7bc3c342f22",
+  "evidence": "docs/design-rescue-evidence.md",
+  "failed": 0,
+  "js": 36,
+  "limitations": "Standalone Playwright not yet CI-integrated; old CLI fixtures used true Chromium via local adapter. Other three workspaces plus engine/provider/PDF/camera/auth scopes open.",
+  "passed": 230,
+  "review": "Independent reviewer/founder acceptance pending",
+  "services": "fixture only; no real model/Turso or device acceptance",
+  "sha": "3c24145cea59319af9a63b529ec329811b1c98f6",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest contracts",
+    "Chromium/Firefox actual index.html 16/16",
+    "Computed contrast >= 4.5:1 search and navigation in desktop both themes"
+  ],
+  "subtests": 30,
+  "task": "DESIGN-RESCUE-01",
+  "warnings": 6
+}

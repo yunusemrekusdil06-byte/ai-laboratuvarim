@@ -1,0 +1,72 @@
+{
+  "action": "checkpoint",
+  "actor": "dexter",
+  "after": {
+    "accept": "Kurucunun Gökbörü referanslarında kare metalik amblem, tek header/hamburger/footer ve geniş masaüstü kompozisyonu; mobil ve tablet taşmasız; açık/koyu okunurluk; gerçek index.html ile iki motor, gerçek tıklama; ayrı inceleme ve kurucu görsel kabulü.",
+    "base": "d2b7507bd2a1748b7c63fafcc217f0efc14bc584",
+    "branch": "review/work/DESIGN-RESCUE-01/dexter-1",
+    "contracts": [
+      "design-rescue-shell",
+      "ui"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 1,
+    "green": "3c24145cea59319af9a63b529ec329811b1c98f6",
+    "id": "DESIGN-RESCUE-01",
+    "next": "Ana ekran ve ekleme menüsünü mevcut bağlantıları koruyarak gerçek referansa yaklaştır; gerçek tarayıcı kanıtı; sonraki çalışma alanları ayrı kapsam; canlı dal yok.",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/static/index.html",
+      "gokboru/static/glass_ui_v4.js",
+      "gokboru/static/glass_v4.css",
+      "gokboru/static/design01_faz1.js",
+      "gokboru/static/design01_faz1.css",
+      "tests/contracts/test_design01_faz1.py",
+      "tests/contracts/test_design_rescue_ui.py",
+      "docs/design-rescue-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": "3c24145cea59319af9a63b529ec329811b1c98f6",
+    "rev": 3,
+    "reviewer": null,
+    "state": "IN_PROGRESS",
+    "title": "DESIGN-01 mevcut ana ekran kurtarma · referans ve gerçek DOM"
+  },
+  "before": {
+    "accept": "Kurucunun Gökbörü referanslarında kare metalik amblem, tek header/hamburger/footer ve geniş masaüstü kompozisyonu; mobil ve tablet taşmasız; açık/koyu okunurluk; gerçek index.html ile iki motor, gerçek tıklama; ayrı inceleme ve kurucu görsel kabulü.",
+    "base": "d2b7507bd2a1748b7c63fafcc217f0efc14bc584",
+    "branch": "review/work/DESIGN-RESCUE-01/dexter-1",
+    "contracts": [
+      "design-rescue-shell",
+      "ui"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 1,
+    "green": "c2da6989f7aa986dcead7f3501fff7bc3c342f22",
+    "id": "DESIGN-RESCUE-01",
+    "next": "Ana ekran ve ekleme menüsünü mevcut bağlantıları koruyarak gerçek referansa yaklaştır; gerçek tarayıcı kanıtı; sonraki çalışma alanları ayrı kapsam; canlı dal yok.",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/static/index.html",
+      "gokboru/static/glass_ui_v4.js",
+      "gokboru/static/glass_v4.css",
+      "gokboru/static/design01_faz1.js",
+      "gokboru/static/design01_faz1.css",
+      "tests/contracts/test_design01_faz1.py",
+      "tests/contracts/test_design_rescue_ui.py",
+      "docs/design-rescue-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": "c2da6989f7aa986dcead7f3501fff7bc3c342f22",
+    "rev": 2,
+    "reviewer": null,
+    "state": "IN_PROGRESS",
+    "title": "DESIGN-01 mevcut ana ekran kurtarma · referans ve gerçek DOM"
+  },
+  "run": true,
+  "utc": "2026-12-28T03:31:59.171695+00:00"
+}

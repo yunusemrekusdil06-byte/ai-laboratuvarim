@@ -10,7 +10,7 @@
     "RC4-CANDIDATE"
   ],
   "generation": 1,
-  "green": "c2da6989f7aa986dcead7f3501fff7bc3c342f22",
+  "green": "3c24145cea59319af9a63b529ec329811b1c98f6",
   "id": "DESIGN-RESCUE-01",
   "next": "Ana ekran ve ekleme menüsünü mevcut bağlantıları koruyarak gerçek referansa yaklaştır; gerçek tarayıcı kanıtı; sonraki çalışma alanları ayrı kapsam; canlı dal yok.",
   "owner": "dexter",
@@ -25,8 +25,8 @@
     "docs/design-rescue-evidence.md",
     "gokboru/engineering_ledger/events.jsonl"
   ],
-  "remote": "c2da6989f7aa986dcead7f3501fff7bc3c342f22",
-  "rev": 2,
+  "remote": "3c24145cea59319af9a63b529ec329811b1c98f6",
+  "rev": 3,
   "reviewer": null,
   "state": "IN_PROGRESS",
   "title": "DESIGN-01 mevcut ana ekran kurtarma · referans ve gerçek DOM"
