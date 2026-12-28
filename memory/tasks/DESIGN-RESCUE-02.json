@@ -1,14 +1,14 @@
 {
   "accept": "Kurucu referanslarına göre üç çalışma alanı; 1536 masaüstü, tablet, mobil ve tema; gerçek sayfa etkileşimi ve kaynak durumu; ayrı inceleme; canlı kabul yok.",
-  "base": "3c24145cea59319af9a63b529ec329811b1c98f6",
-  "branch": "review/work/DESIGN-RESCUE-02/dexter-1",
+  "base": "250e821b912ae11df951a883bc007bdd75829639",
+  "branch": "review/work/DESIGN-RESCUE-02/dexter-2",
   "contracts": [
     "design-rescue-workspaces"
   ],
   "deps": [
     "RC4-CANDIDATE"
   ],
-  "generation": 1,
+  "generation": 2,
   "green": "250e821b912ae11df951a883bc007bdd75829639",
   "id": "DESIGN-RESCUE-02",
   "next": "Not Defteri, Eklentiler ve Veri ve Ekonomi referanslarını mevcut ana ekran kurtarma noktasından onar; mekanik kanıt; canlıya dokunma.",
@@ -30,8 +30,8 @@
     "gokboru/engineering_ledger/events.jsonl"
   ],
   "remote": "250e821b912ae11df951a883bc007bdd75829639",
-  "rev": 2,
+  "rev": 3,
   "reviewer": null,
-  "state": "INTERRUPTED",
+  "state": "CLAIMED",
   "title": "DESIGN-01 çalışma alanları kurtarma"
 }
