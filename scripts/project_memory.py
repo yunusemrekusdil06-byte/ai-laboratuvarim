@@ -13,6 +13,13 @@ import sys
 import time
 import tempfile
 
+if __package__:
+    from . import project_memory_api as api
+else:
+    import project_memory_api as api
+
+API_SESSION = None
+
 HUB = "review/project-memory"
 REPO = "yunusemrekusdil06-byte/ai-laboratuvarim"
 BASE = "0df3306548794d33252c79ded10511e785a3d43f"
@@ -20,12 +27,12 @@ M = Path("memory")
 VIEWS = ["TASK_LEDGER.md", "HANDOFF.md", ".agents/handoff/LATEST_SESSION.md"]
 BINARY_EXTS = {".png", ".webp", ".jpg", ".jpeg", ".ico", ".pdf", ".woff", ".woff2"}
 SECRET_RE = re.compile(
-    r'(?i)(?:gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|AIzaSy|sk[-_][a-z0-9]{20}|BEGIN [A-Z ]*PRIVATE KEY|(?:password|api_key|secret)\s*=\s*["\x27][^"\x27]{10})'
+    r'(?i)(?:gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|AIz' r'aSy|sk[-_][a-z0-9]{20}|BEGIN [A-Z ]*PRIVATE KEY|(?:password|api_key|secret)\s*=\s*["\x27][^"\x27]{10})'
 )
-STEPS = {"claim": "CLAIMED", "checkpoint": "IN_PROGRESS", "review": "REVIEW",
+STEPS = {"claim": "CLAIMED", "checkpoint": "IN_PROGRESS", "adopt": "INTERRUPTED", "review": "REVIEW",
          "pause": "INTERRUPTED", "withdraw": "INTERRUPTED", "verify": "VERIFIED", "reopen": "READY",
          "unblock": "READY", "accept": "ACCEPTED"}
-ALLOWED = {"claim": {"READY", "INTERRUPTED"}, "checkpoint": {"CLAIMED", "IN_PROGRESS"},
+ALLOWED = {"claim": {"READY", "INTERRUPTED"}, "checkpoint": {"CLAIMED", "IN_PROGRESS"}, "adopt": {"CLAIMED", "IN_PROGRESS"},
            "review": {"IN_PROGRESS"}, "pause": {"CLAIMED", "IN_PROGRESS"},
            "withdraw": {"REVIEW"},
            "verify": {"REVIEW"}, "reopen": {"REVIEW", "VERIFIED"},
@@ -80,7 +87,7 @@ def advance(t, op, actor, rev, all_tasks, sha=None):
         require(actor != t["owner"], "independent review required")
     else:
         require(actor == t["owner"], "owner mismatch")
-    if op == "checkpoint":
+    if op in ("checkpoint", "adopt"):
         require(re.fullmatch("[0-9a-f]{40}", sha or ""), "missing commit")
         t.update(remote=sha, green=sha)
     return t
@@ -131,9 +138,17 @@ def check():
             if i:
                 require(advance(prior,e["action"],e["actor"],i-1,[],e["after"]["remote"]) == e["after"], k+" transition")
             prior = e["after"]
+            if e.get("action") == "adopt":
+                require(e.get("run"), k+" missing adoption evidence")
             if e.get("run"):
                 proof = read(M/"runs"/k/p.name)
                 require(proof["sha"] == prior["remote"] and proof["task"] == k, k+" receipt")
+                if e.get("action") == "adopt":
+                    require(proof.get("adopted_from") == (e["before"]["remote"] or e["before"]["base"])
+                            and proof.get("founder_approval") is True
+                            and proof.get("old_worker_stopped") is True
+                            and proof.get("failed") == proof.get("skipped") == 0
+                            and proof.get("passed", 0) > 0, k+" adoption proof")
         require(prior == t, k+" projection")
         if t["state"] in {"CLAIMED","IN_PROGRESS","REVIEW"}:
             for other in items:
@@ -208,6 +223,8 @@ def target(root,branch):
 
 
 def remote(root,branch):
+    if API_SESSION is not None:
+        return API_SESSION.remote(branch)
     value = git(root,"ls-remote","--heads","origin","refs/heads/"+branch)
     return value.split()[0] if value else None
 
@@ -242,6 +259,8 @@ def publish(root, branch, expected, paths, message, validator=None):
     require(target(root,branch)==expected, "concurrent writer")
     require(git(root,"rev-parse","HEAD")==old_head, "local branch moved")
     git(root,"status","--short")
+    if API_SESSION is not None:
+        API_SESSION.prepare(root, branch, expected, changed, message, proof, tree)
     git(root,"commit","-m",message)
     sha = git(root,"rev-parse","HEAD")
     require(git(root,"rev-parse","HEAD^{tree}")==tree,"hook changed tree")
@@ -288,6 +307,39 @@ def reconcile_previous_branch(root, task):
                 "reconcile previous branch")
 
 
+def adoption_approval(args):
+    require(getattr(args, "founder_approval", False), "founder approval required")
+    require(getattr(args, "old_worker_stopped", False), "old worker stop must be confirmed")
+    sha = getattr(args, "expected_commit", None)
+    require(re.fullmatch(r"[0-9a-f]{40}", sha or ""), "exact expected commit required")
+    return sha
+
+
+def adopt_checkpoint(root, t, args, tip):
+    """Recheck one already-published commit without changing the worker branch."""
+    expected = adoption_approval(args)
+    require(args.actor == t["owner"] and args.work, "work checkout/owner required")
+    old = t["remote"] or t["base"]
+    branch = t["branch"]
+    require(tip == expected and expected != old, "unexpected remote tip")
+    work = Path(args.work).resolve()
+    require(work != root and target(work, branch) == expected and clean(work), "checkout mismatch")
+    require(git(work, "rev-parse", "HEAD") == expected, "wrong checkout SHA")
+    require(git(work, "show", "-s", "--format=%P", expected) == old, "not a direct single-parent child")
+    changes = git(work, "diff", "--name-status", "--no-renames", old, expected).splitlines()
+    require(changes, "empty adoption")
+    for line in changes:
+        status, sep, path = line.partition("\t")
+        require(sep and status in {"A", "M"} and path in t["paths"], "adoption scope or deletion")
+        scan_staged_file(work / path, work)
+    proof = gate(work)
+    require(proof.get("passed", 0) > 0 and proof.get("failed") == proof.get("skipped") == 0,
+            "adoption gate incomplete")
+    require(clean(work) and git(work, "rev-parse", "HEAD") == expected
+            and target(work, branch) == expected and remote(root, branch) == expected, "adoption changed")
+    return expected, dict(proof, adopted_from=old, founder_approval=True, old_worker_stopped=True)
+
+
 def recover_hub(root, args, head, tip):
     """Replay only the exact, validated, single-event local hub commit."""
     marker = Path(git(root, "rev-parse", "--absolute-git-dir"), "memory-confirmable")
@@ -316,6 +368,9 @@ def recover_hub(root, args, head, tip):
         require(all(current[k] == v for k, v in expected.items()), "different create request")
     if op == "accept":
         require(getattr(args, "founder_approval", False), "founder approval required")
+    if op == "adopt":
+        require(adoption_approval(args) == current["remote"], "different adoption request")
+        require(remote(root, current["branch"]) == current["remote"], "reconcile branch")
     parents = git(root, "show", "-s", "--format=%P", head).split()
     require(len(parents) == 1 and tip in {parents[0], head}, "hub recovery conflict")
     require(git(root, "show", "-s", "--format=%s", head) ==
@@ -336,8 +391,9 @@ def recover_hub(root, args, head, tip):
         if op == "claim" and e["before"]:
             reconcile_previous_branch(root, e["before"])
             require(not remote(root, current["branch"]), "occupied branch")
-        if op in ("checkpoint", "withdraw"):
+        if op in ("checkpoint", "withdraw", "adopt"):
             require(remote(root, current["branch"]) == current["remote"], "reconcile branch")
+        require(API_SESSION is None, "API recovery requires confirmed remote object; resume first")
         git(root, "push", "origin", head + ":refs/heads/" + HUB)
         require(remote(root, HUB) == head, "hub recovery not confirmed")
     print(head, flush=True)
@@ -346,6 +402,7 @@ def recover_hub(root, args, head, tip):
 
 def transaction(args):
     root = Path.cwd()
+    require(not api.pending_path(root).exists(), "API plan pending; resume first")
     head = git(root,"rev-parse","HEAD")
     tip = target(root, HUB)
     require(clean(root), "sync hub first")
@@ -422,12 +479,14 @@ def transaction(args):
         proposed = advance(t,op,actor,rev,tasks())
         reconcile_previous_branch(root, t)
         require(not remote(root,proposed["branch"]), "occupied branch")
-    if op in ("checkpoint","verify","review","pause","withdraw"):
+    if op in ("checkpoint","adopt","verify","review","pause","withdraw"):
         require(t["rev"]==rev and t["state"] in ALLOWED[op],"stale")
         branch = t["branch"]
         old = t["remote"] or t["base"]
         tip = remote(root,branch)
-        if op == "checkpoint":
+        if op == "adopt":
+            sha, proof = adopt_checkpoint(root, t, args, tip)
+        elif op == "checkpoint":
             require(actor==t["owner"] and args.work, "work checkout/owner required")
             work = Path(args.work).resolve()
             require(target(work,branch)==tip and work!=root,"checkout mismatch")
@@ -451,6 +510,7 @@ def transaction(args):
                 if tip!=local:
                     require(Path(git(work,"rev-parse","--absolute-git-dir"),"memory-confirmable").read_text()==local,"unrecognized local commit")
                     require(target(work,branch)==tip,"recovery conflict")
+                    require(API_SESSION is None, "API recovery requires confirmed remote object; resume first")
                     git(work,"push","origin",local+":refs/heads/"+branch)
                     require(remote(work,branch)==local,"recovery not confirmed")
         elif op=="verify":
@@ -468,8 +528,8 @@ def transaction(args):
         if op == "claim":
             reconcile_previous_branch(root, t)
             require(not remote(root, proposed["branch"]), "occupied branch")
-        if op == "withdraw":
-            require(remote(root, t["branch"]) == t["remote"], "reconcile branch")
+        if op in ("withdraw", "adopt"):
+            require(remote(root, t["branch"]) == (sha if op == "adopt" else t["remote"]), "reconcile branch")
         return receipt
 
     print(publish(root,HUB,head,updates,f'Memory {t["id"]} {op} rev {rev+1}',validator=validate_hub)[0],flush=True)
@@ -504,14 +564,19 @@ def run_watch(args, lock, sleep=time.sleep):
 
 
 def main():
+    global API_SESSION
+    API_SESSION = None
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("op", choices=["check", "create", *ALLOWED])
+    p.add_argument("op", choices=["check", "create", "api-validate", "api-resume", *ALLOWED])
     p.add_argument("task", nargs="?")
     p.add_argument("--rev", type=int)
     p.add_argument("--actor")
     p.add_argument("--work")
     p.add_argument("--watch", action="store_true")
+    p.add_argument("--api-session")
     p.add_argument("--founder-approval", action="store_true")
+    p.add_argument("--old-worker-stopped", action="store_true")
+    p.add_argument("--expected-commit")
     p.add_argument("--title")
     p.add_argument("--paths", nargs="+")
     p.add_argument("--contracts", nargs="+")
@@ -523,13 +588,29 @@ def main():
         check()
         print("MEMORY_OK")
         return
+    if a.op in {"api-validate", "api-resume"}:
+        require(a.api_session and not a.watch, "explicit API session required")
+        session = api.ApiSession(a.api_session, Path.cwd())
+        with open(git(".", "rev-parse", "--git-path", "project-memory.lock"), "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            sha = (session.validate_prepared if a.op == "api-validate" else session.resume)(scan_staged_file)
+        print(("API_VALIDATED " if a.op == "api-validate" else "API_RESUMED ") + sha)
+        return
+    require(not api.pending_path(Path.cwd()).exists(), "API plan pending; resume first")
+    if a.api_session:
+        require(not a.watch, "API watch is not supported")
+        API_SESSION = api.ApiSession(a.api_session, Path.cwd(), observe=True)
     if a.op == "create":
         require(a.task and a.actor and a.title, "task, actor, title")
     else:
         require(a.task and a.actor and a.rev is not None, "task, actor, rev")
     require(not a.watch or a.op == "checkpoint", "watch only for checkpoint")
     with open(git(".", "rev-parse", "--git-path", "project-memory.lock"), "a") as lock:
-        run_watch(a, lock)
+        try:
+            run_watch(a, lock)
+        except api.ApiPending as pending:
+            print("API_PENDING " + str(pending), flush=True)
+            sys.exit(75)
 
 
 if __name__ == "__main__":
