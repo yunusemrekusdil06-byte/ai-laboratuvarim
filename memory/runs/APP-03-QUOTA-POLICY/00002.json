@@ -1,0 +1,13 @@
+{
+  "failed": 0,
+  "note": "D5 policy: founder 100%, guest 10/2/0, registered <=35% cap with exact Turkish lock messages & 1.75px monochrome SVG lock UI; legacy test_rc3_workflows 70/30 update pending",
+  "passed": 4,
+  "sha": "31ae4987f1e2fb280b928a42c892056ac8b55fb7",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "JS_OK",
+    "pytest test_app03_quota_policy.py (0.18s)"
+  ],
+  "task": "APP-03-QUOTA-POLICY"
+}

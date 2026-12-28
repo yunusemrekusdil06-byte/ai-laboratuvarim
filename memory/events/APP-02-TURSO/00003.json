@@ -1,0 +1,54 @@
+{
+  "action": "review",
+  "actor": "antigravity",
+  "after": {
+    "accept": "İki yazıcı, kesinti, yeniden başlatma ve geri okuma 0 veri kaybıyla geçer",
+    "base": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
+    "branch": "review/work/APP-02-TURSO/antigravity-1",
+    "contracts": [
+      "backup-prova"
+    ],
+    "deps": [],
+    "generation": 1,
+    "green": "9bdfba3f6792918da9b16c35dae7e0d9d2ce8cf5",
+    "id": "APP-02-TURSO",
+    "next": "Yerel izole sahte Turso HTTP sunucusunda iki yazıcı, kesinti, flush ve geri okuma",
+    "owner": "antigravity",
+    "paths": [
+      "gokboru/app/turso_sync.py",
+      "tests/contracts/test_app02_turso_prova.py",
+      "docs/app02-turso-evidence.md"
+    ],
+    "remote": "9bdfba3f6792918da9b16c35dae7e0d9d2ce8cf5",
+    "rev": 3,
+    "reviewer": null,
+    "state": "REVIEW",
+    "title": "APP-02 devamı · İzole Turso iki yazıcı, kesinti, yeniden başlatma ve geri okuma provası"
+  },
+  "before": {
+    "accept": "İki yazıcı, kesinti, yeniden başlatma ve geri okuma 0 veri kaybıyla geçer",
+    "base": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
+    "branch": "review/work/APP-02-TURSO/antigravity-1",
+    "contracts": [
+      "backup-prova"
+    ],
+    "deps": [],
+    "generation": 1,
+    "green": "9bdfba3f6792918da9b16c35dae7e0d9d2ce8cf5",
+    "id": "APP-02-TURSO",
+    "next": "Yerel izole sahte Turso HTTP sunucusunda iki yazıcı, kesinti, flush ve geri okuma",
+    "owner": "antigravity",
+    "paths": [
+      "gokboru/app/turso_sync.py",
+      "tests/contracts/test_app02_turso_prova.py",
+      "docs/app02-turso-evidence.md"
+    ],
+    "remote": "9bdfba3f6792918da9b16c35dae7e0d9d2ce8cf5",
+    "rev": 2,
+    "reviewer": null,
+    "state": "IN_PROGRESS",
+    "title": "APP-02 devamı · İzole Turso iki yazıcı, kesinti, yeniden başlatma ve geri okuma provası"
+  },
+  "run": false,
+  "utc": "2026-12-28T00:33:50.648560+00:00"
+}

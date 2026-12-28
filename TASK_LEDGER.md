@@ -5,9 +5,9 @@ Bir satır bir görevdir. Revizyon değişmişse önce yeniden oku.
 | İş | Durum | Sorumlu | Rev | Uzak kayıt |
 |---|---|---|---:|---|
 | [APP-01](memory/tasks/APP-01.json) | ACCEPTED | — | 0 | [0df33065](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/0df3306548794d33252c79ded10511e785a3d43f) |
-| [APP-02-TURSO](memory/tasks/APP-02-TURSO.json) | READY | — | 0 | — |
+| [APP-02-TURSO](memory/tasks/APP-02-TURSO.json) | REVIEW | antigravity | 3 | [9bdfba3f](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/9bdfba3f6792918da9b16c35dae7e0d9d2ce8cf5) |
 | [APP-02](memory/tasks/APP-02.json) | BLOCKED | — | 0 | — |
-| [APP-03-QUOTA-POLICY](memory/tasks/APP-03-QUOTA-POLICY.json) | READY | — | 0 | — |
+| [APP-03-QUOTA-POLICY](memory/tasks/APP-03-QUOTA-POLICY.json) | REVIEW | antigravity | 3 | [31ae4987](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/31ae4987f1e2fb280b928a42c892056ac8b55fb7) |
 | [APP-03](memory/tasks/APP-03.json) | BLOCKED | — | 0 | — |
 | [APP-04](memory/tasks/APP-04.json) | BLOCKED | — | 0 | — |
 | [APP-05-SCREENS](memory/tasks/APP-05-SCREENS.json) | ACCEPTED | antigravity | 5 | [99fffc28](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/99fffc28aa105a476165b87f0b263de24f808bcd) |

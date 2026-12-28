@@ -1,0 +1,12 @@
+{
+  "failed": 0,
+  "note": "Isolated local mock Turso HTTP server: two-writer CAS + previous archive, 503 retry, flush_pending, clean restart restore, tampered SHA fail-closed; live Turso cloud test pending",
+  "passed": 2,
+  "sha": "9bdfba3f6792918da9b16c35dae7e0d9d2ce8cf5",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "pytest test_app02_turso_prova.py (3.89s)"
+  ],
+  "task": "APP-02-TURSO"
+}

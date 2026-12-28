@@ -8,9 +8,9 @@
 
 | Görev | Durum / sahip | Sonraki işlem |
 |---|---|---|
-| [APP-02-TURSO](memory/tasks/APP-02-TURSO.json) | READY / — | Yerel izole sahte Turso HTTP sunucusunda iki yazıcı, kesinti, flush ve geri okuma |
+| [APP-02-TURSO](memory/tasks/APP-02-TURSO.json) | REVIEW / antigravity | Bağımsız kontrol |
 | [APP-02](memory/tasks/APP-02.json) | BLOCKED / — | Ayrı deneme hedefi doğrula |
-| [APP-03-QUOTA-POLICY](memory/tasks/APP-03-QUOTA-POLICY.json) | READY / — | Backend kota politikası, API durum yanıtı ve monokrom kilitli katman seçici UI |
+| [APP-03-QUOTA-POLICY](memory/tasks/APP-03-QUOTA-POLICY.json) | REVIEW / antigravity | Bağımsız kontrol |
 | [APP-03](memory/tasks/APP-03.json) | BLOCKED / — | Test yetkisi ve maliyet sınırını doğrula |
 | [APP-04](memory/tasks/APP-04.json) | BLOCKED / — | Önce APP-02, APP-03 · Ayrı verilerle üç katmanda HTTP ve tarayıcı kontrolü |
 | [APP-05](memory/tasks/APP-05.json) | READY / — | Biçimli metin ve cihaz incelemesi |
