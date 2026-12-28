@@ -201,6 +201,12 @@ def test_ui_md_01_markdown_parity_and_reopen_in_two_engines():
 
 def test_ui_md_01_index_html_uses_marked_and_dompurify_pipeline():
     html = INDEX_HTML.read_text(encoding="utf-8")
-    assert "marked.parse(" in html
-    assert "DOMPurify.sanitize(" in html
+    studio = (INDEX_HTML.parent / "studio.js").read_text(encoding="utf-8")
     assert "function renderMarkdownSafe(" in html
+    assert "function renderSafeMarkdownHtml(" in html
+    assert "studio.renderSafeMarkdownHtml(" in html
+    assert "parser.parse(" in html
+    assert "sanitizer.sanitize(" in html
+    assert "parser.parse(" in studio
+    assert "sanitizer.sanitize(" in studio
+    assert "sanitizer.isSupported !== true" in studio

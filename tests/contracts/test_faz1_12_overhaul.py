@@ -50,9 +50,10 @@ def test_faz2_dynamic_quota_math_and_guest_limit():
     assert congestion_beta(0.5) == 1.0
     assert congestion_beta(1.0) < 1.0
 
-    # Sonlu yönetici rezervi
+    # Kurucu/yönetici toplam premium kapasitesinin %100'üne erişir (D5)
     adm = engine.evaluate("yunus", "kun", email="yunusemrekusdil06@gmail.com", is_admin=True)
-    assert adm.allowed and adm.is_admin and 0 < adm.remaining <= engine.compute_tier_capacity("kun")
+    assert adm.allowed and adm.is_admin and not adm.locked
+    assert adm.remaining == engine._premium_capacity()
 
     # Oturumsuz misafir Kün havuzundan pay alamaz.
     yakin = engine.evaluate("samet", "kun", provider_key_counts={"nvidia": 1, "groq": 1, "sambanova": 1, "gemini": 2})
