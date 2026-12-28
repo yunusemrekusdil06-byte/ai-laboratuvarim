@@ -864,8 +864,9 @@ def create_app(
         tier = "kun" if mode == "council" else parsed or router.resolve_tier(mode=mode, tier=None)
         session = get_session_from_request(request) or {}
         account = session.get("profile_id")
-        if not account and tier != "yalin":
-            raise HTTPException(401, "Alaz ve Kün için giriş yapın. Misafir olarak Yalın kullanılabilir.")
+        session_email = str(session.get("email") or "")
+        if not account and tier == "kun":
+            raise HTTPException(401, "Kün modunu kullanmak için hesap oluşturun")
         if account and account != pid:
             raise HTTPException(403, "Aktif sohbet profili oturumla eşleşmiyor.")
         quota_id = account or "guest"
@@ -878,13 +879,18 @@ def create_app(
                 raise HTTPException(422, str(exc)) from exc
         with admission_lock:
             decision = GLOBAL_DYNAMIC_QUOTA.evaluate(
-                profile_id=quota_id, tier=tier, is_admin=owner,
+                profile_id=quota_id, tier=tier, email=session_email, is_admin=owner,
                 provider_key_counts=router.provider_key_counts(),
             )
             if not decision.allowed or decision.downgraded:
-                raise HTTPException(429, "Seçilen katmanın kotası doldu. Başka bir katman seçebilirsiniz.")
+                raise HTTPException(
+                    429,
+                    decision.lock_message or "Seçilen katmanın kotası doldu. Başka bir katman seçebilirsiniz.",
+                )
             quota_engine = GLOBAL_DYNAMIC_QUOTA
-            reserved_day = quota_engine.record_turn(profile_id=quota_id, tier=tier, is_admin=owner)
+            reserved_day = quota_engine.record_turn(
+                profile_id=quota_id, tier=tier, email=session_email, is_admin=owner
+            )
 
         def event_generator() -> Iterator[str]:
             t0 = time.perf_counter()
@@ -916,7 +922,7 @@ def create_app(
                     q.put(("err", str(exc)))
                 finally:
                     if not generated:
-                        quota_engine.release_turn(quota_id, tier, reserved_day, is_admin=owner)
+                        quota_engine.release_turn(quota_id, tier, reserved_day, is_admin=owner, email=session_email)
                     q.put(("end", _HEARTBEAT_SENTINEL))
 
             th = threading.Thread(target=_worker, daemon=True)

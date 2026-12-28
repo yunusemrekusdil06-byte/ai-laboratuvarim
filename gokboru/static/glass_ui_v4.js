@@ -486,9 +486,12 @@
         const r = await fetch("/api/quota/status?profile_id=" + encodeURIComponent(auth.profile_id || "guest"));
         if (r.ok) {
           const d = await r.json();
-          const kunPct = d.kun_limit ? Math.max(0, Math.min(100, Math.round(((d.kun_remaining ?? d.kun_limit) / d.kun_limit) * 100))) : 100;
+          if (window.GokboruModeV3 && typeof window.GokboruModeV3.applyQuotaStatus === "function") {
+            window.GokboruModeV3.applyQuotaStatus(d);
+          }
+          const kunPct = d.kun_limit ? Math.max(0, Math.min(100, Math.round(((d.kun_remaining ?? d.kun_limit) / d.kun_limit) * 100))) : 0;
           const el = document.getElementById("gbSetQuotaSub");
-          if (el) el.innerHTML = `%${kunPct} kalan &rsaquo;`;
+          if (el) el.innerHTML = d.is_admin ? "%100 kalan &rsaquo;" : `%${kunPct} kalan &rsaquo;`;
         }
       } catch (_) {}
       return;
@@ -506,42 +509,48 @@
         </div>
       `;
       document.getElementById("gbSetBackRoot").onclick = () => renderSettingsV4("root");
-      let d = { tier: "misafir", kun_remaining: 237, kun_limit: 237, alaz_remaining: 442, alaz_limit: 442, active_providers: 15 };
+      let d = { tier: "misafir", kun_remaining: 0, kun_limit: 0, alaz_remaining: 2, alaz_limit: 2, yalin_remaining: 10, yalin_limit: 10, active_providers: 15, tiers: {} };
       try {
         const r = await fetch("/api/quota/status?profile_id=" + encodeURIComponent(auth.profile_id || "guest"));
-        if (r.ok) d = await r.json();
+        if (r.ok) {
+          d = await r.json();
+          if (window.GokboruModeV3 && typeof window.GokboruModeV3.applyQuotaStatus === "function") {
+            window.GokboruModeV3.applyQuotaStatus(d);
+          }
+        }
       } catch (_) {}
-      const kunLim = Math.max(1, Number(d.kun_limit || d.kun_remaining || 100));
-      const alazLim = Math.max(1, Number(d.alaz_limit || d.alaz_remaining || 100));
-      const kunPct = Math.max(0, Math.min(100, Math.round((Number(d.kun_remaining ?? kunLim) / kunLim) * 100)));
-      const alazPct = Math.max(0, Math.min(100, Math.round((Number(d.alaz_remaining ?? alazLim) / alazLim) * 100)));
+      const lockSvg = `<svg class="gb-tier-lock-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
+      const tierInfo = (k, fallbackLim, fallbackRem) => {
+        const t = (d.tiers && d.tiers[k]) || {};
+        const lim = Number(t.limit ?? fallbackLim ?? 0);
+        const rem = Number(t.remaining ?? fallbackRem ?? 0);
+        const locked = Boolean(t.locked);
+        const msg = String(t.lock_message || "");
+        const pct = d.is_admin ? 100 : (lim > 0 ? Math.max(0, Math.min(100, Math.round((rem / lim) * 100))) : 0);
+        return { lim, rem, locked, msg, pct };
+      };
+      const kun = tierInfo("kun", d.kun_limit, d.kun_remaining);
+      const alaz = tierInfo("alaz", d.alaz_limit, d.alaz_remaining);
+      const yalin = tierInfo("yalin", d.yalin_limit, d.yalin_remaining);
       const body = document.getElementById("gbQuotaBodyV4");
+      const escLocal = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      const rowHtml = (label, info, badgeText) => `
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;font-weight:600;">
+            <span style="display:inline-flex;align-items:center;gap:6px;">${label}${info.locked ? lockSvg : ""}</span>
+            <span>${badgeText}</span>
+          </div>
+          <div class="gb-quota-bar-track"><div class="gb-quota-bar-fill" style="width:${info.pct}%;"></div></div>
+          ${info.locked && info.msg ? `<div class="gb-tier-lock-msg" style="margin-top:4px;">${escLocal(info.msg)}</div>` : ""}
+        </div>`;
       body.innerHTML = `
         <div class="gb-v4-group" style="padding:16px;display:flex;flex-direction:column;gap:18px;">
-          <div>
-            <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:600;">
-              <span>Kün (Üst Düzey Muhakeme)</span>
-              <span>%${kunPct} kalan</span>
-            </div>
-            <div class="gb-quota-bar-track"><div class="gb-quota-bar-fill" style="width:${kunPct}%;"></div></div>
-          </div>
-          <div>
-            <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:600;">
-              <span>Alaz (Dengeli Analiz)</span>
-              <span>%${alazPct} kalan</span>
-            </div>
-            <div class="gb-quota-bar-track"><div class="gb-quota-bar-fill" style="width:${alazPct}%;"></div></div>
-          </div>
-          <div>
-            <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:600;">
-              <span>Yalın (Hızlı Mod)</span>
-              <span>%100 · Sınırsız</span>
-            </div>
-            <div class="gb-quota-bar-track"><div class="gb-quota-bar-fill" style="width:100%;"></div></div>
-          </div>
+          ${rowHtml("Kün (Üst Düzey Muhakeme)", kun, kun.locked ? "Kilitli" : (d.is_admin ? "%100" : `%${kun.pct} kalan`))}
+          ${rowHtml("Alaz (Dengeli Analiz)", alaz, alaz.locked ? "Kilitli" : (d.is_admin ? "%100" : `%${alaz.pct} kalan`))}
+          ${rowHtml("Yalın (Hızlı Mod)", yalin, d.is_admin ? "%100 · Sınırsız" : `%${yalin.pct} kalan`)}
         </div>
         <div style="font-size:12px;color:var(--gb-text-muted);padding:0 6px;line-height:1.5;">
-          Kün veya Alaz kotanız dolduğunda sohbetiniz kesilmez; otomatik olarak Yalın moda yumuşak geçiş yapılır.
+          Kün veya Alaz geçici olarak kilitlendiğinde sohbetiniz Yalın modda kesintisiz devam eder.
         </div>
       `;
       return;
