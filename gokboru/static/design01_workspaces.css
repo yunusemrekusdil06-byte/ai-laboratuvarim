@@ -1,0 +1,756 @@
+/* ==========================================================================
+   Gökbörü AI — DESIGN-01 Faz 2: Çalışma Alanları Ortak OLED Tasarım Sistemi
+   (Veri ve Ekonomi · Eklentiler · Not Defteri)
+   ========================================================================== */
+
+:root {
+  --ws-bg: #050608;
+  --ws-panel: #0d0f13;
+  --ws-card: #13161c;
+  --ws-card-hover: #1a1e26;
+  --ws-border: rgba(255, 255, 255, 0.09);
+  --ws-border-strong: rgba(255, 255, 255, 0.18);
+  --ws-text: #f4f4f5;
+  --ws-muted: #9ca3af;
+  --ws-dim: #6b7280;
+  --ws-accent: #60a5fa;
+  --ws-green: #34d399;
+  --ws-radius: 16px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: radial-gradient(circle at 50% 0%, #10141c 0%, var(--ws-bg) 52%);
+  color: var(--ws-text);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ws-app {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  gap: 14px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+/* Üst Çubuk */
+.ws-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: rgba(16, 18, 24, 0.88);
+  border: 1px solid var(--ws-border);
+  backdrop-filter: blur(18px);
+}
+
+.ws-top-left,
+.ws-top-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ws-brand {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--ws-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ws-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--ws-border);
+}
+
+.ws-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ws-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-breadcrumb strong {
+  color: var(--ws-text);
+  font-weight: 500;
+}
+
+.ws-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  font-size: 12px;
+  color: var(--ws-muted);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--ws-border);
+  white-space: nowrap;
+}
+
+.ws-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--ws-green);
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.65);
+}
+
+.ws-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ws-text);
+  background: var(--ws-card);
+  border: 1px solid var(--ws-border);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+  white-space: nowrap;
+}
+
+.ws-btn:hover {
+  background: var(--ws-card-hover);
+  border-color: var(--ws-border-strong);
+}
+
+.ws-btn-full {
+  width: 100%;
+  justify-content: center;
+  height: 38px;
+}
+
+/* 3 Kolonlu Ana Izgara */
+.ws-grid {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 244px minmax(0, 1fr) 330px;
+  gap: 14px;
+  min-height: calc(100dvh - 88px);
+}
+
+.ws-grid.is-focus {
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+  gap: 0;
+}
+
+.ws-grid.is-focus > .ws-left,
+.ws-grid.is-focus > .ws-right {
+  display: none;
+}
+
+.ws-panel {
+  background: var(--ws-panel);
+  border: 1px solid var(--ws-border);
+  border-radius: var(--ws-radius);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ws-left,
+.ws-center,
+.ws-right {
+  padding: 16px;
+}
+
+/* Sol Panel Bileşenleri */
+.ws-search {
+  position: relative;
+  margin-bottom: 14px;
+}
+
+.ws-search input {
+  width: 100%;
+  height: 36px;
+  padding: 0 36px 0 32px;
+  border-radius: 10px;
+  background: var(--ws-card);
+  border: 1px solid var(--ws-border);
+  color: var(--ws-text);
+  font-size: 13px;
+  outline: none;
+}
+
+.ws-search input:focus {
+  border-color: var(--ws-border-strong);
+}
+
+.ws-search-ico {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  color: var(--ws-dim);
+}
+
+.ws-kbd {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--ws-dim);
+}
+
+.ws-sec-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ws-dim);
+  padding: 8px 8px 6px;
+}
+
+.ws-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ws-border);
+}
+
+.ws-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--ws-muted);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.ws-nav-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ws-text);
+}
+
+.ws-nav-item.is-active {
+  background: var(--ws-card-hover);
+  border-color: var(--ws-border);
+  color: var(--ws-text);
+  font-weight: 500;
+}
+
+.ws-nav-item svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.ws-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 4px 12px;
+}
+
+.ws-tag {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  color: var(--ws-muted);
+  background: var(--ws-card);
+  border: 1px solid var(--ws-border);
+  cursor: pointer;
+}
+
+.ws-tag:hover,
+.ws-tag.is-active {
+  color: var(--ws-text);
+  border-color: var(--ws-border-strong);
+  background: var(--ws-card-hover);
+}
+
+.ws-left-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--ws-border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Sağ Panel Sekmeleri ve Mesaj Kutusu */
+.ws-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--ws-border);
+  margin: -16px -16px 14px;
+  padding: 0 12px;
+}
+
+.ws-tab {
+  padding: 13px 8px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--ws-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ws-tab.is-active {
+  color: var(--ws-text);
+  border-bottom-color: var(--ws-text);
+}
+
+.ws-right-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.ws-box {
+  background: var(--ws-card);
+  border: 1px solid var(--ws-border);
+  border-radius: 12px;
+  padding: 13px 14px;
+}
+
+.ws-box-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ws-dim);
+  margin-bottom: 8px;
+}
+
+.ws-prompt-chip {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ws-card);
+  border: 1px solid var(--ws-border);
+  color: var(--ws-text);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.ws-prompt-chip:hover {
+  background: var(--ws-card-hover);
+  border-color: var(--ws-border-strong);
+}
+
+.ws-right-actions {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.ws-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 12px;
+  background: var(--ws-card);
+  border: 1px solid var(--ws-border);
+}
+
+.ws-input-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  color: var(--ws-text);
+  font-size: 13px;
+  outline: none;
+}
+
+.ws-send-mini {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--ws-border);
+  color: var(--ws-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ws-send-mini:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* Veri ve Ekonomi Özel Kartlar */
+.ws-center-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.ws-page-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.ws-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--ws-card);
+  border: 1px solid var(--ws-border);
+  gap: 2px;
+}
+
+.ws-seg button {
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--ws-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ws-seg button.is-active {
+  background: var(--ws-card-hover);
+  color: var(--ws-text);
+}
+
+.ws-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.ws-kpi {
+  background: var(--ws-card);
+  border: 1px solid var(--ws-border);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+
+.ws-kpi-label {
+  font-size: 12px;
+  color: var(--ws-muted);
+  margin-bottom: 6px;
+}
+
+.ws-kpi-val {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  margin-bottom: 6px;
+}
+
+.ws-kpi-delta {
+  font-size: 12px;
+  color: var(--ws-dim);
+}
+
+.ws-kpi-delta.is-up {
+  color: var(--ws-green);
+}
+
+.ws-chart-card {
+  background: var(--ws-card);
+  border: 1px solid var(--ws-border);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.ws-chart-svg {
+  width: 100%;
+  height: 210px;
+  display: block;
+}
+
+.ws-news-card {
+  background: var(--ws-card);
+  border: 1px solid var(--ws-border);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+
+.ws-news-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--ws-border);
+  text-decoration: none;
+  color: var(--ws-text);
+}
+
+.ws-news-row:first-of-type {
+  border-top: none;
+}
+
+.ws-news-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.ws-news-meta {
+  font-size: 11.5px;
+  color: var(--ws-dim);
+  margin-top: 3px;
+}
+
+/* Eklentiler Özel Izgara & Toggle */
+.ws-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.ws-plugin-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ws-plugin-grid.is-list {
+  grid-template-columns: 1fr;
+}
+
+.ws-plugin-card {
+  background: var(--ws-card);
+  border: 1px solid var(--ws-border);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.ws-plugin-card:hover {
+  background: var(--ws-card-hover);
+}
+
+.ws-plugin-card.is-selected {
+  border-color: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.ws-plugin-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ws-plugin-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--ws-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ws-text);
+}
+
+.ws-handle-pill {
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--ws-muted);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--ws-border);
+}
+
+.ws-toggle {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--ws-border);
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+  margin-left: auto;
+}
+
+.ws-toggle::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #a1a1aa;
+  transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.ws-toggle.is-on {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.ws-toggle.is-on::after {
+  transform: translateX(16px);
+  background: #ffffff;
+}
+
+/* Not Defteri Editörü */
+.ws-note-title {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--ws-text);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  outline: none;
+  margin: 8px 0 4px;
+}
+
+.ws-note-meta {
+  font-size: 12px;
+  color: var(--ws-dim);
+  margin-bottom: 14px;
+}
+
+.ws-tasks-box {
+  background: var(--ws-card);
+  border: 1px solid var(--ws-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.ws-task-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 0;
+  font-size: 13.5px;
+}
+
+.ws-note-editor {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 240px;
+  background: transparent;
+  border: none;
+  color: var(--ws-text);
+  font-size: 14.5px;
+  line-height: 1.65;
+  resize: none;
+  outline: none;
+  font-family: inherit;
+}
+
+.ws-sel-toolbar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: rgba(24, 27, 34, 0.96);
+  border: 1px solid var(--ws-border-strong);
+  margin-bottom: 10px;
+}
+
+.ws-sel-toolbar button {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--ws-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ws-sel-toolbar button:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--ws-border);
+}
+
+.ws-chat-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ws-bubble {
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  background: var(--ws-card);
+  border: 1px solid var(--ws-border);
+}
+
+.ws-bubble.is-user {
+  align-self: flex-end;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 1080px) {
+  .ws-grid {
+    grid-template-columns: 1fr;
+  }
+  .ws-kpi-grid,
+  .ws-plugin-grid {
+    grid-template-columns: 1fr;
+  }
+  .ws-status-pill {
+    display: none;
+  }
+}

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#050608" />
+  <title>Gökbörü AI · Not Defteri</title>
+  <link rel="stylesheet" href="/static/design01_workspaces.css?v=1" />
+</head>
+<body>
+  <div class="ws-app">
+    <header class="ws-topbar">
+      <div class="ws-top-left">
+        <a href="/" class="ws-brand">GÖKBÖRÜ AI</a>
+        <span class="ws-divider"></span>
+        <div class="ws-breadcrumb">
+          <span>Not Defteri</span>
+          <span>/</span>
+          <strong id="noteBreadcrumb">Strateji</strong>
+        </div>
+      </div>
+      <div class="ws-status-pill">
+        <span class="ws-dot"></span>
+        <span id="noteSaveStatus">Kaydedildi</span>
+      </div>
+      <div class="ws-top-right">
+        <button type="button" class="ws-btn" id="noteFocusBtn">Odak Modu</button>
+        <a href="/" class="ws-btn">Sohbete Dön</a>
+      </div>
+    </header>
+
+    <div class="ws-grid" id="noteGrid">
+      <aside class="ws-panel ws-left">
+        <div class="ws-search">
+          <svg class="ws-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="noteSearchInput" type="search" placeholder="Ara..." />
+          <span class="ws-kbd">&#8984;K</span>
+        </div>
+
+        <div class="ws-sec-label">SABİTLENENLER</div>
+        <div class="ws-nav-list" id="noteList"></div>
+
+        <div class="ws-sec-label">ETİKETLER</div>
+        <div class="ws-tags" id="noteTagList">
+          <button type="button" class="ws-tag is-active" data-tag="all">#tümü</button>
+          <button type="button" class="ws-tag" data-tag="#proje">#proje</button>
+          <button type="button" class="ws-tag" data-tag="#analiz">#analiz</button>
+          <button type="button" class="ws-tag" data-tag="#acil">#acil</button>
+        </div>
+
+        <div class="ws-left-footer">
+          <button type="button" class="ws-btn ws-btn-full" id="noteNewBtn">+ Yeni Not</button>
+        </div>
+      </aside>
+
+      <main class="ws-panel ws-center" style="display:flex;flex-direction:column;">
+        <div>
+          <span class="ws-handle-pill" id="noteOriginBadge">Sohbetten Aktarıldı</span>
+        </div>
+        <input id="noteTitleInput" class="ws-note-title" type="text" value="Q1 Strateji ve Analiz Notları" />
+        <div class="ws-note-meta" id="noteMetaLine">Son düzenleme: Bugün · 1 dk okuma</div>
+
+        <div class="ws-tasks-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+            <strong style="font-size:13.5px;">Kararlar ve Görevler</strong>
+            <button type="button" class="ws-tag" id="noteAddTaskBtn">+ Görev</button>
+          </div>
+          <div id="noteTasksList"></div>
+        </div>
+
+        <div class="ws-sel-toolbar" id="noteActionBar">
+          <button type="button" data-action="Özetle">Özetle</button>
+          <button type="button" data-action="Maddelere Böl">Maddelere Böl</button>
+          <button type="button" data-action="E-postaya Çevir">E-postaya Çevir</button>
+          <button type="button" data-action="Karşıt Görüş">Karşıt Görüş</button>
+        </div>
+
+        <textarea id="noteBodyInput" class="ws-note-editor" placeholder="Notunuzu yazın... [[Makro Model]] gibi bağlantılar ekleyebilirsiniz."></textarea>
+
+        <div style="padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);font-size:12px;color:#71717a;display:flex;justify-content:space-between;">
+          <span id="noteWordCount">0 kelime · Taslak</span>
+          <span id="noteTagBadge">#analiz</span>
+        </div>
+      </main>
+
+      <aside class="ws-panel ws-right">
+        <div class="ws-tabs" id="noteRightTabs">
+          <button type="button" class="ws-tab" data-rtab="sources">Kaynaklar</button>
+          <button type="button" class="ws-tab is-active" data-rtab="chat">Notla Sohbet</button>
+        </div>
+
+        <div class="ws-right-body">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;" id="noteSourceChips">
+            <span class="ws-handle-pill">Rapor.pdf</span>
+            <span class="ws-handle-pill">Veri Tablosu</span>
+          </div>
+
+          <div id="noteSourcesPane" style="display:none;flex-direction:column;gap:8px;">
+            <div class="ws-box">
+              <div class="ws-box-title">BAĞLI KAYNAKLAR</div>
+              <div style="font-size:12.5px;line-height:1.5;color:#d4d4d8;">
+                Bu nota bağlı veri kaynakları (EVDS 3, FRED, PDF raporları ve sohbet alıntıları) burada listelenir.
+              </div>
+            </div>
+            <a href="/veri-ekonomi" class="ws-btn ws-btn-full">Veri ve Ekonomi'den Aktar</a>
+          </div>
+
+          <div class="ws-chat-feed" id="noteChatFeed"></div>
+        </div>
+
+        <form class="ws-input-row" id="noteChatForm">
+          <input id="noteChatInput" type="text" placeholder="Bu not hakkında sor..." />
+          <button type="submit" class="ws-send-mini" aria-label="Sor">&#10148;</button>
+        </form>
+      </aside>
+    </div>
+  </div>
+  <script src="/static/not_defteri.js?v=1"></script>
+</body>
+</html>

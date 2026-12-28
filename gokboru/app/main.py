@@ -1712,6 +1712,9 @@ def create_app(
     from gokboru.app.v2_wiring_router import router as _v2_wiring_router
     api.include_router(_v2_wiring_router)
 
+    from gokboru.app.design01_routes import design01_router as _design01_router
+    api.include_router(_design01_router)
+
     return api
 
 
