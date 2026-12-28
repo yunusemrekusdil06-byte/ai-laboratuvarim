@@ -26,3 +26,10 @@ Chromium ve Firefox, 1536x864, 768x1024, 390x844, 320x640; her biri koyu/açık.
 ## Kabul sınırı
 
 Bu kurtarma ana sohbet kabuğu ve + menüsüdür; Not Defteri, Eklentiler, Veri ve Ekonomi üç panelinin kurucu tasarımlarına görsel uyumu henüz kanıtlanmadı. API, Turso, gerçek kamera/Drive, sağlayıcı fallback, gerçek PDF çıktısının chat kartına bağlanması ve mevcut rapor uçlarının sahiplik kontrolü bu testte doğrulanmadı. Kurucunun görsel kabulü, bağımsız denetim ve ayrı canlı yayın kararı zorunlu. Sekizinci görev açılmadı.
+
+## D12 / DESIGN-SHELL-LIGHT-01 — açık ana sohbet yüzeyleri
+
+Birleşik taban `c2772939cb58e90fb1bc92b33266b7435968b9b3` (üç çalışma alanı açık mod düzeltmesi). Önceki iki kurtarma dalı korunur. Gerçek `index.html` izole Chromium 158 ölçümünde açık composer gölgesi 0 10px 32px, + menüsü gölgesi 0 18px 48px, alt bölge gradyanı ve composer/menu blur bulundu. Kök çözüm: aktif DESIGN-01 tema tokenları ile düz opak açık yüzey, nötr #f4f5f7 ana/header ve beyaz sidebar/composer/menu, tema bazlı gölge/filtre; eski glass light gradient kuralları tek düz yüzey kuralına indirildi. Odak sınırı görünür. Dark değerler taşınmadı; asset cache sürümü glass 51, DESIGN-01 CSS 5.
+
+- Gerçek sayfa 1536×864 ve 390×844 × açık/koyu: dört ölçüm, normal ve + açık durumları; açık mod `backgroundImage`, `boxShadow`, `backdropFilter` none, odak dahil; masaüstü dark öncesi/sonrası ölçülen tüm yüzey değerleri tam eşit. Açık katman seçim menüsü ayrıca gerçek tıklamada düz yüzey kontrolünü geçti.
+- Gerçek tarayıcı `verify_real_page`: Chromium 1536×864, 768×1024, 390×844, 320×640; 2 tema = 8/8, gerçek + dosya girdi olayı, sol panel, arama, sohbet aç/yeni, modlar, taşmasızlık, kontrast ve JS hatası kontrolü. Eski header rengi beklentisi yeni açık renk tokenına güncellendi; test kapsamı korunup computed style koşulu eklendi. Firefox ikilisi bu ortamda bulunmadığı için bu fazda yeniden çalıştırılmadı; iki motorlu kabul komutu korunuyor. Google/Drive, gerçek PDF, model ve ayarlar gibi harici/ayrı faz kabulü yapılmadı. Kurucu referanslarıyla nihai görsel kabul açık. Canlı dal yok.

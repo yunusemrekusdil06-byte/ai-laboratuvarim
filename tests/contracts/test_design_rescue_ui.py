@@ -43,6 +43,25 @@ def test_responsive_shell_declares_reference_geometry():
         assert rule in css
 
 
+def test_d12_light_shell_uses_flat_surface_tokens():
+    css = (STATIC / "design01_faz1.css").read_text()
+    light = css.split('html[data-theme="light"],',1)[1].split("}",1)[0]
+    for token in ("--d01-composer-shadow", "--d01-composer-filter",
+                  "--d01-plus-shadow", "--d01-plus-filter", "--d01-tier-filter"):
+        assert f"{token}: none;" in light
+    assert "--d01-glass: #ffffff;" in light
+    assert "body.d01-active .d01-composer-region" in css
+    assert "#composerBox:focus-within" in css
+
+
+def assert_flat_light_surfaces(page, selectors):
+    values = page.evaluate("""ss => ss.map(s => {
+      const el=document.querySelector(s), c=getComputedStyle(el);
+      return [s,c.backgroundImage,c.boxShadow,c.backdropFilter];
+    })""", selectors)
+    assert all(v[1:] == ["none", "none", "none"] for v in values), values
+
+
 CHATS = [{"id": i, "title": title, "created_at": "2026-12-28",
           "updated_at": "2026-12-28", "is_pinned": False}
          for i, title in enumerate(("Q1 Makro Analiz", "TCMB Enflasyon Özeti",
@@ -137,7 +156,7 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
                 assert b["x"] >= -1 and b["x"] + b["width"] <= width + 1, b
                 if width <= 600:
                     assert min(b["width"], b["height"]) >= 43.5, b
-        assert page.locator("header").evaluate("(e)=>getComputedStyle(e).backgroundColor") == ("rgb(0, 0, 0)" if theme == "dark" else "rgb(246, 244, 238)")
+        assert page.locator("header").evaluate("(e)=>getComputedStyle(e).backgroundColor") == ("rgb(0, 0, 0)" if theme == "dark" else "rgb(244, 245, 247)")
         # Verify actual computed foreground/background contrast, not CSS strings.
         if desktop:
             surface_colors = page.evaluate("""() => {
@@ -161,12 +180,19 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
             assert contrast(surface_colors["active"],surface_colors["activeText"]) >= 4.5, surface_colors
             if theme == "light":
                 assert luminance(surface_colors["input"]) > .75, surface_colors
+        if theme == "light":
+            assert_flat_light_surfaces(page, ["#appRoot", "main", "#appRoot > header",
+                "#sidebar", ".d01-composer-region", "#composerBox"])
+            page.locator("#messageInput").focus()
+            assert_flat_light_surfaces(page, ["#composerBox"])
         prefix = f"{engine}-{width}-{theme}"
         page.screenshot(path=outdir / f"{prefix}.png")
         # Click the real plus button, verify exact labels and file chooser.
         page.locator("#uploadBtn").click()
         menu = page.locator("#plusPopoverMenu")
         expect(menu).to_be_visible()
+        if theme == "light":
+            assert_flat_light_surfaces(page, ["#plusPopoverMenu"])
         assert menu.locator("button").all_inner_texts() == ["Fotoğraflar", "Kamera", "Dosyalar", "Drive", "Dokümanlar"]
         mb = menu.bounding_box()
         assert mb["x"] >= 0 and mb["y"] >= 0 and mb["x"] + mb["width"] <= width

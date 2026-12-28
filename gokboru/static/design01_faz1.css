@@ -10,6 +10,12 @@
   --d01-text-muted: #9ca3af;
   --d01-text-dim: #929298;
   --d01-glass: rgba(33, 33, 35, 0.96);
+  --d01-composer: #202022;
+  --d01-composer-shadow: 0 10px 32px rgba(0, 0, 0, 0.28);
+  --d01-composer-filter: var(--gb-blur);
+  --d01-plus-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  --d01-plus-filter: blur(24px) saturate(140%);
+  --d01-tier-filter: blur(22px);
   --d01-header-height: 74px;
   --d01-sidebar-width: 286px;
 }
@@ -18,16 +24,22 @@ html[data-theme="light"],
 html.light,
 html.light-theme,
 body.light-theme {
-  --d01-bg: #f6f4ee;
-  --d01-sidebar: #edeae1;
+  --d01-bg: #f4f5f7;
+  --d01-sidebar: #ffffff;
   --d01-surface: #ffffff;
-  --d01-surface-hover: #e5e1d6;
+  --d01-surface-hover: #edf0f3;
   --d01-border: rgba(17, 24, 39, 0.12);
   --d01-border-strong: rgba(17, 24, 39, 0.22);
   --d01-text: #111827;
   --d01-text-muted: #4b5563;
   --d01-text-dim: #6b7280;
-  --d01-glass: rgba(255, 255, 255, 0.96);
+  --d01-glass: #ffffff;
+  --d01-composer: #ffffff;
+  --d01-composer-shadow: none;
+  --d01-composer-filter: none;
+  --d01-plus-shadow: none;
+  --d01-plus-filter: none;
+  --d01-tier-filter: none;
 }
 
 /* Reference layout: a single global header above the sidebar and chat. */
@@ -44,6 +56,7 @@ body.d01-active #appRoot {
 }
 
 body.d01-active #appRoot > main {
+  background: var(--d01-bg) !important;
   grid-area: chat;
   height: 100% !important;
   max-height: 100% !important;
@@ -331,17 +344,19 @@ body.d01-active .gb-welcome-heading-v4 {
   line-height: 1.2 !important;
 }
 
-.d01-composer-region { padding: 8px 20px 14px !important; background: var(--d01-bg) !important; }
+body.d01-active .d01-composer-region { padding: 8px 20px 14px !important; background: var(--d01-bg) !important; }
 body.d01-active .d01-composer-host { max-width: 760px; width: 100%; margin: 0 auto; }
 
 /* 5. Alt Mesaj Kutusu (2 Satırlı Composer — Koyu & Açık Tema Uyumlu) */
 body.d01-active #composerBox {
-  background: var(--d01-composer, #202022) !important;
+  background: var(--d01-composer) !important;
   min-height: 116px;
   border: 1px solid var(--d01-border-strong) !important;
   border-radius: 22px !important;
   padding: 16px 14px 12px !important;
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.28) !important;
+  box-shadow: var(--d01-composer-shadow) !important;
+  backdrop-filter: var(--d01-composer-filter) !important;
+  -webkit-backdrop-filter: var(--d01-composer-filter) !important;
 }
 
 body.d01-active #composerNormalRow.d01-composer-stack {
@@ -426,8 +441,8 @@ body.d01-active .d01-composer-left #tierDropdownMenu {
   background: var(--d01-glass) !important;
   border: 1px solid var(--d01-border-strong) !important;
   color: var(--d01-text) !important;
-  backdrop-filter: blur(22px) !important;
-  -webkit-backdrop-filter: blur(22px) !important;
+  backdrop-filter: var(--d01-tier-filter) !important;
+  -webkit-backdrop-filter: var(--d01-tier-filter) !important;
 }
 
 body.d01-active .d01-composer-left #tierDropdownMenu button {
@@ -472,9 +487,9 @@ body.d01-active #plusPopoverMenu.d01-plus-glass {
   border-radius: 16px !important;
   background: var(--d01-glass) !important;
   border: 1px solid var(--d01-border-strong) !important;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45) !important;
-  backdrop-filter: blur(24px) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(140%) !important;
+  box-shadow: var(--d01-plus-shadow) !important;
+  backdrop-filter: var(--d01-plus-filter) !important;
+  -webkit-backdrop-filter: var(--d01-plus-filter) !important;
   overflow: hidden !important;
   bottom: calc(100% - 10px) !important;
   left: 5px !important;
@@ -524,7 +539,13 @@ body.d01-active #gbMainFooterV4 {
   font-size: 13px;
   padding: 18px 4px 4px;
 }
-html[data-theme="light"] body.d01-active { --d01-composer: #fff; }
+/* Light-mode focus remains visible without a decorative shadow. */
+html[data-theme="light"] body.d01-active #composerBox:focus-within {
+  border-color: #758493 !important;
+}
+html[data-theme="light"] body.d01-active .d01-composer-left #tierDropdownMenu {
+  box-shadow: none !important;
+}
 body.d01-active :is(button, a, input, textarea):focus-visible {
   outline: 2px solid var(--d01-text-muted) !important;
   outline-offset: 2px;

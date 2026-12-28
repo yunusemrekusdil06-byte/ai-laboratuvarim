@@ -30,9 +30,9 @@ def test_design01_faz1_contract_elements_present() -> None:
     css_src = (STATIC / "design01_faz1.css").read_text(encoding="utf-8")
 
     # Cache busting & asset wiring
-    assert '/static/glass_v4.css?v=50' in html
+    assert '/static/glass_v4.css?v=51' in html
     assert '/static/glass_ui_v4.js?v=50' in html
-    assert '/static/design01_faz1.css?v=4' in html
+    assert '/static/design01_faz1.css?v=5' in html
     assert '/static/design01_faz1.js?v=3' in html
 
     # Welcome screen: single metallic G + "Bugün ne yapıyoruz?"
