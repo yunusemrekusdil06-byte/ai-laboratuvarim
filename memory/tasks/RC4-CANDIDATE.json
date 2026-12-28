@@ -1,7 +1,7 @@
 {
   "accept": "Tüm sözleşme testleri 0 failed 0 skipped",
-  "base": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
-  "branch": "review/work/RC4-CANDIDATE/antigravity-1",
+  "base": "43b5584582ad496d8a853caa296e3172fc4d426d",
+  "branch": "review/work/RC4-CANDIDATE/antigravity-2",
   "contracts": [
     "rc4-candidate"
   ],
@@ -12,8 +12,8 @@
     "APP-02-TURSO",
     "APP-03-QUOTA-POLICY"
   ],
-  "generation": 1,
-  "green": "43b5584582ad496d8a853caa296e3172fc4d426d",
+  "generation": 2,
+  "green": "d6a2ae0f36efa80a584f28eb6612c218c4f3c2af",
   "id": "RC4-CANDIDATE",
   "next": "review/rc4-candidate dalı bağımsız doğrulama ve canlı dış servis kapıları",
   "owner": "antigravity",
@@ -22,8 +22,8 @@
     "tests/contracts/test_faz1_12_overhaul.py",
     "tests/contracts/test_markdown_browser.py"
   ],
-  "remote": "43b5584582ad496d8a853caa296e3172fc4d426d",
-  "rev": 3,
+  "remote": "d6a2ae0f36efa80a584f28eb6612c218c4f3c2af",
+  "rev": 7,
   "reviewer": null,
   "state": "REVIEW",
   "title": "RC4 aday dalı · Kabul edilmiş RC4 ve APP çalışmalarının birleşimi"

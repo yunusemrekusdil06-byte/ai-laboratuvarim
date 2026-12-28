@@ -1,0 +1,16 @@
+{
+  "duration_sec": 51.95,
+  "failed": 0,
+  "js": 32,
+  "note": "D6 15-provider fleet (6.1.0-dalga1-clean) restored on review/rc4-candidate; live Turso & live API keys verification remain open before deploy/render-live",
+  "passed": 224,
+  "sha": "d6a2ae0f36efa80a584f28eb6612c218c4f3c2af",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest tests/contracts/"
+  ],
+  "subtests_passed": 30,
+  "task": "RC4-CANDIDATE"
+}

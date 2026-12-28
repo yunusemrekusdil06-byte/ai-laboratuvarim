@@ -1,0 +1,66 @@
+{
+  "action": "reopen",
+  "actor": "gemini",
+  "after": {
+    "accept": "Tüm sözleşme testleri 0 failed 0 skipped",
+    "base": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
+    "branch": "review/work/RC4-CANDIDATE/antigravity-1",
+    "contracts": [
+      "rc4-candidate"
+    ],
+    "deps": [
+      "RC4-STUDIO",
+      "UI-MD-01",
+      "APP-05-SCREENS",
+      "APP-02-TURSO",
+      "APP-03-QUOTA-POLICY"
+    ],
+    "generation": 1,
+    "green": "43b5584582ad496d8a853caa296e3172fc4d426d",
+    "id": "RC4-CANDIDATE",
+    "next": "review/rc4-candidate dalı bağımsız doğrulama ve canlı dış servis kapıları",
+    "owner": "antigravity",
+    "paths": [
+      "tests/contracts/test_rc3_workflows.py",
+      "tests/contracts/test_faz1_12_overhaul.py",
+      "tests/contracts/test_markdown_browser.py"
+    ],
+    "remote": "43b5584582ad496d8a853caa296e3172fc4d426d",
+    "rev": 4,
+    "reviewer": "gemini",
+    "state": "READY",
+    "title": "RC4 aday dalı · Kabul edilmiş RC4 ve APP çalışmalarının birleşimi"
+  },
+  "before": {
+    "accept": "Tüm sözleşme testleri 0 failed 0 skipped",
+    "base": "c502dbbdd22683ba0b460ab02a032f3c9c0ec26e",
+    "branch": "review/work/RC4-CANDIDATE/antigravity-1",
+    "contracts": [
+      "rc4-candidate"
+    ],
+    "deps": [
+      "RC4-STUDIO",
+      "UI-MD-01",
+      "APP-05-SCREENS",
+      "APP-02-TURSO",
+      "APP-03-QUOTA-POLICY"
+    ],
+    "generation": 1,
+    "green": "43b5584582ad496d8a853caa296e3172fc4d426d",
+    "id": "RC4-CANDIDATE",
+    "next": "review/rc4-candidate dalı bağımsız doğrulama ve canlı dış servis kapıları",
+    "owner": "antigravity",
+    "paths": [
+      "tests/contracts/test_rc3_workflows.py",
+      "tests/contracts/test_faz1_12_overhaul.py",
+      "tests/contracts/test_markdown_browser.py"
+    ],
+    "remote": "43b5584582ad496d8a853caa296e3172fc4d426d",
+    "rev": 3,
+    "reviewer": null,
+    "state": "REVIEW",
+    "title": "RC4 aday dalı · Kabul edilmiş RC4 ve APP çalışmalarının birleşimi"
+  },
+  "run": false,
+  "utc": "2026-12-28T00:56:07.032334+00:00"
+}
