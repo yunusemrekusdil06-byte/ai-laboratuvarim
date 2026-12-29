@@ -47,3 +47,25 @@ Birleşik taban `c2772939cb58e90fb1bc92b33266b7435968b9b3` (üç çalışma alan
 | V05 — Eklentiler | 3×2 kartlar x365/605/845, üst y265, kategori/filtre/sağ ayrıntı | Kart yüksekliği yaklaşık 248 vs 254px, ikinci sıra y530 vs y537; simge ve başlık aralığı, anahtar şekli, detay başlık ve eylem konumu farklı (alt eylemler y657 vs y640); üst profil kontrolü eksik. Anahtar eksik/yerel tercih durumu bilinçli ve doğru, referans “Bağlı” olması canlı bağlantı kanıtı değildir. |
 
 Bu görev DESIGN-SHELL-LIGHT-01 rev2 kapsamında yalnız açık moda ait V01 düzeltmesini uygular: popover görünürken + kontrolü kalıcı nötr aktif yüzeye ve 10px yuvarlatılmış köşeye geçer; ikon 22px ve okunaklı metin rengi, odak çizgisi kırpılmamak için içe alınır. Hover'dan bağımsız gerçek açık/kapalı DOM durumuna bağlıdır; ayrı bayrak veya işlev taklidi yok. Dark geometri/renk değişmez. D12'nin diğer görsel bulguları yukarıda ayrı yeni görev gereksinimi olarak açık tutulur; mevcut görev kapsamını aşan dosyalara müdahale yok. Gerçek bağlantı ve kurucu kabulü açık; Firefox mevcut değil.
+
+## D12 / DESIGN-SHELL-DARK-01 — V01/V02 koyu görünüm (29 Aralık 2026)
+
+Taban `c1bfdefb2d6871b7a4a8063f5081f09990a89b20`; açık mod görevi rev4'te korunan dalında duraklatıldı. Yeni iş yalnız V01/V02 koyu geometri ve ekleme menüsü kapsamına alındı. Kurucu referansı sohbet görseli, kalibrasyon yaklaşık; orijinal logo varlıkları ve gerçek uygulama durumları korunur.
+
+Gerçek izole Chromium 1536×864, aynı fixture, aynı tarayıcı, önce/sonra:
+
+| Ölçüm | Önce | Sonra | Referans yaklaşık |
+|---|---:|---:|---:|
+| Marka logosu kutu yüksekliği | 60 | 72 | Görünür marka genişliği ~132 |
+| G varlık kutu genişliği | 260 | 264 | Görünür G ~164 |
+| G görünür üst kenarı (95px alfa marjından) | 300.5 | 293.0 | 296 |
+| Başlık kutusu x / yazı boyutu | 726.5 / 40 | 718.0 / 42 | 717 / ~42 |
+| Navigasyon alt ayracı y | 353 | 344 | 344 |
+| Mod bölümü alt ayracı y | 497.5 | 491.5 | 493 |
+| Ayarlar bölüm sınırı y | 795 | 787 | 787 |
+| Ekleme menüsü ikon genişliği | 17 | 22 | ~22 |
+| Ekleme menüsü açıkken + köşe yarıçapı | 9999 | 10 | ~10 |
+
+Tek aktif popover DOM durumu her iki temada kullanılmaktadır; koyuda #303034 nötr aktif yüzey, açıkta mevcut #edf0f3 yüzey. İkon ve iç odak çizgisi ortaklaştırıldı, koyu satır giriş boşluğu ayarlandı. 1024px altı ana ekran geometrisi korunur; dar ekranda 44px dokunma kontrolleri korunur. V01 menü kabuğu 164×247 ve mevcut beş işlev değişmedi; composer x531/y688.5/760×120 korunur. 1536×864 açık tema normal ve + açık durumunda ölçülen tüm 14 hedefin geometri + renk + radius/odak değerleri tam eşit, görsel piksel eşitliği iddia edilmez. Cache DESIGN-01 CSS 7.
+
+İzole Chromium 1536×864, 768×1024, 390×844, 320×640 × iki tema = 8/8. Gerçek aç/kapat, hover'dan bağımsız aktif durum ve kapanış reseti, tüm ikon 22px, iç klavye odak çizgisi, dosya input olayı, arama/sohbetler, geliştirici paneli, dar ekranda panel izolasyonu, kontrast, taşmasızlık ve JS hata denetimi geçti. 1536'da koyu ve açık geometri beklentileri eklendi. Test fixture misafir Yalın modunda; referanstaki Alaz sahte biçimde seçilmedi. İşlevsel geliştirici paneli düğmesi erişilebilir kalır; 44px hedef boyutu korunur. Başlık/logo varlığı, bu düğme ve içerik durumu sebebiyle birebir piksel eşleşme/kurucu kabulü iddia edilmez. Firefox ve gerçek dış servis denemeleri bu fazda yok. V03–V05 açık; canlı dal yok.

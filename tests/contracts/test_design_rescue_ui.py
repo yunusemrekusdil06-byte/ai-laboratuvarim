@@ -41,6 +41,12 @@ def test_responsive_shell_declares_reference_geometry():
                  'max-width: 760px', 'grid-template-areas: "header header" "sidebar chat"',
                  'width: 260px', 'height: 260px', 'width: 164px'):
         assert rule in css
+    assert "--d01-plus-active-bg: #303034;" in css
+    assert "--d01-plus-active-bg: var(--d01-surface-hover);" in css
+    assert ".d01-composer-host:has(#plusPopoverMenu:not(.hidden)) #uploadBtn" in css
+    assert 'html[data-theme="dark"] body.d01-active .d01-welcome-g' in css
+    assert 'html[data-theme="dark"] body.d01-active .gb-welcome-heading-v4' in css
+    assert "width: 264px" in css and "font-size: 42px !important" in css
 
 
 def test_d12_light_shell_uses_flat_surface_tokens():
@@ -145,6 +151,19 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
             assert abs(sidebar.bounding_box()["width"] - 286) < 1
             if width == 1536:
                 assert abs(box["width"] - 760) < 1 and abs(box["x"] - 531) < 2
+                # Compare measured 1536px shell geometry to the D12 target.
+                # Light keeps the previous exact geometry; dark artwork is larger.
+                assert logo.bounding_box()["width"] == (264 if theme == "dark" else 260)
+                assert page.locator(".d01-brand-logo").bounding_box()["height"] == (72 if theme == "dark" else 60)
+                heading = page.locator("#welcomeGreeting")
+                assert heading.evaluate("e=>getComputedStyle(e).fontSize") == ("42px" if theme == "dark" else "40px")
+                if theme == "dark":
+                    # Original 512-pixel artwork has 95px transparent margins.
+                    art_top = logo.bounding_box()["y"] + 95 * 264 / 512
+                    assert 291 <= art_top <= 301, art_top
+                    assert 380 <= heading.bounding_box()["width"] <= 400
+                    assert 340 <= page.locator(".d01-sb-nav").bounding_box()["y"] + page.locator(".d01-sb-nav").bounding_box()["height"] <= 348
+
         else:
             controls = page.evaluate("""()=>Array.from(document.querySelectorAll(
                 'header button, #uploadBtn, #micBtn, #sendBtn'))
@@ -193,19 +212,20 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
         expect(menu).to_be_visible()
         if theme == "light":
             assert_flat_light_surfaces(page, ["#plusPopoverMenu"])
-            # V01 active appearance persists independently of hover.
-            page.mouse.move(width - 1, 1)
-            page.wait_for_function("getComputedStyle(document.getElementById('uploadBtn')).backgroundColor === 'rgb(237, 240, 243)'")
-            active = page.locator("#uploadBtn").evaluate("""e=>{
-                const c=getComputedStyle(e); return [c.borderRadius,c.backgroundColor,c.boxShadow];
-            }""")
-            assert active == ["10px", "rgb(237, 240, 243)", "none"], active
-            for icon in menu.locator("button svg").all():
-                assert icon.bounding_box()["width"] == 22
-            # Check the inset outline on a keyboard-focused menu row.
-            page.keyboard.press("Tab")
-            menu.locator("button").first.focus()
-            assert menu.locator("button").first.evaluate("e=>getComputedStyle(e).outlineOffset") == "-3px"
+        # V01 active appearance persists independently of hover in both themes.
+        page.mouse.move(width - 1, 1)
+        expected_bg = "rgb(237, 240, 243)" if theme == "light" else "rgb(48, 48, 52)"
+        page.wait_for_function("bg=>getComputedStyle(document.getElementById('uploadBtn')).backgroundColor===bg", arg=expected_bg)
+        active = page.locator("#uploadBtn").evaluate("""e=>{
+            const c=getComputedStyle(e); return [c.borderRadius,c.backgroundColor,c.boxShadow];
+        }""")
+        assert active == ["10px", expected_bg, "none"], active
+        for icon in menu.locator("button svg").all():
+            assert icon.bounding_box()["width"] == 22
+        # Check the inset outline on a keyboard-focused menu row.
+        page.keyboard.press("Tab")
+        menu.locator("button").first.focus()
+        assert menu.locator("button").first.evaluate("e=>getComputedStyle(e).outlineOffset") == "-3px"
         assert menu.locator("button").all_inner_texts() == ["Fotoğraflar", "Kamera", "Dosyalar", "Drive", "Dokümanlar"]
         mb = menu.bounding_box()
         assert mb["x"] >= 0 and mb["y"] >= 0 and mb["x"] + mb["width"] <= width
@@ -219,9 +239,8 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
         page.locator("#d01PlusFiles").click()
         assert page.evaluate("window.__rescueFilePickerClicked === true")
         expect(menu).to_be_hidden()
-        if theme == "light":
-            page.mouse.move(width - 1, 1)
-            assert page.locator("#uploadBtn").evaluate("e=>getComputedStyle(e).borderRadius") == "9999px"
+        page.mouse.move(width - 1, 1)
+        assert page.locator("#uploadBtn").evaluate("e=>getComputedStyle(e).borderRadius") == "9999px"
         print(f"{prefix}: plus and file input OK", flush=True)
         # Drawer uses a single V4 state machine. Open/close and search actual chat rows.
         hammer.click()

@@ -14,6 +14,7 @@
   --d01-composer-shadow: 0 10px 32px rgba(0, 0, 0, 0.28);
   --d01-composer-filter: var(--gb-blur);
   --d01-plus-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  --d01-plus-active-bg: #303034;
   --d01-plus-filter: blur(24px) saturate(140%);
   --d01-tier-filter: blur(22px);
   --d01-header-height: 74px;
@@ -38,6 +39,7 @@ body.light-theme {
   --d01-composer-shadow: none;
   --d01-composer-filter: none;
   --d01-plus-shadow: none;
+  --d01-plus-active-bg: var(--d01-surface-hover);
   --d01-plus-filter: none;
   --d01-tier-filter: none;
 }
@@ -527,9 +529,9 @@ body.d01-active #plusPopoverMenu.d01-plus-glass {
 }
 
 .d01-plus-row svg {
-  width: 17px;
-  height: 17px;
-  color: var(--d01-text-muted);
+  width: 22px;
+  height: 22px;
+  color: var(--d01-text);
   flex-shrink: 0;
 }
 
@@ -541,19 +543,53 @@ body.d01-active #gbMainFooterV4 {
 }
 /* V01: keep the active attachment control distinct from a mere hover.
    Derive it from the existing popover state, not an independent UI flag. */
-html[data-theme="light"] body.d01-active .d01-composer-host:has(#plusPopoverMenu:not(.hidden)) #uploadBtn {
+body.d01-active .d01-composer-host:has(#plusPopoverMenu:not(.hidden)) #uploadBtn {
   border-radius: 10px !important;
-  background: var(--d01-surface-hover) !important;
+  background: var(--d01-plus-active-bg) !important;
   border-color: var(--d01-border-strong) !important;
   color: var(--d01-text) !important;
 }
-html[data-theme="light"] body.d01-active .d01-plus-row svg {
-  width: 22px;
-  height: 22px;
-  color: var(--d01-text);
-}
-html[data-theme="light"] body.d01-active .d01-plus-row:focus-visible {
+body.d01-active .d01-plus-row:focus-visible {
   outline-offset: -3px !important;
+}
+
+/* D12 V01 dark: match the reference's icon/text inset. */
+html[data-theme="dark"] body.d01-active .d01-plus-row {
+  padding-inline: 19px 12px;
+}
+
+/* D12 V02: adjust the desktop dark shell, retaining the original art
+   and the accessible compact layout. Light geometry is unchanged. */
+@media (min-width: 1024px) {
+  html[data-theme="dark"] body.d01-active .d01-brand-logo { height: 72px; }
+  html[data-theme="dark"] body.d01-active .d01-sb-search-box { margin-bottom: 16px; }
+  html[data-theme="dark"] body.d01-active .d01-sb-nav { padding-bottom: 15px; }
+  html[data-theme="dark"] body.d01-active .d01-sb-nav .d01-sb-item,
+  html[data-theme="dark"] body.d01-active .d01-sb-mode-block .d01-sb-item {
+    padding-block: 8px;
+  }
+  html[data-theme="dark"] body.d01-active .d01-sb-mode-block .d01-sb-section-label {
+    padding-top: 8px;
+  }
+  html[data-theme="dark"] body.d01-active .d01-sb-mode-block {
+    padding-bottom: 17px;
+    margin-bottom: 17px;
+  }
+  html[data-theme="dark"] body.d01-active .d01-sb-footer {
+    padding-top: 15px;
+    padding-bottom: 3px;
+  }
+}
+@media (min-width: 1024px) and (min-height: 481px) {
+  html[data-theme="dark"] body.d01-active .gb-welcome-v4 { transform: translateY(43px); }
+  html[data-theme="dark"] body.d01-active .d01-welcome-g {
+    width: 264px;
+    height: 264px;
+    margin: -49px;
+  }
+  html[data-theme="dark"] body.d01-active .gb-welcome-heading-v4 {
+    font-size: 42px !important;
+  }
 }
 
 /* Light-mode focus remains visible without a decorative shadow. */
