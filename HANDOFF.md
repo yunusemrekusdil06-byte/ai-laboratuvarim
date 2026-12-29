@@ -17,7 +17,7 @@
 | [DESIGN-01](memory/tasks/DESIGN-01.json) | BLOCKED / — | Ayrı faz onayı bekle |
 | [DESIGN-RESCUE-01](memory/tasks/DESIGN-RESCUE-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [DESIGN-RESCUE-02](memory/tasks/DESIGN-RESCUE-02.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
-| [DESIGN-SHELL-LIGHT-01](memory/tasks/DESIGN-SHELL-LIGHT-01.json) | IN_PROGRESS / dexter | D12 ana sohbet V01/V02 açık mod yüzeyleri; DESIGN-RESCUE-01 ve -02 devamı; mevcut işlevler ve koyu mod korunur; gerçek tarayıcı kanıtı; canlı dal yok. |
+| [DESIGN-SHELL-LIGHT-01](memory/tasks/DESIGN-SHELL-LIGHT-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [RC4-PANEL](memory/tasks/RC4-PANEL.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [RC4-UI](memory/tasks/RC4-UI.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [RELEASE-01](memory/tasks/RELEASE-01.json) | BLOCKED / — | Önce APP-02, APP-03, APP-04, APP-05, APP-06 · Kurucu kararını bekle |
