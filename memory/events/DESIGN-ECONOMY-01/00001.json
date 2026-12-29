@@ -1,0 +1,64 @@
+{
+  "action": "claim",
+  "actor": "dexter",
+  "after": {
+    "accept": "D12 V04 Veri ve Ekonomi: gerçek seri grafiği seçimi, kaynak ayrımı, iki tema ve güvenli aktarım",
+    "base": "b9363b9e4fb69886f3ed7f1e364f3ad590070ae2",
+    "branch": "review/work/DESIGN-ECONOMY-01/dexter-1",
+    "contracts": [
+      "design-economy-d12"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 1,
+    "green": null,
+    "id": "DESIGN-ECONOMY-01",
+    "next": "D12 V04 Veri ve Ekonomi: gerçek seri grafiği seçimi, kaynak ayrımı, iki tema ve güvenli aktarım",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/static/veri_ekonomi.html",
+      "gokboru/static/veri_ekonomi.js",
+      "gokboru/static/veri_ekonomi.css",
+      "tests/contracts/test_design_workspaces_ui.py",
+      "docs/design-workspaces-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": null,
+    "rev": 1,
+    "reviewer": null,
+    "state": "CLAIMED",
+    "title": "D12 V04 Veri ve Ekonomi: gerçek seri grafiği seçimi, kaynak ayrımı, iki tema ve güvenli aktarım"
+  },
+  "before": {
+    "accept": "D12 V04 Veri ve Ekonomi: gerçek seri grafiği seçimi, kaynak ayrımı, iki tema ve güvenli aktarım",
+    "base": "b9363b9e4fb69886f3ed7f1e364f3ad590070ae2",
+    "branch": null,
+    "contracts": [
+      "design-economy-d12"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 0,
+    "green": null,
+    "id": "DESIGN-ECONOMY-01",
+    "next": "D12 V04 Veri ve Ekonomi: gerçek seri grafiği seçimi, kaynak ayrımı, iki tema ve güvenli aktarım",
+    "owner": null,
+    "paths": [
+      "gokboru/static/veri_ekonomi.html",
+      "gokboru/static/veri_ekonomi.js",
+      "gokboru/static/veri_ekonomi.css",
+      "tests/contracts/test_design_workspaces_ui.py",
+      "docs/design-workspaces-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "READY",
+    "title": "D12 V04 Veri ve Ekonomi: gerçek seri grafiği seçimi, kaynak ayrımı, iki tema ve güvenli aktarım"
+  },
+  "run": false,
+  "utc": "2026-12-29T08:12:35.277550+00:00"
+}
