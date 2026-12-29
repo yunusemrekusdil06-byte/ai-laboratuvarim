@@ -1,18 +1,18 @@
 {
   "accept": "D12 V03 Not Defteri: seçim araçları, sabitlenen notlar ve iki tema; yerel veri korunur",
   "base": "dfe32c2394b4f5d7db72943db839b6a196116af4",
-  "branch": null,
+  "branch": "review/work/DESIGN-NOTEBOOK-01/dexter-1",
   "contracts": [
     "design-notebook-d12"
   ],
   "deps": [
     "RC4-CANDIDATE"
   ],
-  "generation": 0,
+  "generation": 1,
   "green": null,
   "id": "DESIGN-NOTEBOOK-01",
   "next": "D12 V03 Not Defteri: seçim araçları, sabitlenen notlar ve iki tema; yerel veri korunur",
-  "owner": null,
+  "owner": "dexter",
   "paths": [
     "gokboru/static/not_defteri.html",
     "gokboru/static/not_defteri.js",
@@ -22,8 +22,8 @@
     "gokboru/engineering_ledger/events.jsonl"
   ],
   "remote": null,
-  "rev": 0,
+  "rev": 1,
   "reviewer": null,
-  "state": "READY",
+  "state": "CLAIMED",
   "title": "D12 V03 Not Defteri: seçim araçları, sabitlenen notlar ve iki tema; yerel veri korunur"
 }
