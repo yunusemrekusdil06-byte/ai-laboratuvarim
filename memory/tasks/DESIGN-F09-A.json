@@ -1,0 +1,28 @@
+{
+  "accept": "D12 F09-A: dosya ekleme menüsü klavye/odak ve açık-kapalı durum sözleşmesi; görünür kontrol denetimi ilk paket",
+  "base": "83f565d7b67336b1e9aa2bf03ce0efa06d94c2b8",
+  "branch": null,
+  "contracts": [
+    "design-f09-a-plus"
+  ],
+  "deps": [
+    "RC4-CANDIDATE"
+  ],
+  "generation": 0,
+  "green": null,
+  "id": "DESIGN-F09-A",
+  "next": "D12 F09-A: dosya ekleme menüsü klavye/odak ve açık-kapalı durum sözleşmesi; görünür kontrol denetimi ilk paket",
+  "owner": null,
+  "paths": [
+    "gokboru/static/index.html",
+    "gokboru/static/design01_faz1.js",
+    "tests/contracts/test_design_rescue_ui.py",
+    "docs/design-rescue-evidence.md",
+    "gokboru/engineering_ledger/events.jsonl"
+  ],
+  "remote": null,
+  "rev": 0,
+  "reviewer": null,
+  "state": "READY",
+  "title": "D12 F09-A: dosya ekleme menüsü klavye/odak ve açık-kapalı durum sözleşmesi; görünür kontrol denetimi ilk paket"
+}
