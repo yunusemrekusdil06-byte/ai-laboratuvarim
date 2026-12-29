@@ -60,6 +60,17 @@ def test_d12_light_shell_uses_flat_surface_tokens():
     assert "#composerBox:focus-within" in css
 
 
+def test_f09_plus_control_has_single_expanded_state():
+    html = (STATIC / "index.html").read_text()
+    design = (STATIC / "design01_faz1.js").read_text()
+    assert 'aria-controls="plusPopoverMenu" aria-expanded="false"' in html
+    assert html.count("function setPlusMenuOpen(") == 1
+    assert "trigger.setAttribute('aria-expanded', String(open))" in html
+    assert "global.closePlusMenu()" in design
+    assert "restoreFocus ?? menu?.contains(document.activeElement)" in html
+    assert "closePlusMenu(true)" in html
+
+
 def assert_flat_light_surfaces(page, selectors):
     values = page.evaluate("""ss => ss.map(s => {
       const el=document.querySelector(s), c=getComputedStyle(el);
@@ -206,6 +217,33 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
             assert_flat_light_surfaces(page, ["#composerBox"])
         prefix = f"{engine}-{width}-{theme}"
         page.screenshot(path=outdir / f"{prefix}.png")
+        # F09: keyboard opening, native Tab, Escape, focus restoration and outside dismissal.
+        trigger = page.locator("#uploadBtn")
+        menu = page.locator("#plusPopoverMenu")
+        expect(trigger).to_have_attribute("aria-expanded", "false")
+        expect(trigger).to_have_attribute("aria-controls", "plusPopoverMenu")
+        trigger.focus()
+        trigger.press("Enter")
+        expect(menu).to_be_visible()
+        expect(trigger).to_have_attribute("aria-expanded", "true")
+        expect(menu.locator("button").first).to_be_focused()
+        page.keyboard.press("Tab")
+        expect(menu.locator("button").nth(1)).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(menu).to_be_hidden()
+        expect(trigger).to_have_attribute("aria-expanded", "false")
+        expect(trigger).to_be_focused()
+        trigger.press("Space")
+        expect(menu.locator("button").first).to_be_focused()
+        page.locator("#messageInput").focus()
+        expect(menu).to_be_hidden()
+        expect(trigger).to_have_attribute("aria-expanded", "false")
+        expect(page.locator("#messageInput")).to_be_focused()
+        trigger.click()
+        expect(menu).to_be_visible()
+        page.locator("#messageInput").click()
+        expect(menu).to_be_hidden()
+        expect(trigger).to_have_attribute("aria-expanded", "false")
         # Click the real plus button, verify exact labels and file chooser.
         page.locator("#uploadBtn").click()
         menu = page.locator("#plusPopoverMenu")
@@ -239,6 +277,8 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
         page.locator("#d01PlusFiles").click()
         assert page.evaluate("window.__rescueFilePickerClicked === true")
         expect(menu).to_be_hidden()
+        expect(trigger).to_have_attribute("aria-expanded", "false")
+        expect(trigger).to_be_focused()
         page.mouse.move(width - 1, 1)
         assert page.locator("#uploadBtn").evaluate("e=>getComputedStyle(e).borderRadius") == "9999px"
         print(f"{prefix}: plus and file input OK", flush=True)

@@ -484,7 +484,7 @@
             <div id="composerNormalRow" class="flex items-end gap-1.5">
               <input id="fileInput" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.py,.js,.ts,.html,.css,.json,.txt,.md,.csv,.sql,.mp4,.mov,.webm,.mkv,.avi,.m4v,.mp3,.wav,.m4a,.ogg" class="hidden" onchange="handleFileSelected(event)" />
               <input id="photoInput" type="file" accept="image/*" class="hidden" onchange="handleFileSelected(event)" />
-              <button id="uploadBtn" type="button" onclick="togglePlusMenu(event)" title="Ekle ve Araçlar"
+              <button id="uploadBtn" type="button" onclick="togglePlusMenu(event)" title="Ekle ve Araçlar" aria-controls="plusPopoverMenu" aria-expanded="false"
                 class="p-2.5 rounded-2xl hover:bg-surfaceHover text-zinc-400 hover:text-sky-300 shrink-0 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
@@ -1105,16 +1105,31 @@
       });
     }
 
+    function setPlusMenuOpen(open, restoreFocus = false) {
+      const menu = document.getElementById('plusPopoverMenu');
+      const trigger = document.getElementById('uploadBtn');
+      if (!menu || !trigger) return;
+      menu.classList.toggle('hidden', !open);
+      trigger.setAttribute('aria-expanded', String(open));
+      if (open) {
+        menu.querySelector('button:not([disabled])')?.focus();
+      } else if (restoreFocus) {
+        trigger.focus();
+      }
+    }
+
     function togglePlusMenu(event) {
       if (event) event.stopPropagation();
       closeTierMenu();
       const menu = document.getElementById('plusPopoverMenu');
-      if (menu) menu.classList.toggle('hidden');
+      if (menu) setPlusMenuOpen(menu.classList.contains('hidden'));
     }
 
-    function closePlusMenu() {
+    function closePlusMenu(restoreFocus) {
       const menu = document.getElementById('plusPopoverMenu');
-      if (menu) menu.classList.add('hidden');
+      const wasOpen = menu && !menu.classList.contains('hidden');
+      const returnFocus = restoreFocus ?? menu?.contains(document.activeElement);
+      setPlusMenuOpen(false, returnFocus && wasOpen);
     }
 
     function triggerFileUploadFromPlus() {
@@ -1288,7 +1303,18 @@
 
     document.addEventListener('click', (e) => {
       if (!e.target.closest('#tierMenuWrapper')) closeTierMenu();
-      if (!e.target.closest('#plusPopoverMenu') && !e.target.closest('#uploadBtn')) closePlusMenu();
+      if (!e.target.closest('#plusPopoverMenu') && !e.target.closest('#uploadBtn')) closePlusMenu(false);
+    });
+
+    document.addEventListener('focusin', (e) => {
+      if (!e.target.closest('#plusPopoverMenu, #uploadBtn')) closePlusMenu(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      const menu = document.getElementById('plusPopoverMenu');
+      if (e.key === 'Escape' && menu && !menu.classList.contains('hidden')) {
+        e.preventDefault();
+        closePlusMenu(true);
+      }
     });
 
     // -------------------------------------------------------------------------
