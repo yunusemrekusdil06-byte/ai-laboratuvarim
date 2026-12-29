@@ -63,6 +63,14 @@
     }
     .gb-stage-text { transition: opacity 0.18s ease, transform 0.18s ease; }
     .gb-stage-text.gb-swap { opacity: 0; transform: translateY(3px); }
+    #feedbackModal { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; }
+    #feedbackModal:not([open]) { display: none; }
+    #feedbackModal[open] { display: flex; }
+    #feedbackModal::backdrop { background: transparent; }
+    #feedbackModal button:disabled { opacity: .6; }
+    #feedbackModal :is(button,select,textarea):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+    html[data-theme="light"] #feedbackModal { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+    html[data-theme="light"] #feedbackModal > div { box-shadow: none !important; }
     /* On narrow screens anchor the tier popup to the composer controls, not the second button. */
     @media (max-width: 360px) {
       body.d01-active .d01-composer-left { position: relative; }
@@ -604,31 +612,32 @@
   </div>
 
   <!-- TEK TIKLA HATA / FİKİR BİLDİR MODALI -->
-  <div id="feedbackModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-    <div class="bg-sidebar border border-white/[0.1] rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl">
+  <dialog id="feedbackModal" aria-labelledby="feedbackTitle" aria-describedby="feedbackDescription" class="fixed inset-0 z-50 items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-sidebar border border-white/[0.1] rounded-3xl w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
         <div>
-          <h3 class="text-base font-semibold text-zinc-100">Hata veya Fikir Bildir</h3>
-          <p class="text-[11px] text-zinc-400">Bildirimin doğrudan geliştirici raporuna düşer; sohbetlerin gizli kalır.</p>
+          <h3 id="feedbackTitle" class="text-base font-semibold text-zinc-100">Hata veya Fikir Bildir</h3>
+          <p id="feedbackDescription" class="text-[11px] text-zinc-400">Bildirimin doğrudan geliştirici raporuna düşer; sohbetlerin gizli kalır.</p>
         </div>
-        <button onclick="closeFeedbackModal()" class="p-1.5 rounded-lg hover:bg-surfaceHover text-zinc-400">×</button>
+        <button id="feedbackCloseBtn" type="button" aria-label="Bildirimi kapat" onclick="closeFeedbackModal()" class="p-1.5 rounded-lg hover:bg-surfaceHover text-zinc-400">×</button>
       </div>
       <div class="space-y-3">
-        <select id="feedbackCategory" class="w-full bg-obsidian border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-zinc-200">
+        <select id="feedbackCategory" aria-label="Bildirim kategorisi" class="w-full bg-obsidian border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-zinc-200">
           <option value="bug">Hata / Çalışmayan Özellik (Bug)</option>
           <option value="ux">Tasarım / Kullanım Zorluğu (UX)</option>
           <option value="quality">Yanıt Kalitesi / Halüsinasyon</option>
           <option value="idea">Yeni Özellik Fikri</option>
         </select>
-        <textarea id="feedbackMessage" rows="4" placeholder="Ne oldu ya da nasıl daha iyi olabilir? Kısa ve net yazabilirsin..."
+        <textarea id="feedbackMessage" aria-label="Bildirim metni" rows="4" placeholder="Ne oldu ya da nasıl daha iyi olabilir? Kısa ve net yazabilirsin..."
           class="w-full bg-obsidian border border-white/[0.08] focus:border-sky-400/50 rounded-2xl p-3 text-xs sm:text-sm text-zinc-100 focus:outline-none"></textarea>
       </div>
+      <p id="feedbackStatus" role="status" class="text-xs text-zinc-300" hidden></p>
       <div class="flex justify-end gap-2">
-        <button onclick="closeFeedbackModal()" class="px-4 py-2 rounded-xl bg-surface text-xs text-zinc-300">İptal</button>
-        <button onclick="submitBetaFeedback()" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-obsidian text-xs font-semibold">Raporu Gönder</button>
+        <button type="button" onclick="closeFeedbackModal()" class="px-4 py-2 rounded-xl bg-surface text-xs text-zinc-300">İptal</button>
+        <button id="feedbackSubmitBtn" type="button" onclick="submitBetaFeedback()" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-obsidian text-xs font-semibold">Raporu Gönder</button>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- AYARLAR, KİŞİSEL ZEKA VE PIN KİLİDİ MODALI -->
   <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-6">
@@ -2177,27 +2186,72 @@
     // -------------------------------------------------------------------------
     // BETA GERİ BİLDİRİM MODALI
     // -------------------------------------------------------------------------
+    let feedbackSubmitting = false;
+    let feedbackOpener = null;
+
+    function setFeedbackStatus(message) {
+      const status = document.getElementById('feedbackStatus');
+      status.textContent = message;
+      status.hidden = !message;
+    }
+
     function openFeedbackModal() {
-      document.getElementById('feedbackMessage').value = '';
       const m = document.getElementById('feedbackModal');
-      m.classList.remove('hidden'); m.classList.add('flex');
+      if (m.open) return;
+      if (feedbackSubmitting) return showToast('Bildirim gönderimi sürüyor.', 'info');
+      feedbackOpener = document.activeElement;
+      document.getElementById('feedbackMessage').value = '';
+      setFeedbackStatus('');
+      m.showModal();
       document.getElementById('feedbackMessage').focus();
     }
+
     function closeFeedbackModal() {
       const m = document.getElementById('feedbackModal');
-      m.classList.add('hidden'); m.classList.remove('flex');
+      if (m.open) m.close();
     }
+
+    document.getElementById('feedbackModal').addEventListener('close', () => {
+      if (document.getElementById('feedbackModal').open) return;
+      const opener = feedbackOpener;
+      feedbackOpener = null;
+      if (opener instanceof HTMLElement && opener !== document.body &&
+          opener.isConnected && opener.getClientRects().length && !opener.closest('[inert]')) {
+        opener.focus();
+      } else {
+        document.getElementById('gbHamburgerBtn')?.focus();
+      }
+    });
+    document.getElementById('feedbackModal').addEventListener('keydown', (event) => {
+      // Native dialog handles Escape; do not also close an underlying drawer.
+      if (event.key === 'Escape') event.stopPropagation();
+    });
+
     async function submitBetaFeedback() {
-      const category = document.getElementById('feedbackCategory').value;
-      const message = document.getElementById('feedbackMessage').value.trim();
-      if (message.length < 3) return showToast('Lütfen en az birkaç kelime yazın.', 'error');
+      const modal = document.getElementById('feedbackModal');
+      if (!modal.open || feedbackSubmitting) return;
+      const category = document.getElementById('feedbackCategory');
+      const input = document.getElementById('feedbackMessage');
+      const button = document.getElementById('feedbackSubmitBtn');
+      const message = input.value.trim();
+      const length = Array.from(message).length;
+      if (length < 3 || length > 2000) {
+        setFeedbackStatus(length < 3 ? 'Lütfen en az birkaç kelime yazın.' : 'Bildirim en fazla 2000 karakter olabilir.');
+        input.focus();
+        return;
+      }
+      feedbackSubmitting = true;
+      button.disabled = true;
+      category.disabled = true;
+      input.readOnly = true;
+      setFeedbackStatus('Bildirim gönderiliyor…');
       try {
         await apiFetch('/api/beta/feedback', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             profile_id: state.activeProfileId,
-            category,
+            category: category.value,
             message,
             context: { tier: state.tier, mode: getEffectiveMode(), viewport: `${window.innerWidth}x${window.innerHeight}` },
           }),
@@ -2206,7 +2260,17 @@
         showToast('Teşekkürler! Bildirimin geliştirici raporuna iletildi.', 'success');
         if (state.workspaceOpen && state.workspaceTab === 'beta') renderWorkspaceTab();
       } catch (err) {
-        showToast(err.message, 'error');
+        if (modal.open) {
+          setFeedbackStatus(err.message || 'Bildirim gönderilemedi.');
+          input.focus();
+        } else {
+          showToast(err.message || 'Bildirim gönderilemedi.', 'error');
+        }
+      } finally {
+        feedbackSubmitting = false;
+        button.disabled = false;
+        category.disabled = false;
+        input.readOnly = false;
       }
     }
 

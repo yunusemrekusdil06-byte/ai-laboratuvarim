@@ -81,6 +81,18 @@ def test_f09_tier_control_has_single_expanded_state():
     assert "closeTierMenu(true)" in html
     assert "isTierLocked(tier)" in html
 
+
+def test_f09_feedback_dialog_and_single_submission_guard():
+    html = (STATIC / "index.html").read_text()
+    assert '<dialog id="feedbackModal" aria-labelledby="feedbackTitle"' in html
+    assert "m.showModal();" in html and "if (m.open) m.close();" in html
+    assert "if (!modal.open || feedbackSubmitting) return;" in html
+    assert "feedbackSubmitting = true;" in html
+    assert "button.disabled = true;" in html
+    assert 'id="feedbackStatus" role="status"' in html
+    assert "finally {\n        feedbackSubmitting = false;" in html
+
+
 def assert_flat_light_surfaces(page, selectors):
     values = page.evaluate("""ss => ss.map(s => {
       const el=document.querySelector(s), c=getComputedStyle(el);
@@ -131,6 +143,98 @@ def fixture_route(route):
         return
     route.fulfill(status=200, content_type=mimetypes.guess_type(str(file))[0] or "application/octet-stream",
                   body=file.read_bytes()) if file.is_file() else route.fulfill(status=404, body="")
+
+
+
+def verify_feedback_controls(page, width, height, theme, prefix):
+    from playwright.sync_api import expect
+
+    modal = page.locator("#feedbackModal")
+    message = page.locator("#feedbackMessage")
+    button = page.locator("#feedbackSubmitBtn")
+    status = page.locator("#feedbackStatus")
+    hammer = page.locator("#gbHamburgerBtn")
+    header = page.locator('header button[onclick*="openFeedbackModal"]')
+    opener = hammer if width <= 360 else header
+
+    def open_dialog():
+        if width <= 360:
+            if hammer.get_attribute("aria-expanded") != "true":
+                hammer.click()
+            page.locator("#d01NavFeedback").click()
+        else:
+            header.click()
+        expect(modal).to_be_visible()
+        expect(message).to_be_focused()
+
+    open_dialog()
+    assert modal.evaluate("e=>e.matches(':modal')")
+    if theme == "light":
+        assert modal.evaluate("e=>getComputedStyle(e).backdropFilter") == "none"
+        assert modal.locator(":scope > div").evaluate("e=>getComputedStyle(e).boxShadow") == "none"
+    panel = modal.locator(":scope > div").bounding_box()
+    assert panel["x"] >= 0 and panel["x"] + panel["width"] <= width, panel
+    assert panel["y"] >= 0 and panel["y"] + panel["height"] <= height, panel
+    page.locator("#messageInput").focus()
+    expect(message).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(modal).to_be_hidden()
+    expect(opener).to_be_focused()
+    open_dialog()
+    page.locator("#feedbackCloseBtn").click()
+    expect(modal).to_be_hidden()
+    expect(opener).to_be_focused()
+    open_dialog()
+    pending = []
+    payloads = []
+
+    def hold_feedback(route):
+        payloads.append(route.request.post_data_json)
+        pending.append(route)
+
+    page.route("**/api/beta/feedback", hold_feedback)
+    try:
+        message.fill("  ")
+        button.click()
+        expect(status).to_contain_text("en az")
+        expect(message).to_be_focused()
+        message.fill("x" * 2001)
+        button.click()
+        expect(status).to_contain_text("2000")
+        assert not pending
+        message.fill("Deneme bildirim metni")
+        page.locator("#feedbackCategory").select_option("ux")
+        with page.expect_request("**/api/beta/feedback"):
+            button.click()
+        expect(button).to_be_disabled()
+        expect(status).to_contain_text("gönderiliyor")
+        page.evaluate("submitBetaFeedback()")
+        page.wait_for_timeout(150)
+        assert len(pending) == 1, payloads
+        assert set(payloads[0]) == {"profile_id", "category", "message", "context"}
+        assert payloads[0]["category"] == "ux" and payloads[0]["message"] == "Deneme bildirim metni"
+        assert set(payloads[0]["context"]) == {"tier", "mode", "viewport"}
+        pending.pop(0).fulfill(status=503, content_type="application/json",
+                              body=json.dumps({"detail": "Deneme bağlantı hatası"}))
+        expect(status).to_have_text("Deneme bağlantı hatası")
+        expect(button).to_be_enabled()
+        expect(message).to_have_value("Deneme bildirim metni")
+        expect(modal).to_be_visible()
+        with page.expect_request("**/api/beta/feedback"):
+            button.click()
+        page.wait_for_timeout(100)
+        assert len(pending) == 1 and len(payloads) == 2
+        pending.pop(0).fulfill(status=200, content_type="application/json",
+                              body=json.dumps({"id": 1, "status": "open"}))
+        expect(modal).to_be_hidden()
+        expect(opener).to_be_focused()
+        expect(page.locator("#toastContainer")).to_contain_text("Bildirimin geliştirici raporuna iletildi")
+        assert len(payloads) == 2
+    finally:
+        for route in pending:
+            route.abort()
+        page.unroute("**/api/beta/feedback", hold_feedback)
+    print(f"{prefix}: feedback dialog, validation, single-submit, error/retry and focus OK", flush=True)
 
 
 def verify_real_page(browser, engine, width, height, theme, outdir):
@@ -357,6 +461,7 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
         expect(tier_menu).to_be_hidden()
         expect(tier_trigger).to_have_attribute("aria-expanded", "false")
         print(f"{prefix}: tier keyboard, selection, fixture lock and menu isolation OK", flush=True)
+        verify_feedback_controls(page, width, height, theme, prefix)
         # Drawer uses a single V4 state machine. Open/close and search actual chat rows.
         hammer.click()
         expect(hammer).to_have_attribute("aria-expanded", str(not desktop).lower())
