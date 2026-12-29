@@ -9,7 +9,7 @@
     "RC4-CANDIDATE"
   ],
   "generation": 1,
-  "green": null,
+  "green": "b9363b9e4fb69886f3ed7f1e364f3ad590070ae2",
   "id": "DESIGN-NOTEBOOK-01",
   "next": "D12 V03 Not Defteri: seçim araçları, sabitlenen notlar ve iki tema; yerel veri korunur",
   "owner": "dexter",
@@ -21,9 +21,9 @@
     "docs/design-workspaces-evidence.md",
     "gokboru/engineering_ledger/events.jsonl"
   ],
-  "remote": null,
-  "rev": 1,
+  "remote": "b9363b9e4fb69886f3ed7f1e364f3ad590070ae2",
+  "rev": 2,
   "reviewer": null,
-  "state": "CLAIMED",
+  "state": "IN_PROGRESS",
   "title": "D12 V03 Not Defteri: seçim araçları, sabitlenen notlar ve iki tema; yerel veri korunur"
 }
