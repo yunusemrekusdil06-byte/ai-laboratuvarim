@@ -1,0 +1,14 @@
+{
+  "failed": 0,
+  "js": 37,
+  "passed": 234,
+  "sha": "c1bfdefb2d6871b7a4a8063f5081f09990a89b20",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest contracts"
+  ],
+  "task": "DESIGN-SHELL-LIGHT-01",
+  "warnings": 11
+}
