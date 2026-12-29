@@ -15,7 +15,7 @@
 | [APP-06](memory/tasks/APP-06.json) | BLOCKED / — | Önce APP-02 · İzole sürüm ve veri kopyası oluştur |
 | [AUTO-01](memory/tasks/AUTO-01.json) | BLOCKED / — | Ayrı #40 onayını bekle |
 | [DESIGN-01](memory/tasks/DESIGN-01.json) | BLOCKED / — | Ayrı faz onayı bekle |
-| [DESIGN-NOTEBOOK-01](memory/tasks/DESIGN-NOTEBOOK-01.json) | IN_PROGRESS / dexter | D12 V03 Not Defteri: seçim araçları, sabitlenen notlar ve iki tema; yerel veri korunur |
+| [DESIGN-NOTEBOOK-01](memory/tasks/DESIGN-NOTEBOOK-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [DESIGN-RESCUE-01](memory/tasks/DESIGN-RESCUE-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [DESIGN-RESCUE-02](memory/tasks/DESIGN-RESCUE-02.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [DESIGN-SHELL-DARK-01](memory/tasks/DESIGN-SHELL-DARK-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |

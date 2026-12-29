@@ -22,8 +22,8 @@
     "gokboru/engineering_ledger/events.jsonl"
   ],
   "remote": "b9363b9e4fb69886f3ed7f1e364f3ad590070ae2",
-  "rev": 2,
+  "rev": 3,
   "reviewer": null,
-  "state": "IN_PROGRESS",
+  "state": "INTERRUPTED",
   "title": "D12 V03 Not Defteri: seçim araçları, sabitlenen notlar ve iki tema; yerel veri korunur"
 }
