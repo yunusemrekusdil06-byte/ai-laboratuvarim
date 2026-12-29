@@ -22,8 +22,8 @@
     "gokboru/engineering_ledger/events.jsonl"
   ],
   "remote": "dfe32c2394b4f5d7db72943db839b6a196116af4",
-  "rev": 2,
+  "rev": 3,
   "reviewer": null,
-  "state": "IN_PROGRESS",
+  "state": "INTERRUPTED",
   "title": "D12 V01/V02 koyu ana ekran: DESIGN-SHELL-LIGHT-01 devamı; amblem, başlık, masaüstü menü ve ekleme kontrolü; açık mod ve mobil işlev korunur; izole tarayıcı; canlı dal yok."
 }
