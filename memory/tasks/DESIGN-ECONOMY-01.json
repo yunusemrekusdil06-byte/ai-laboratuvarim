@@ -22,8 +22,8 @@
     "gokboru/engineering_ledger/events.jsonl"
   ],
   "remote": "dfbfc6e083e332428f70267b8c6af14db0706ba7",
-  "rev": 2,
+  "rev": 3,
   "reviewer": null,
-  "state": "IN_PROGRESS",
+  "state": "INTERRUPTED",
   "title": "D12 V04 Veri ve Ekonomi: gerçek seri grafiği seçimi, kaynak ayrımı, iki tema ve güvenli aktarım"
 }

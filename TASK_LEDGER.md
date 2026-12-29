@@ -15,7 +15,7 @@ Bir satır bir görevdir. Revizyon değişmişse önce yeniden oku.
 | [APP-06](memory/tasks/APP-06.json) | BLOCKED | — | 0 | — |
 | [AUTO-01](memory/tasks/AUTO-01.json) | BLOCKED | — | 0 | — |
 | [DESIGN-01](memory/tasks/DESIGN-01.json) | BLOCKED | — | 0 | — |
-| [DESIGN-ECONOMY-01](memory/tasks/DESIGN-ECONOMY-01.json) | IN_PROGRESS | dexter | 2 | [dfbfc6e0](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/dfbfc6e083e332428f70267b8c6af14db0706ba7) |
+| [DESIGN-ECONOMY-01](memory/tasks/DESIGN-ECONOMY-01.json) | INTERRUPTED | dexter | 3 | [dfbfc6e0](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/dfbfc6e083e332428f70267b8c6af14db0706ba7) |
 | [DESIGN-NOTEBOOK-01](memory/tasks/DESIGN-NOTEBOOK-01.json) | INTERRUPTED | dexter | 3 | [b9363b9e](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/b9363b9e4fb69886f3ed7f1e364f3ad590070ae2) |
 | [DESIGN-RESCUE-01](memory/tasks/DESIGN-RESCUE-01.json) | INTERRUPTED | dexter | 5 | [3c24145c](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/3c24145cea59319af9a63b529ec329811b1c98f6) |
 | [DESIGN-RESCUE-02](memory/tasks/DESIGN-RESCUE-02.json) | INTERRUPTED | dexter | 5 | [c2772939](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/c2772939cb58e90fb1bc92b33266b7435968b9b3) |
