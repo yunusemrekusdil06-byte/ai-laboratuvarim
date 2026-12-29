@@ -16,7 +16,7 @@ Bir satır bir görevdir. Revizyon değişmişse önce yeniden oku.
 | [AUTO-01](memory/tasks/AUTO-01.json) | BLOCKED | — | 0 | — |
 | [DESIGN-01](memory/tasks/DESIGN-01.json) | BLOCKED | — | 0 | — |
 | [DESIGN-ECONOMY-01](memory/tasks/DESIGN-ECONOMY-01.json) | INTERRUPTED | dexter | 3 | [dfbfc6e0](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/dfbfc6e083e332428f70267b8c6af14db0706ba7) |
-| [DESIGN-F09-A](memory/tasks/DESIGN-F09-A.json) | IN_PROGRESS | dexter | 2 | [397c78d0](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/397c78d0264fcd3e3a5c3d8acf9af669c07c3f08) |
+| [DESIGN-F09-A](memory/tasks/DESIGN-F09-A.json) | IN_PROGRESS | dexter | 3 | [975246e5](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/975246e57642c2b544f110c1f7b5c5dd55936d6d) |
 | [DESIGN-NOTEBOOK-01](memory/tasks/DESIGN-NOTEBOOK-01.json) | INTERRUPTED | dexter | 3 | [b9363b9e](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/b9363b9e4fb69886f3ed7f1e364f3ad590070ae2) |
 | [DESIGN-PLUGINS-01](memory/tasks/DESIGN-PLUGINS-01.json) | INTERRUPTED | dexter | 3 | [83f565d7](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/83f565d7b67336b1e9aa2bf03ce0efa06d94c2b8) |
 | [DESIGN-RESCUE-01](memory/tasks/DESIGN-RESCUE-01.json) | INTERRUPTED | dexter | 5 | [3c24145c](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/3c24145cea59319af9a63b529ec329811b1c98f6) |
