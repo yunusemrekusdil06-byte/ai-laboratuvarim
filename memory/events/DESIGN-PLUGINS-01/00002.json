@@ -1,0 +1,64 @@
+{
+  "action": "checkpoint",
+  "actor": "dexter",
+  "after": {
+    "accept": "D12 V05 Eklentiler: kart oranları, yerel tercih, filtre ve gerçek test durumlarının ayrımı",
+    "base": "dfbfc6e083e332428f70267b8c6af14db0706ba7",
+    "branch": "review/work/DESIGN-PLUGINS-01/dexter-1",
+    "contracts": [
+      "design-plugins-d12"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 1,
+    "green": "83f565d7b67336b1e9aa2bf03ce0efa06d94c2b8",
+    "id": "DESIGN-PLUGINS-01",
+    "next": "D12 V05 Eklentiler: kart oranları, yerel tercih, filtre ve gerçek test durumlarının ayrımı",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/static/eklentiler.html",
+      "gokboru/static/eklentiler.js",
+      "gokboru/static/eklentiler.css",
+      "tests/contracts/test_design_workspaces_ui.py",
+      "docs/design-workspaces-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": "83f565d7b67336b1e9aa2bf03ce0efa06d94c2b8",
+    "rev": 2,
+    "reviewer": null,
+    "state": "IN_PROGRESS",
+    "title": "D12 V05 Eklentiler: kart oranları, yerel tercih, filtre ve gerçek test durumlarının ayrımı"
+  },
+  "before": {
+    "accept": "D12 V05 Eklentiler: kart oranları, yerel tercih, filtre ve gerçek test durumlarının ayrımı",
+    "base": "dfbfc6e083e332428f70267b8c6af14db0706ba7",
+    "branch": "review/work/DESIGN-PLUGINS-01/dexter-1",
+    "contracts": [
+      "design-plugins-d12"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 1,
+    "green": null,
+    "id": "DESIGN-PLUGINS-01",
+    "next": "D12 V05 Eklentiler: kart oranları, yerel tercih, filtre ve gerçek test durumlarının ayrımı",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/static/eklentiler.html",
+      "gokboru/static/eklentiler.js",
+      "gokboru/static/eklentiler.css",
+      "tests/contracts/test_design_workspaces_ui.py",
+      "docs/design-workspaces-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": null,
+    "rev": 1,
+    "reviewer": null,
+    "state": "CLAIMED",
+    "title": "D12 V05 Eklentiler: kart oranları, yerel tercih, filtre ve gerçek test durumlarının ayrımı"
+  },
+  "run": true,
+  "utc": "2026-12-29T08:36:12.905372+00:00"
+}

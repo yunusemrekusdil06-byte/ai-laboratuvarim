@@ -9,7 +9,7 @@
     "RC4-CANDIDATE"
   ],
   "generation": 1,
-  "green": null,
+  "green": "83f565d7b67336b1e9aa2bf03ce0efa06d94c2b8",
   "id": "DESIGN-PLUGINS-01",
   "next": "D12 V05 Eklentiler: kart oranları, yerel tercih, filtre ve gerçek test durumlarının ayrımı",
   "owner": "dexter",
@@ -21,9 +21,9 @@
     "docs/design-workspaces-evidence.md",
     "gokboru/engineering_ledger/events.jsonl"
   ],
-  "remote": null,
-  "rev": 1,
+  "remote": "83f565d7b67336b1e9aa2bf03ce0efa06d94c2b8",
+  "rev": 2,
   "reviewer": null,
-  "state": "CLAIMED",
+  "state": "IN_PROGRESS",
   "title": "D12 V05 Eklentiler: kart oranları, yerel tercih, filtre ve gerçek test durumlarının ayrımı"
 }
