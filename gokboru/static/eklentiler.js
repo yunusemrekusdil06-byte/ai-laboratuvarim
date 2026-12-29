@@ -11,7 +11,8 @@
     query: "",
     status: "all",
     connection: {},
-    histories: {}
+    histories: {},
+    pending: new Set()
   };
 
   var ICONS = {
@@ -73,54 +74,98 @@
     });
   }
 
+  function evidence(p) {
+    var status=state.connection[p.id];
+    if (state.pending.has(p.id)) return {key:"pending",text:"Test ediliyor"};
+    if (status === "provider") return {key:"provider",text:"Bağlantı doğrulandı"};
+    if (status === "fixture") return {key:"fixture",text:"Test modu"};
+    if (status === "failed") return {key:"failed",text:"Test başarısız"};
+    return p.verification === "internal" ? {key:"internal",text:"Dahili kayıt"} : p.configured ? {key:"configuration",text:"Yapılandırıldı"} : {key:"missing",text:"Anahtar eksik"};
+  }
+  function evidenceHtml(p) {
+    var e=evidence(p);
+    return '<span class="plug-evidence" data-state="'+e.key+'">'+e.text+'</span>';
+  }
+  function message(text) {
+    var box=document.getElementById("plugActionStatus");
+    box.textContent=text;box.hidden=!text;
+  }
+  function setDetailControls(p) {
+    var blocked=!p || state.pending.has(p.id);
+    document.getElementById("plugTestConnBtn").disabled=blocked;
+    document.getElementById("plugQuickTestInput").disabled=blocked;
+    document.querySelector("#plugQuickTestForm button").disabled=blocked;
+    var link=document.getElementById("plugTryInChatBtn");
+    if(p){link.href="/?mention="+encodeURIComponent(p.handle);link.setAttribute("aria-disabled","false");link.tabIndex=0;}
+    else{link.removeAttribute("href");link.setAttribute("aria-disabled","true");link.tabIndex=-1;}
+  }
   function renderGrid() {
     var grid = document.getElementById("plugCardGrid");
     if (!grid) return;
     var items = getFilteredPlugins();
+    var focused=document.activeElement;
+    var focusCard=focused?.closest?.("[data-plugin-id]");
+    var focusId=focusCard?.dataset.pluginId, focusToggle=focused?.dataset?.toggleId;
+    if(!items.some(p=>p.id===state.selectedId))state.selectedId=items[0]?.id||"";
     grid.innerHTML = items.map(function (p) {
       var on = isPluginEnabled(p);
       var sel = p.id === state.selectedId ? " is-selected" : "";
       return (
-        '<div class="ws-plugin-card' + sel + '" data-plugin-id="' + esc(p.id) + '" tabindex="0" aria-label="' + esc(p.name) + ' detayları">' +
+        '<div class="ws-plugin-card' + sel + '" data-plugin-id="' + esc(p.id) + '" tabindex="0" aria-current="' + (sel?"true":"false") + '" aria-label="' + esc(p.name) + ' detayları">' +
           '<div class="ws-plugin-top">' +
             '<span class="ws-plugin-icon">' + (ICONS[p.id] || ICONS.web) + '</span>' +
             '<span class="ws-handle-pill">' + esc(p.handle) + '</span>' +
           '</div>' +
-          '<div style="font-size:15px;font-weight:600;">' + esc(p.name) + '</div>' +
+          '<div class="plug-detail-name">' + esc(p.name) + '</div>' +
           '<div style="font-size:12.5px;line-height:1.45;color:#9ca3af;flex:1;">' + esc(p.description) + '</div>' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;padding-top:6px;">' +
-            '<span style="font-size:11.5px;color:' + "var(--ws-muted)" + ';">' + (state.connection[p.id] ? "Bağlantı doğrulandı" : p.verification === "internal" ? "Dahili kayıt" : p.configured ? "Yapılandırıldı" : "Anahtar eksik") + '</span>' +
+          '<div class="plug-card-footer" style="display:flex;align-items:center;justify-content:space-between;padding-top:6px;">' +
+            evidenceHtml(p) +
             '<button type="button" class="ws-toggle' + (on ? " is-on" : "") + '" data-toggle-id="' + esc(p.id) + '" aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + esc(p.name) + ' yerel tercih" title="Yerel tercih"></button>' +
           '</div>' +
         '</div>'
       );
     }).join("") || "Eşleşen eklenti yok.";
     updateSummary();
+    renderDetail();
+    if(focusId){
+      var next=Array.from(grid.querySelectorAll("[data-plugin-id]")).find(el=>el.dataset.pluginId===focusId);
+      var target=focusToggle?next?.querySelector("[data-toggle-id]"):next;
+      (target||grid.querySelector(".is-selected")||grid).focus({preventScroll:true});
+    }
   }
 
   function renderDetail() {
-    var p = state.plugins.find(function (x) { return x.id === state.selectedId; }) || state.plugins[0];
-    if (!p) return;
+    var p = state.plugins.find(function (x) { return x.id === state.selectedId; });
+    setDetailControls(p);
+    if(!p){
+      document.getElementById("plugDetailHead").textContent="Eşleşen eklenti yok.";
+      document.getElementById("plugExamples").replaceChildren();
+      document.getElementById("plugPermissionLine").textContent="";
+      document.getElementById("plugSettingsPane").textContent="Bir eklenti seçin.";
+      document.getElementById("plugTestFeed").replaceChildren();
+      document.getElementById("plugQuickTestInput").placeholder="Eklenti seçin";
+      return;
+    }
     var on = isPluginEnabled(p);
     var head = document.getElementById("plugDetailHead");
     if (head) {
       head.innerHTML =
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">' +
-          '<div style="display:flex;align-items:center;gap:10px;">' +
+        '<div class="plug-detail-header">' +
+          '<div class="plug-detail-identity">' +
             '<span class="ws-plugin-icon">' + (ICONS[p.id] || ICONS.web) + '</span>' +
             '<div>' +
-              '<div style="font-size:15px;font-weight:600;">' + esc(p.name) + '</div>' +
-              '<div style="font-size:12px;color:' + "var(--ws-muted)" + ';">' + (state.connection[p.id] ? "Bağlantı doğrulandı" : p.verification === "internal" ? "Dahili kayıt" : p.configured ? "Yapılandırıldı" : "Anahtar eksik") + (on ? " · Aktif tercih" : " · Pasif tercih") + '</div>' +
+              '<div class="plug-detail-name">' + esc(p.name) + '</div>' +
+              '<div class="plug-evidence">' + evidenceHtml(p) + (on ? " · Aktif tercih" : " · Pasif tercih") + '</div>' +
             '</div>' +
           '</div>' +
           '<span class="ws-handle-pill">' + esc(p.handle) + '</span>' +
         '</div>' +
-        '<div style="font-size:13px;line-height:1.5;color:#d4d4d8;">' + esc(p.detail) + " Bağlantı durumu ayrı test edilir." + '</div>';
+        '<div class="plug-detail-description">' + esc(p.detail) + " Bağlantı durumu ayrı test edilir." + '</div>';
     }
     var exEl = document.getElementById("plugExamples");
     if (exEl) {
       exEl.innerHTML = (p.examples || []).map(function (ex) {
-        return '<button type="button" class="ws-prompt-chip" data-test-query="' + esc(ex) + '">' + esc(ex) + '</button>';
+        return '<button type="button" class="ws-prompt-chip" data-test-query="' + esc(ex) + '"' + (state.pending.has(p.id)?" disabled":"") + '>' + esc(ex) + '</button>';
       }).join("");
     }
     var perm = document.getElementById("plugPermissionLine");
@@ -129,8 +174,7 @@
     renderHistory(p.id);
     var inp = document.getElementById("plugQuickTestInput");
     if (inp) inp.placeholder = p.handle + " ile hızlı test et...";
-    var tryBtn = document.getElementById("plugTryInChatBtn");
-    if (tryBtn) tryBtn.setAttribute("href", "/?mention=" + encodeURIComponent(p.handle));
+
   }
 
   function renderHistory(id) {
@@ -147,16 +191,20 @@
     if(id===state.selectedId)renderHistory(id);
   }
   async function runPluginTest(query) {
-    var p=state.plugins.find(function(x){return x.id===state.selectedId;});
-    if(!p)return;
+    var p=state.plugins.find(x=>x.id===state.selectedId);
+    if(!p||state.pending.has(p.id))return;
+    state.pending.add(p.id);message("");
     appendTestMsg(query||p.handle+" bağlantı testi",true,p.id);
+    renderGrid();
     try {
       var data=await window.GBWorkspace.json("/api/plugins/test",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({plugin_id:p.id,query:query||""})});
-      state.connection[p.id]=data.ok===true&&data.verification==="provider";
+      if(data.plugin_id!==p.id||!["fixture","configuration","provider"].includes(data.verification)||typeof data.ok!=="boolean")throw Error("Geçersiz test yanıtı");
+      if(typeof data.configured==="boolean")p.configured=data.configured;
+      state.connection[p.id]=data.ok!==true?"failed":data.verification;
       var prefix=data.verification==="fixture"?"Test modu (gerçek bağlantı değil)":data.verification==="configuration"?"Yapılandırma kontrolü":data.ok?"Sağlayıcı yanıt verdi":"Bağlantı başarısız";
       appendTestMsg(prefix+" · "+(data.detail||""),false,p.id);
-      renderGrid();if(state.selectedId===p.id)renderDetail();
-    } catch(_) {state.connection[p.id]=false;appendTestMsg("Test isteği tamamlanamadı.",false,p.id);}
+    } catch(_) {state.connection[p.id]="failed";appendTestMsg("Test isteği tamamlanamadı.",false,p.id);}
+    finally {state.pending.delete(p.id);renderGrid();}
   }
 
   async function init() {
@@ -171,7 +219,6 @@
     } catch (_e) { /* network unavailable */ }
     renderGrid();
     if(!state.plugins.length){document.getElementById("plugActiveSummary").textContent="Eklentiler alınamadı";document.getElementById("plugCardGrid").textContent="Eklenti kataloğu yüklenemedi.";}
-    renderDetail();
 
     var grid = document.getElementById("plugCardGrid");
     if (grid) {
@@ -182,19 +229,20 @@
           var tid = tog.getAttribute("data-toggle-id");
           var target = state.plugins.find(function (x) { return x.id === tid; });
           if (target) {
+            var had=Object.prototype.hasOwnProperty.call(state.enabledMap,tid), previous=state.enabledMap[tid];
             state.enabledMap[tid] = !isPluginEnabled(target);
-            if(!saveEnabledMap()){state.enabledMap[tid]=!state.enabledMap[tid];appendTestMsg("Yerel tercih kaydedilemedi.",false);}
+            if(!saveEnabledMap()){if(had)state.enabledMap[tid]=previous;else delete state.enabledMap[tid];message("Yerel tercih kaydedilemedi.");}
+            else message("");
             renderGrid();
-            renderDetail();
           }
           return;
         }
         var card = e.target.closest("[data-plugin-id]");
         if (card) {
           state.selectedId = card.getAttribute("data-plugin-id");
-          renderGrid();
-          renderDetail();
+          message("");renderGrid();
           window.GBWorkspace.selectPane("right");
+          if(matchMedia("(max-width:1000px)").matches)document.getElementById("plugDetailHead").focus({preventScroll:true});
         }
       });
     }
@@ -205,24 +253,24 @@
     document.getElementById("plugStatusTags").onclick=function(e){
       var b=e.target.closest("[data-status]");if(!b)return;
       state.status=b.dataset.status;
-      document.querySelectorAll("[data-status]").forEach(x=>x.classList.toggle("is-active",x===b));renderGrid();
+      document.querySelectorAll("[data-status]").forEach(x=>{x.classList.toggle("is-active",x===b);x.setAttribute("aria-pressed",String(x===b));});renderGrid();
     };
     document.querySelectorAll(".ws-tabs [data-tab]").forEach(b=>b.onclick=function(){
       var settings=b.dataset.tab==="settings";
-      document.querySelectorAll(".ws-tabs [data-tab]").forEach(x=>x.classList.toggle("is-active",x===b));
+      document.querySelectorAll(".ws-tabs [data-tab]").forEach(x=>{x.classList.toggle("is-active",x===b);x.setAttribute("aria-pressed",String(x===b));});
       document.getElementById("plugSettingsPane").hidden=!settings;
       document.getElementById("plugExamplesPane").hidden=settings;
     });
     ["plugAddCustomBtn","plugWebhookBtn"].forEach(id=>{
       var b=document.getElementById(id);
-      b.onclick=()=>{window.GBWorkspace.selectPane("right");appendTestMsg("Özel eklenti ve webhook kaydı için güvenli sunucu bağlantısı henüz yok; işlem yapılmadı.",false);};
+      b.onclick=()=>{window.GBWorkspace.selectPane("right");message("Özel eklenti ve webhook kaydı için güvenli sunucu bağlantısı henüz yok; işlem yapılmadı.");};
     });
     var catList = document.getElementById("plugCatList");
     if (catList) {
       catList.addEventListener("click", function (e) {
         var btn = e.target.closest("[data-cat]");
         if (!btn) return;
-        catList.querySelectorAll(".ws-nav-item").forEach(function (el) { el.classList.remove("is-active"); });
+        catList.querySelectorAll(".ws-nav-item").forEach(function (el) { el.classList.toggle("is-active",el===btn);el.setAttribute("aria-pressed",String(el===btn)); });
         btn.classList.add("is-active");
         state.category = btn.getAttribute("data-cat");
         var bc = document.getElementById("plugBreadcrumb");
@@ -237,7 +285,7 @@
       pills.addEventListener("click", function (e) {
         var btn = e.target.closest("[data-pill]");
         if (!btn) return;
-        pills.querySelectorAll(".ws-tag").forEach(function (el) { el.classList.remove("is-active"); });
+        pills.querySelectorAll(".ws-tag").forEach(function (el) { el.classList.toggle("is-active",el===btn);el.setAttribute("aria-pressed",String(el===btn)); });
         btn.classList.add("is-active");
         state.pill = btn.getAttribute("data-pill");
         renderGrid();
@@ -257,7 +305,7 @@
       layoutSeg.addEventListener("click", function (e) {
         var btn = e.target.closest("[data-layout]");
         if (!btn) return;
-        layoutSeg.querySelectorAll("button").forEach(function (b) { b.classList.remove("is-active"); });
+        layoutSeg.querySelectorAll("button").forEach(function (b) { b.classList.toggle("is-active",b===btn);b.setAttribute("aria-pressed",String(b===btn)); });
         btn.classList.add("is-active");
         if (grid) grid.classList.toggle("is-list", btn.getAttribute("data-layout") === "list");
       });

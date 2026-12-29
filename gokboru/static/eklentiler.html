@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#050608" />
   <title>Gökbörü AI · Eklentiler</title>
   <link rel="stylesheet" href="/static/design01_workspaces.css?v=3" />
+  <link rel="stylesheet" href="/static/eklentiler.css?v=1" />
   <script src="/static/design01_workspaces.js?v=2"></script>
 </head>
 <body class="ws-plugins">
@@ -25,7 +26,7 @@
         <span id="plugActiveSummary">Eklentiler yükleniyor</span>
       </div>
       <div class="ws-top-right">
-        <button type="button" class="ws-btn" id="plugAddCustomBtn">+ Özel Eklenti</button>
+        <button type="button" class="ws-btn" id="plugAddCustomBtn" title="Sunucu desteği henüz yok">+ Özel Eklenti</button>
         <a href="/" class="ws-btn" data-icon="chat">Sohbete Dön</a>
       </div>
     </header>
@@ -40,23 +41,23 @@
 
         <div class="ws-sec-label">KATEGORİLER</div>
         <div class="ws-nav-list" id="plugCatList">
-          <button type="button" class="ws-nav-item is-active" data-cat="Tümü" data-icon="grid">Tümü</button>
-          <button type="button" class="ws-nav-item" data-cat="Veri ve Finans" data-icon="graph">Veri ve Finans</button>
-          <button type="button" class="ws-nav-item" data-cat="Arama ve Web" data-icon="globe">Arama ve Web</button>
-          <button type="button" class="ws-nav-item" data-cat="Belgeler ve PDF" data-icon="note">Belgeler ve PDF</button>
-          <button type="button" class="ws-nav-item" data-cat="Görsel ve Medya" data-icon="calendar">Görsel ve Medya</button>
-          <button type="button" class="ws-nav-item" data-cat="Geliştirici" data-icon="settings">Geliştirici</button>
+          <button type="button" class="ws-nav-item is-active" data-cat="Tümü" aria-pressed="true" data-icon="grid">Tümü</button>
+          <button type="button" class="ws-nav-item" data-cat="Veri ve Finans" aria-pressed="false" data-icon="graph">Veri ve Finans</button>
+          <button type="button" class="ws-nav-item" data-cat="Arama ve Web" aria-pressed="false" data-icon="globe">Arama ve Web</button>
+          <button type="button" class="ws-nav-item" data-cat="Belgeler ve PDF" aria-pressed="false" data-icon="note">Belgeler ve PDF</button>
+          <button type="button" class="ws-nav-item" data-cat="Görsel ve Medya" aria-pressed="false" data-icon="calendar">Görsel ve Medya</button>
+          <button type="button" class="ws-nav-item" data-cat="Geliştirici" aria-pressed="false" data-icon="settings">Geliştirici</button>
         </div>
 
         <div class="ws-sec-label">DURUM</div>
         <div class="ws-tags" id="plugStatusTags">
-          <button type="button" class="ws-tag" data-status="aktif">#aktif</button>
-          <button type="button" class="ws-tag" data-status="pasif">#pasif</button>
-          <button type="button" class="ws-tag" data-status="all">#tümü</button>
+          <button type="button" class="ws-tag" data-status="aktif" aria-pressed="false">#aktif</button>
+          <button type="button" class="ws-tag" data-status="pasif" aria-pressed="false">#pasif</button>
+          <button type="button" class="ws-tag is-active" data-status="all" aria-pressed="true">#tümü</button>
         </div>
 
         <div class="ws-left-footer">
-          <button type="button" class="ws-btn ws-btn-full" id="plugWebhookBtn">+ Webhook Ekle</button>
+          <button type="button" class="ws-btn ws-btn-full" id="plugWebhookBtn" title="Sunucu desteği henüz yok">+ Webhook Ekle</button>
         </div>
       </aside>
 
@@ -64,50 +65,51 @@
         <div class="ws-center-head">
           <h1 class="ws-page-title">Eklentiler</h1>
           <div class="ws-seg" id="plugLayoutSeg">
-            <button type="button" data-layout="grid" class="is-active" aria-label="Izgara görünümü" data-icon="grid"></button>
-            <button type="button" data-layout="list" aria-label="Liste görünümü" data-icon="list"></button>
+            <button type="button" data-layout="grid" aria-pressed="true" class="is-active" aria-label="Izgara görünümü" data-icon="grid"></button>
+            <button type="button" data-layout="list" aria-pressed="false" aria-label="Liste görünümü" data-icon="list"></button>
           </div>
         </div>
 
         <div class="ws-filter-pills" id="plugFilterPills">
-          <button type="button" class="ws-tag is-active" data-pill="all">Tümü</button>
-          <button type="button" class="ws-tag" data-pill="aktif">Aktif</button>
-          <button type="button" class="ws-tag" data-pill="veri">Veri</button>
-          <button type="button" class="ws-tag" data-pill="belgeler">Belgeler</button>
-          <button type="button" class="ws-tag" data-pill="gelistirici">Geliştirici</button>
+          <button type="button" class="ws-tag is-active" data-pill="all" aria-pressed="true">Tümü</button>
+          <button type="button" class="ws-tag" data-pill="aktif" aria-pressed="false">Aktif</button>
+          <button type="button" class="ws-tag" data-pill="veri" aria-pressed="false">Veri</button>
+          <button type="button" class="ws-tag" data-pill="belgeler" aria-pressed="false">Belgeler</button>
+          <button type="button" class="ws-tag" data-pill="gelistirici" aria-pressed="false">Geliştirici</button>
         </div>
 
-        <div class="ws-plugin-grid" id="plugCardGrid"></div>
+        <div class="ws-plugin-grid" id="plugCardGrid" tabindex="-1" aria-label="Eklenti kataloğu"></div>
       </main>
 
       <aside class="ws-panel ws-right">
         <div class="ws-tabs">
-          <button type="button" class="ws-tab is-active" data-tab="details">Detaylar</button>
-          <button type="button" class="ws-tab" data-tab="settings">Ayarlar</button>
+          <button type="button" class="ws-tab is-active" data-tab="details" aria-pressed="true">Detaylar</button>
+          <button type="button" class="ws-tab" data-tab="settings" aria-pressed="false">Ayarlar</button>
         </div>
 
         <div class="ws-right-body">
-          <div id="plugDetailHead"></div><div id="plugSettingsPane" hidden class="ws-box"></div>
+          <div id="plugDetailHead" tabindex="-1"></div><div id="plugSettingsPane" hidden class="ws-box"></div>
           <div id="plugExamplesPane">
             <div class="ws-sec-label" style="padding-left:2px;">ÖRNEK KOMUTLAR</div>
             <div id="plugExamples" style="display:flex;flex-direction:column;gap:8px;"></div>
           </div>
           <div id="plugPermissionLine" style="font-size:12px;color:#71717a;"></div>
-          <div class="ws-chat-feed" id="plugTestFeed"></div>
+          <div class="ws-chat-feed" id="plugTestFeed" role="log" aria-live="polite"></div>
 
           <div class="ws-right-actions">
-            <a href="/" class="ws-btn ws-btn-full" id="plugTryInChatBtn" data-icon="chat">Sohbette Dene</a>
-            <button type="button" class="ws-btn ws-btn-full" id="plugTestConnBtn" data-icon="settings">Bağlantıyı Test Et</button>
+            <p id="plugActionStatus" class="plug-action-status" role="status" hidden></p>
+            <a href="/" class="ws-btn ws-btn-full" id="plugTryInChatBtn" data-icon="chat" aria-disabled="true" tabindex="-1">Sohbette Dene</a>
+            <button type="button" class="ws-btn ws-btn-full" id="plugTestConnBtn" data-icon="settings" disabled>Bağlantıyı Test Et</button>
           </div>
         </div>
 
         <form class="ws-input-row" id="plugQuickTestForm">
-          <input id="plugQuickTestInput" aria-label="Eklenti test sorgusu" type="text" placeholder="@tcmb ile hızlı test et..." />
-          <button type="submit" class="ws-send-mini" aria-label="Test Et">&#10148;</button>
+          <input id="plugQuickTestInput" disabled aria-label="Eklenti test sorgusu" type="text" placeholder="@tcmb ile hızlı test et..." />
+          <button type="submit" class="ws-send-mini" disabled aria-label="Test Et">&#10148;</button>
         </form>
       </aside>
     </div>
   </div>
-  <script src="/static/eklentiler.js?v=2"></script>
+  <script src="/static/eklentiler.js?v=3"></script>
 </body>
 </html>

@@ -1,0 +1,30 @@
+/* D12/V05 — card proportions, local preference and evidence states. */
+.ws-plugins .ws-plugin-card { min-height:255px; gap:18px; }
+.ws-plugins .ws-plugin-card > div:nth-child(2) { line-height:1.3; }
+.ws-plugins .ws-plugin-card > div:nth-child(3) { line-height:1.45; }
+.ws-plugins .plug-card-footer { gap:6px; min-height:44px; }
+.ws-plugins .plug-evidence { font-size:11.5px; color:var(--ws-muted); min-width:0; overflow-wrap:anywhere; }
+.ws-plugins .plug-evidence[data-state=provider] { color:var(--ws-green); }
+.ws-plugins .plug-evidence[data-state=failed] { color:#f3a5a5; }
+:root[data-theme=light] .ws-plugins .plug-evidence[data-state=failed] { color:#9f3030; }
+.ws-plugins .ws-toggle { width:46px; height:26px; flex:none; background:#353a40; }
+.ws-plugins .ws-toggle::after { width:20px; height:20px; background:#878e98; }
+.ws-plugins .ws-toggle.is-on { background:#9ea6af; }
+.ws-plugins .ws-toggle.is-on::after { transform:translateX(20px); background:#f6f7f9; }
+:root[data-theme=light] .ws-plugins .ws-toggle { background:#c0c8d0; }
+:root[data-theme=light] .ws-plugins .ws-toggle.is-on { background:#526f89; }
+.ws-plugins .ws-plugin-card:focus-visible,.ws-plugins .ws-toggle:focus-visible { outline:2px solid var(--ws-accent); outline-offset:-2px; }
+.ws-plugins .ws-plugin-grid.is-list .ws-plugin-card { min-height:0; gap:10px; }
+.ws-plugins .plug-detail-header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:18px; }
+.ws-plugins .plug-detail-identity { display:flex; align-items:center; gap:12px; min-width:0; }
+.ws-plugins .plug-detail-identity .ws-plugin-icon { flex:none; }
+.ws-plugins .plug-detail-identity .ws-plugin-icon svg { width:32px; height:32px; }
+.ws-plugins .plug-detail-name { font-size:18px; font-weight:600; line-height:1.3; overflow-wrap:anywhere; }
+.ws-plugins .plug-detail-description { color:var(--ws-muted); font-size:15px; line-height:1.5; }
+.ws-plugins #plugPermissionLine { color:var(--ws-muted)!important; font-size:14px!important; }
+.ws-plugins #plugExamples .ws-prompt-chip { font-size:14px; min-height:38px; overflow-wrap:anywhere; }
+.ws-plugins .plug-action-status { font-size:13px; color:var(--ws-muted); margin:0 0 8px; }
+.ws-plugins .ws-btn[aria-disabled=true],.ws-plugins button:disabled,.ws-plugins input:disabled { opacity:.55; cursor:not-allowed; }
+.ws-plugins .ws-btn[aria-disabled=true] { pointer-events:none; }
+@media(max-width:600px) { .ws-plugins .ws-plugin-card { min-height:236px; gap:12px; } .ws-plugins .plug-card-footer { flex-wrap:wrap; } .ws-plugins .ws-toggle { margin-left:auto; } }
+@media(prefers-reduced-motion:reduce) { .ws-plugins .ws-toggle,.ws-plugins .ws-toggle::after,.ws-plugins .ws-plugin-card { transition:none; } }

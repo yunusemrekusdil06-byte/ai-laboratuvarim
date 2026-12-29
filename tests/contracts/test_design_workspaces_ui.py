@@ -18,6 +18,9 @@ def test_workspace_shared_responsive_contract():
     assert "data-pane=center" in css and "data-theme=light" in css
     for name in ("not_defteri","eklentiler","veri_ekonomi"):
         assert "design01_workspaces.js?v=2" in (STATIC/(name+".html")).read_text()
+    plugin=(STATIC/"eklentiler.html").read_text()
+    assert "eklentiler.css?v=1" in plugin and "eklentiler.js?v=3" in plugin
+    assert 'id="plugActionStatus"' in plugin and 'role="log"' in plugin
     assert 'verification==="fixture"' in (STATIC/"eklentiler.js").read_text()
     assert "AbortController" in (STATIC/"veri_ekonomi.js").read_text()
     economy=(STATIC/"veri_ekonomi.html").read_text()
@@ -152,6 +155,74 @@ def verify_economy_chart(page,w,theme,out,engine):
     page.wait_for_function("document.querySelectorAll('#econChartSvg .econ-x-label').length===6")
     assert value.inner_text().startswith("Kas:")
 
+def verify_plugin_cards(page,w,theme,out,engine):
+    grid=page.locator("#plugCardGrid")
+    card=lambda id:page.locator(f'[data-plugin-id="{id}"]')
+    toggle=lambda id:page.locator(f'[data-toggle-id="{id}"]')
+    assert grid.locator(".ws-plugin-card").count()==6
+    assert card("tcmb").get_attribute("aria-current")=="true"
+    assert toggle("github").get_attribute("aria-pressed")=="false"
+    toggle("github").focus()
+    toggle("github").press("Space")
+    assert toggle("github").get_attribute("aria-pressed")=="true"
+    assert toggle("github").evaluate("e=>document.activeElement===e")
+    assert "6 Aktif tercih" in page.locator("#plugActiveSummary").inner_text()
+    page.reload()
+    page.locator(".ws-plugin-card").first.wait_for()
+    assert toggle("github").get_attribute("aria-pressed")=="true"
+    toggle("github").click()
+    assert toggle("github").get_attribute("aria-pressed")=="false"
+    if w==1536:
+        assert abs(card("tcmb").bounding_box()["height"]-255)<3
+        if engine=="chromium":page.screenshot(path=str(out/f"plugins-{theme}.png"),full_page=True)
+    if theme=="light":
+        assert card("tcmb").evaluate("e=>getComputedStyle(e).boxShadow==='none'&&getComputedStyle(e).backgroundImage==='none'")
+    page.locator('[data-layout="list"]').click()
+    assert grid.evaluate("e=>e.classList.contains('is-list')")
+    assert page.locator('[data-layout="list"]').get_attribute("aria-pressed")=="true"
+    page.locator('[data-layout="grid"]').click()
+    if w<=1000:page.locator('[data-pane-target="left"]').click()
+    page.locator('[data-cat="Geliştirici"]').click()
+    assert grid.locator(".ws-plugin-card").count()==1
+    assert card("github").get_attribute("aria-current")=="true"
+    assert "GitHub Analiz" in page.locator("#plugDetailHead").text_content()
+    if w<=1000:page.locator('[data-pane-target="left"]').click()
+    page.locator('[data-cat="Tümü"]').click()
+    if w<=1000:page.locator('[data-pane-target="left"]').click()
+    page.locator("#plugSearchInput").fill("eşleşme-yok-123")
+    assert grid.locator(".ws-plugin-card").count()==0
+    assert page.locator("#plugTestConnBtn").is_disabled()
+    assert page.locator("#plugTryInChatBtn").get_attribute("href") is None
+    page.locator("#plugSearchInput").fill("")
+    if w<=1000:page.locator('[data-pane-target="center"]').click()
+    page.locator('[data-pill="veri"]').click()
+    assert grid.locator(".ws-plugin-card").count()==3
+    page.locator('[data-pill="all"]').click()
+    card("tcmb").click()
+    assert page.locator("#plugTryInChatBtn").get_attribute("href")=="/?mention=%40tcmb"
+    with page.expect_request(lambda r:r.url.endswith("/api/plugins/test") and r.method=="POST") as req:
+        page.locator("#plugTestConnBtn").click()
+    assert req.value.post_data_json=={"plugin_id":"tcmb","query":""}
+    page.wait_for_function("document.querySelector('#plugTestFeed').innerText.includes('gerçek bağlantı değil')")
+    assert "Test modu" in page.locator("#plugDetailHead").inner_text()
+    assert "Bağlantı doğrulandı" not in page.locator("#plugDetailHead").inner_text()
+    # Simulated transport responses exercise UI state transitions, not live provider acceptance.
+    matcher="**/api/plugins/test"
+    page.route(matcher,lambda r:r.fulfill(json={"ok":True,"plugin_id":"tcmb","configured":True,"verification":"provider","detail":"İzole test yanıtı"}))
+    page.locator("#plugTestConnBtn").click()
+    page.wait_for_function("document.querySelector('#plugDetailHead').innerText.includes('Bağlantı doğrulandı')")
+    page.unroute(matcher)
+    page.route(matcher,lambda r:r.abort())
+    page.locator("#plugTestConnBtn").click()
+    page.wait_for_function("document.querySelector('#plugDetailHead').innerText.includes('Test başarısız')")
+    assert "Bağlantı doğrulandı" not in page.locator("#plugDetailHead").inner_text()
+    page.unroute(matcher)
+    page.locator('[data-tab="settings"]').click()
+    assert "sunucu izinlerini" in page.locator("#plugSettingsPane").inner_text()
+    page.locator('[data-tab="details"]').click()
+    page.locator("#plugAddCustomBtn").click()
+    assert "işlem yapılmadı" in page.locator("#plugActionStatus").inner_text()
+
 def run(out):
     from fastapi import FastAPI
     from fastapi.staticfiles import StaticFiles
@@ -212,16 +283,7 @@ def run(out):
                             page.reload()
                             assert page.locator("#noteBodyInput").input_value()=="Mekanik test metni"
                         elif path=="eklentiler":
-                            assert page.locator(".ws-plugin-card").count()==6
-                            page.locator('[data-toggle-id="github"]').click()
-                            assert page.locator('[data-toggle-id="github"]').get_attribute("aria-pressed")=="true"
-                            page.locator('[data-layout="list"]').click()
-                            assert page.locator("#plugCardGrid").evaluate("e=>e.classList.contains('is-list')")
-                            page.locator('[data-plugin-id="tcmb"]').click()
-                            page.locator("#plugTestConnBtn").click()
-                            page.wait_for_function("document.querySelector('#plugTestFeed').innerText.includes('gerçek bağlantı değil')")
-                            page.locator('[data-tab="settings"]').click()
-                            assert "sunucu izinlerini" in page.locator("#plugSettingsPane").inner_text()
+                            verify_plugin_cards(page,w,theme,out,engine)
                         else:
                             assert "Örnek" in page.locator("#econLiveText").inner_text()
                             verify_economy_chart(page,w,theme,out,engine)
