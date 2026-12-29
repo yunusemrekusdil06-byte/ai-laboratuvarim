@@ -1,18 +1,18 @@
 {
   "accept": "D12 V05 Eklentiler: kart oranları, yerel tercih, filtre ve gerçek test durumlarının ayrımı",
   "base": "dfbfc6e083e332428f70267b8c6af14db0706ba7",
-  "branch": null,
+  "branch": "review/work/DESIGN-PLUGINS-01/dexter-1",
   "contracts": [
     "design-plugins-d12"
   ],
   "deps": [
     "RC4-CANDIDATE"
   ],
-  "generation": 0,
+  "generation": 1,
   "green": null,
   "id": "DESIGN-PLUGINS-01",
   "next": "D12 V05 Eklentiler: kart oranları, yerel tercih, filtre ve gerçek test durumlarının ayrımı",
-  "owner": null,
+  "owner": "dexter",
   "paths": [
     "gokboru/static/eklentiler.html",
     "gokboru/static/eklentiler.js",
@@ -22,8 +22,8 @@
     "gokboru/engineering_ledger/events.jsonl"
   ],
   "remote": null,
-  "rev": 0,
+  "rev": 1,
   "reviewer": null,
-  "state": "READY",
+  "state": "CLAIMED",
   "title": "D12 V05 Eklentiler: kart oranları, yerel tercih, filtre ve gerçek test durumlarının ayrımı"
 }
