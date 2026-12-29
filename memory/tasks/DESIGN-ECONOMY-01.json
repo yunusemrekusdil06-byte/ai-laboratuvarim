@@ -9,7 +9,7 @@
     "RC4-CANDIDATE"
   ],
   "generation": 1,
-  "green": null,
+  "green": "dfbfc6e083e332428f70267b8c6af14db0706ba7",
   "id": "DESIGN-ECONOMY-01",
   "next": "D12 V04 Veri ve Ekonomi: gerçek seri grafiği seçimi, kaynak ayrımı, iki tema ve güvenli aktarım",
   "owner": "dexter",
@@ -21,9 +21,9 @@
     "docs/design-workspaces-evidence.md",
     "gokboru/engineering_ledger/events.jsonl"
   ],
-  "remote": null,
-  "rev": 1,
+  "remote": "dfbfc6e083e332428f70267b8c6af14db0706ba7",
+  "rev": 2,
   "reviewer": null,
-  "state": "CLAIMED",
+  "state": "IN_PROGRESS",
   "title": "D12 V04 Veri ve Ekonomi: gerçek seri grafiği seçimi, kaynak ayrımı, iki tema ve güvenli aktarım"
 }
