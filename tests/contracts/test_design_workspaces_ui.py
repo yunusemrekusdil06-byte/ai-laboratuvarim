@@ -20,6 +20,9 @@ def test_workspace_shared_responsive_contract():
         assert "design01_workspaces.js?v=2" in (STATIC/(name+".html")).read_text()
     assert 'verification==="fixture"' in (STATIC/"eklentiler.js").read_text()
     assert "AbortController" in (STATIC/"veri_ekonomi.js").read_text()
+    economy=(STATIC/"veri_ekonomi.html").read_text()
+    assert "veri_ekonomi.css?v=1" in economy and "veri_ekonomi.js?v=3" in economy
+    assert 'id="econChartValue"' in economy and 'aria-describedby="econChartValue"' in economy
     note=(STATIC/"not_defteri.html").read_text()
     assert "not_defteri.css?v=1" in note and "not_defteri.js?v=3" in note
     assert 'id="notePinBtn"' in note and 'id="noteEditorShell"' in note
@@ -99,6 +102,56 @@ def verify_note_selection(page,w,theme,out,engine):
     page.locator('[data-rtab="chat"]').click()
     if w<=1000:page.locator('[data-pane-target="center"]').click()
 
+def verify_economy_chart(page,w,theme,out,engine):
+    svg=page.locator("#econChartSvg")
+    value=page.locator("#econChartValue")
+    page.wait_for_function("document.querySelectorAll('#econChartSvg .econ-x-label').length===6")
+    assert value.inner_text()=="Kas: TÜFE %38,4 · Politika Faizi %42,5"
+    assert page.locator('[data-provenance="reference"]').count()==3
+    assert page.locator("#econLiveText").inner_text()=="TCMB · EVDS 3 · Örnek veri"
+    assert svg.locator(".econ-y-label").count()>=3
+    assert float(svg.locator("#econMarkerA").get_attribute("cy"))>float(svg.locator("#econMarkerB").get_attribute("cy"))
+    assert value.evaluate("e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return r.left>=p.left-1&&r.right<=p.right+1&&r.top>=p.top-1&&r.bottom<=p.bottom+1}")
+    if theme=="light":
+        assert value.evaluate("e=>{const s=getComputedStyle(e);return s.boxShadow==='none'&&s.backgroundImage==='none'}")
+        assert svg.locator(".econ-area").evaluate("e=>!getComputedStyle(e).fill.includes('url(')")
+    if engine=="chromium" and w==1536:
+        page.screenshot(path=str(out/f"economy-chart-{theme}.png"),full_page=True)
+    svg.focus()
+    svg.press("Home")
+    assert value.inner_text()=="Oca: TÜFE %44,2 · Politika Faizi %45"
+    svg.press("ArrowRight")
+    assert value.inner_text()=="Mar: TÜFE %42,1 · Politika Faizi %45"
+    # A genuine pointer selects the nearest observed date.
+    box=svg.bounding_box()
+    page.mouse.move(box["x"]+box["width"]*.97,box["y"]+box["height"]*.5)
+    assert value.get_attribute("data-index")=="5"
+    if w<=1000:
+        # Touch pointer path without requiring a live mobile device.
+        svg.dispatch_event("pointerdown",{"pointerType":"touch","clientX":box["x"]+box["width"]*.07,"clientY":box["y"]+box["height"]*.5})
+        assert value.get_attribute("data-index")=="0"
+    page.locator('[data-range="1A"]').click()
+    page.wait_for_function("document.querySelectorAll('#econChartSvg .econ-x-label').length===1")
+    assert value.inner_text()=="Kas: TÜFE %38,4 · Politika Faizi %42,5"
+    assert page.locator('[data-range="1A"]').get_attribute("aria-pressed")=="true"
+    assert svg.locator(".econ-area").count()==0
+    x=float(svg.locator("#econMarkerA").get_attribute("cx"))
+    width=float(svg.get_attribute("viewBox").split()[2])
+    assert width*.4<x<width*.6
+    page.locator('[data-range="5Y"]').click()
+    page.wait_for_function("document.querySelectorAll('#econChartSvg .econ-x-label').length===5")
+    assert value.inner_text().startswith("2026:")
+    # Deliberate malformed-response fixture: no stale selected values or exceptions.
+    matcher=lambda url:"/api/economy/overview?range=6A&source=tr_macro" in url
+    page.route(matcher,lambda route:route.fulfill(json={"kpis":[],"labels":["A","B"],"series_a":{"name":"A","unit":"%","values":[1]},"series_b":{"name":"B","unit":"%","values":[2,3]},"source_status":"Test fixture","summary":"Eksik seri"}))
+    page.locator('[data-range="6A"]').click()
+    svg.get_by_text("Seri eksik veya uyumsuz").wait_for()
+    assert value.is_hidden() and svg.locator(".econ-marker").count()==0
+    page.unroute(matcher)
+    page.locator('[data-range="1Y"]').click()
+    page.wait_for_function("document.querySelectorAll('#econChartSvg .econ-x-label').length===6")
+    assert value.inner_text().startswith("Kas:")
+
 def run(out):
     from fastapi import FastAPI
     from fastapi.staticfiles import StaticFiles
@@ -171,8 +224,9 @@ def run(out):
                             assert "sunucu izinlerini" in page.locator("#plugSettingsPane").inner_text()
                         else:
                             assert "Örnek" in page.locator("#econLiveText").inner_text()
+                            verify_economy_chart(page,w,theme,out,engine)
                             page.locator('[data-range="6A"]').click()
-                            page.wait_for_function("document.querySelectorAll('#econChartSvg text').length===3")
+                            page.wait_for_function("document.querySelectorAll('#econChartSvg .econ-x-label').length===3")
                             if w<=1000:page.locator('[data-pane-target="left"]').click()
                             page.locator('[data-source="indices"]').click()
                             page.wait_for_function("document.querySelector('#econKpiGrid').innerText.includes('bağlı gösterge yok')")
@@ -182,6 +236,7 @@ def run(out):
                             if w<=1000:page.locator('[data-pane-target="right"]').click()
                             page.locator("#econExportNoteBtn").click()
                             assert page.evaluate("JSON.parse(localStorage.getItem('gb_d01_notes_v1'))[0].body.includes('Örnek')")
+                            assert page.evaluate("JSON.parse(localStorage.getItem('gb_d01_notes_v1'))[0].body.includes('Kas: TÜFE %38,4 · Politika Faizi %42,5')")
                             page.evaluate("window.print=()=>window.__printed=true")
                             page.locator("#econExportPdfBtn").click()
                             assert page.evaluate("window.__printed===true")

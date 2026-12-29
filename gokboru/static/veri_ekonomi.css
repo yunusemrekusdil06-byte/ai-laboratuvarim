@@ -1,0 +1,33 @@
+/* D12/V04 — scoped chart, source badges and interaction surfaces. */
+.ws-economy { --econ-series-a:#c5ccd4; --econ-series-b:#7baddd; --econ-grid:#c5d2df27; --econ-tooltip:#232830; --econ-area:#92a1b4; }
+:root[data-theme=light] .ws-economy { --econ-series-a:#525e6d; --econ-series-b:#1869a7; --econ-grid:#9ba8b54a; --econ-tooltip:#f7f8fa; --econ-area:#879aaf; }
+.ws-economy .econ-chart-plot { position:relative; min-width:0; }
+.ws-economy .ws-chart-svg { cursor:crosshair; touch-action:pan-y; }
+.ws-economy .ws-chart-svg:focus-visible { outline:2px solid var(--ws-accent); outline-offset:2px; border-radius:5px; }
+.econ-chart-value { position:absolute; top:0; left:50%; transform:translateX(-50%); width:max-content; max-width:calc(100% - 8px); pointer-events:none; background:var(--econ-tooltip); color:var(--ws-text); border:1px solid var(--ws-border); border-radius:8px; padding:5px 9px; font-size:12px; line-height:1.4; text-align:center; white-space:normal; }
+.econ-chart-value[hidden] { display:none; }
+.econ-grid-line { stroke:var(--econ-grid); stroke-width:1; }
+.econ-y-label,.econ-x-label { fill:var(--ws-muted); font-size:11px; }
+.econ-series-a { stroke:var(--econ-series-a); }
+.econ-series-b { stroke:var(--econ-series-b); }
+.econ-area { fill:url(#econFill); }
+:root[data-theme=light] .econ-area { fill:var(--econ-area); fill-opacity:.12; }
+.econ-marker { stroke:var(--ws-text); stroke-width:1; }
+.econ-marker-a { fill:var(--econ-series-a); }
+.econ-marker-b { fill:var(--econ-series-b); }
+.econ-crosshair { stroke:var(--ws-muted); stroke-width:1; stroke-dasharray:3 3; opacity:.7; }
+.econ-legend { display:flex; align-items:center; gap:5px; font-size:12px; padding:4px 6px; }
+.econ-legend-dot { width:8px;height:8px;border-radius:50%;background:var(--econ-series-a);flex:none; }
+.econ-legend-b .econ-legend-dot { background:var(--econ-series-b); }
+.ws-economy .ws-kpi-label { display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap; }
+.econ-provenance { font-size:10px; color:var(--ws-muted); border:1px solid var(--ws-border); border-radius:9px; padding:1px 5px; white-space:nowrap; }
+.ws-economy .ws-kpi[data-provenance=reference] .ws-kpi-delta { color:var(--ws-muted); }
+.ws-economy .ws-chart-card { padding:16px; }
+.ws-economy .ws-chart-card > .ws-center-head { gap:6px; }
+.ws-economy .ws-prompt-chip { display:flex; gap:8px; align-items:center; }
+.ws-economy .ws-prompt-chip .ws-icon { color:var(--ws-muted); width:16px; height:16px; }
+@media(max-width:600px) { .econ-chart-value { font-size:11px; } .ws-economy .ws-kpi-label { align-items:flex-start; } }
+@media print { .econ-chart-value { position:static; transform:none; margin-top:4px; border:0; color:#222; background:white; }
+  .ws-economy { --econ-series-a:#525e6d; --econ-series-b:#1869a7; --econ-grid:#aaa; --ws-muted:#333; --ws-text:#222; }
+  .econ-area { fill:#c3cbd4; fill-opacity:.2; }
+}
