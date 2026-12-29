@@ -9,7 +9,7 @@
     "RC4-CANDIDATE"
   ],
   "generation": 1,
-  "green": null,
+  "green": "397c78d0264fcd3e3a5c3d8acf9af669c07c3f08",
   "id": "DESIGN-F09-A",
   "next": "D12 F09-A: dosya ekleme menüsü klavye/odak ve açık-kapalı durum sözleşmesi; görünür kontrol denetimi ilk paket",
   "owner": "dexter",
@@ -20,9 +20,9 @@
     "docs/design-rescue-evidence.md",
     "gokboru/engineering_ledger/events.jsonl"
   ],
-  "remote": null,
-  "rev": 1,
+  "remote": "397c78d0264fcd3e3a5c3d8acf9af669c07c3f08",
+  "rev": 2,
   "reviewer": null,
-  "state": "CLAIMED",
+  "state": "IN_PROGRESS",
   "title": "D12 F09-A: dosya ekleme menüsü klavye/odak ve açık-kapalı durum sözleşmesi; görünür kontrol denetimi ilk paket"
 }

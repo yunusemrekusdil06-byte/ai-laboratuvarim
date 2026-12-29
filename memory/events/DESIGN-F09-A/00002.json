@@ -1,0 +1,62 @@
+{
+  "action": "checkpoint",
+  "actor": "dexter",
+  "after": {
+    "accept": "D12 F09-A: dosya ekleme menüsü klavye/odak ve açık-kapalı durum sözleşmesi; görünür kontrol denetimi ilk paket",
+    "base": "83f565d7b67336b1e9aa2bf03ce0efa06d94c2b8",
+    "branch": "review/work/DESIGN-F09-A/dexter-1",
+    "contracts": [
+      "design-f09-a-plus"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 1,
+    "green": "397c78d0264fcd3e3a5c3d8acf9af669c07c3f08",
+    "id": "DESIGN-F09-A",
+    "next": "D12 F09-A: dosya ekleme menüsü klavye/odak ve açık-kapalı durum sözleşmesi; görünür kontrol denetimi ilk paket",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/static/index.html",
+      "gokboru/static/design01_faz1.js",
+      "tests/contracts/test_design_rescue_ui.py",
+      "docs/design-rescue-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": "397c78d0264fcd3e3a5c3d8acf9af669c07c3f08",
+    "rev": 2,
+    "reviewer": null,
+    "state": "IN_PROGRESS",
+    "title": "D12 F09-A: dosya ekleme menüsü klavye/odak ve açık-kapalı durum sözleşmesi; görünür kontrol denetimi ilk paket"
+  },
+  "before": {
+    "accept": "D12 F09-A: dosya ekleme menüsü klavye/odak ve açık-kapalı durum sözleşmesi; görünür kontrol denetimi ilk paket",
+    "base": "83f565d7b67336b1e9aa2bf03ce0efa06d94c2b8",
+    "branch": "review/work/DESIGN-F09-A/dexter-1",
+    "contracts": [
+      "design-f09-a-plus"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 1,
+    "green": null,
+    "id": "DESIGN-F09-A",
+    "next": "D12 F09-A: dosya ekleme menüsü klavye/odak ve açık-kapalı durum sözleşmesi; görünür kontrol denetimi ilk paket",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/static/index.html",
+      "gokboru/static/design01_faz1.js",
+      "tests/contracts/test_design_rescue_ui.py",
+      "docs/design-rescue-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": null,
+    "rev": 1,
+    "reviewer": null,
+    "state": "CLAIMED",
+    "title": "D12 F09-A: dosya ekleme menüsü klavye/odak ve açık-kapalı durum sözleşmesi; görünür kontrol denetimi ilk paket"
+  },
+  "run": true,
+  "utc": "2026-12-29T12:02:57.533608+00:00"
+}
