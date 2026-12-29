@@ -1,18 +1,18 @@
 {
   "accept": "D12 V01/V02 koyu ana ekran: DESIGN-SHELL-LIGHT-01 devamı; amblem, başlık, masaüstü menü ve ekleme kontrolü; açık mod ve mobil işlev korunur; izole tarayıcı; canlı dal yok.",
   "base": "c1bfdefb2d6871b7a4a8063f5081f09990a89b20",
-  "branch": null,
+  "branch": "review/work/DESIGN-SHELL-DARK-01/dexter-1",
   "contracts": [
     "design-shell-dark-d12"
   ],
   "deps": [
     "RC4-CANDIDATE"
   ],
-  "generation": 0,
+  "generation": 1,
   "green": null,
   "id": "DESIGN-SHELL-DARK-01",
   "next": "D12 V01/V02 koyu ana ekran: DESIGN-SHELL-LIGHT-01 devamı; amblem, başlık, masaüstü menü ve ekleme kontrolü; açık mod ve mobil işlev korunur; izole tarayıcı; canlı dal yok.",
-  "owner": null,
+  "owner": "dexter",
   "paths": [
     "gokboru/static/design01_faz1.css",
     "gokboru/static/index.html",
@@ -22,8 +22,8 @@
     "gokboru/engineering_ledger/events.jsonl"
   ],
   "remote": null,
-  "rev": 0,
+  "rev": 1,
   "reviewer": null,
-  "state": "READY",
+  "state": "CLAIMED",
   "title": "D12 V01/V02 koyu ana ekran: DESIGN-SHELL-LIGHT-01 devamı; amblem, başlık, masaüstü menü ve ekleme kontrolü; açık mod ve mobil işlev korunur; izole tarayıcı; canlı dal yok."
 }
