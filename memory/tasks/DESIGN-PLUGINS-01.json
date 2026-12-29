@@ -22,8 +22,8 @@
     "gokboru/engineering_ledger/events.jsonl"
   ],
   "remote": "83f565d7b67336b1e9aa2bf03ce0efa06d94c2b8",
-  "rev": 2,
+  "rev": 3,
   "reviewer": null,
-  "state": "IN_PROGRESS",
+  "state": "INTERRUPTED",
   "title": "D12 V05 Eklentiler: kart oranları, yerel tercih, filtre ve gerçek test durumlarının ayrımı"
 }
