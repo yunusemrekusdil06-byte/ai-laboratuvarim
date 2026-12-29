@@ -9,7 +9,7 @@
     "RC4-CANDIDATE"
   ],
   "generation": 1,
-  "green": null,
+  "green": "dfe32c2394b4f5d7db72943db839b6a196116af4",
   "id": "DESIGN-SHELL-DARK-01",
   "next": "D12 V01/V02 koyu ana ekran: DESIGN-SHELL-LIGHT-01 devamı; amblem, başlık, masaüstü menü ve ekleme kontrolü; açık mod ve mobil işlev korunur; izole tarayıcı; canlı dal yok.",
   "owner": "dexter",
@@ -21,9 +21,9 @@
     "docs/design-rescue-evidence.md",
     "gokboru/engineering_ledger/events.jsonl"
   ],
-  "remote": null,
-  "rev": 1,
+  "remote": "dfe32c2394b4f5d7db72943db839b6a196116af4",
+  "rev": 2,
   "reviewer": null,
-  "state": "CLAIMED",
+  "state": "IN_PROGRESS",
   "title": "D12 V01/V02 koyu ana ekran: DESIGN-SHELL-LIGHT-01 devamı; amblem, başlık, masaüstü menü ve ekleme kontrolü; açık mod ve mobil işlev korunur; izole tarayıcı; canlı dal yok."
 }

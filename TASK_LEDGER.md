@@ -17,7 +17,7 @@ Bir satır bir görevdir. Revizyon değişmişse önce yeniden oku.
 | [DESIGN-01](memory/tasks/DESIGN-01.json) | BLOCKED | — | 0 | — |
 | [DESIGN-RESCUE-01](memory/tasks/DESIGN-RESCUE-01.json) | INTERRUPTED | dexter | 5 | [3c24145c](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/3c24145cea59319af9a63b529ec329811b1c98f6) |
 | [DESIGN-RESCUE-02](memory/tasks/DESIGN-RESCUE-02.json) | INTERRUPTED | dexter | 5 | [c2772939](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/c2772939cb58e90fb1bc92b33266b7435968b9b3) |
-| [DESIGN-SHELL-DARK-01](memory/tasks/DESIGN-SHELL-DARK-01.json) | CLAIMED | dexter | 1 | — |
+| [DESIGN-SHELL-DARK-01](memory/tasks/DESIGN-SHELL-DARK-01.json) | IN_PROGRESS | dexter | 2 | [dfe32c23](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/dfe32c2394b4f5d7db72943db839b6a196116af4) |
 | [DESIGN-SHELL-LIGHT-01](memory/tasks/DESIGN-SHELL-LIGHT-01.json) | INTERRUPTED | dexter | 4 | [c1bfdefb](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/c1bfdefb2d6871b7a4a8063f5081f09990a89b20) |
 | [MEM-PILOT](memory/tasks/MEM-PILOT.json) | ACCEPTED | dexter | 5 | [d6de1685](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/d6de1685699dbdcc50fb4726e9427036f8578cb0) |
 | [RC4-CANDIDATE](memory/tasks/RC4-CANDIDATE.json) | ACCEPTED | antigravity | 9 | [d6a2ae0f](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/d6a2ae0f36efa80a584f28eb6612c218c4f3c2af) |
