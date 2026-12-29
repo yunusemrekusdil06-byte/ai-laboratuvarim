@@ -93,6 +93,17 @@ def test_f09_feedback_dialog_and_single_submission_guard():
     assert "finally {\n        feedbackSubmitting = false;" in html
 
 
+def test_f09_confirm_dialog_consumes_action_once():
+    html = (STATIC / "index.html").read_text()
+    assert '<dialog id="confirmModal" aria-labelledby="confirmTitle"' in html
+    assert 'id="confirmCancelBtn" type="button" autofocus' in html
+    assert "confirmDialog.showModal();" in html
+    assert "if (!confirmDialog.open || confirmInFlight || !pendingConfirmFn) return;" in html
+    assert "const fn = pendingConfirmFn;\n      pendingConfirmFn = null;" in html
+    assert 'id="confirmStatus" role="status"' in html
+    assert "confirmDialog.addEventListener('cancel'" in html
+
+
 def assert_flat_light_surfaces(page, selectors):
     values = page.evaluate("""ss => ss.map(s => {
       const el=document.querySelector(s), c=getComputedStyle(el);
@@ -235,6 +246,105 @@ def verify_feedback_controls(page, width, height, theme, prefix):
             route.abort()
         page.unroute("**/api/beta/feedback", hold_feedback)
     print(f"{prefix}: feedback dialog, validation, single-submit, error/retry and focus OK", flush=True)
+
+
+def verify_confirm_controls(page, width, height, theme, prefix):
+    from playwright.sync_api import expect
+    import re
+
+    modal = page.locator("#confirmModal")
+    cancel = page.locator("#confirmCancelBtn")
+    action = page.locator("#confirmActionBtn")
+    status = page.locator("#confirmStatus")
+    hammer = page.locator("#gbHamburgerBtn")
+    row = page.locator('[data-chat-row="3"]')
+    opener = row.get_by_role("button", name="Sohbeti sil")
+    desktop = width >= 1024
+    pending = []
+    sent = []
+    deleted = False
+
+    def on_delete(route):
+        sent.append((route.request.method, route.request.url))
+        pending.append(route)
+
+    def on_list(route):
+        route.fulfill(status=200, content_type="application/json",
+                      body=json.dumps({"chats": [c for c in CHATS if not deleted or c["id"] != 3]}))
+
+    def open_dialog():
+        if not desktop and hammer.get_attribute("aria-expanded") != "true":
+            hammer.click()
+            expect(hammer).to_have_attribute("aria-expanded", "true")
+        if desktop:
+            row.hover()
+        opener.click()
+        expect(modal).to_be_visible()
+        expect(cancel).to_be_focused()
+        assert modal.evaluate("e=>e.matches(':modal')")
+
+    delete_pattern = re.compile(r"/api/chats/3\?profile_id=")
+    list_pattern = re.compile(r"/api/chats\?profile_id=")
+    page.route(delete_pattern, on_delete)
+    page.route(list_pattern, on_list)
+    try:
+        open_dialog()
+        if theme == "light":
+            assert modal.evaluate("e=>getComputedStyle(e).backdropFilter") == "none"
+            assert modal.locator(":scope > div").evaluate("e=>getComputedStyle(e).boxShadow") == "none"
+        panel = modal.locator(":scope > div").bounding_box()
+        assert panel["x"] >= 0 and panel["x"] + panel["width"] <= width, panel
+        assert panel["y"] >= 0 and panel["y"] + panel["height"] <= height, panel
+        page.locator("#messageInput").focus()
+        expect(cancel).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(modal).to_be_hidden()
+        expect(opener).to_be_focused()
+        assert not sent
+        open_dialog()
+        cancel.click()
+        expect(modal).to_be_hidden()
+        expect(opener).to_be_focused()
+        assert not sent
+        open_dialog()
+        # A second open cannot replace the pending operation.
+        page.evaluate("confirmDeleteChat(2)")
+        with page.expect_request(delete_pattern):
+            action.click()
+        expect(action).to_be_disabled()
+        expect(status).to_contain_text("iptal etmez")
+        page.evaluate("document.getElementById('confirmActionBtn').dispatchEvent(new MouseEvent('click'))")
+        page.wait_for_timeout(100)
+        assert len(pending) == 1 and len(sent) == 1 and sent[0][0] == "DELETE"
+        pending.pop(0).fulfill(status=503, content_type="application/json",
+                              body=json.dumps({"detail": "Deneme hatası"}))
+        expect(status).to_contain_text("İşlem doğrulanamadı")
+        expect(action).to_be_disabled()
+        expect(row).to_be_visible()
+        cancel.click()
+        expect(modal).to_be_hidden()
+        open_dialog()
+        with page.expect_request(delete_pattern):
+            action.click()
+        page.wait_for_timeout(100)
+        assert len(pending) == 1 and len(sent) == 2
+        deleted = True
+        pending.pop(0).fulfill(status=200, content_type="application/json", body="{}")
+        expect(modal).to_be_hidden()
+        expect(row).to_have_count(0)
+        expect(hammer).to_be_focused()
+        expect(page.locator("#toastContainer")).to_contain_text("İşlem tamamlandı")
+        assert len(sent) == 2
+    finally:
+        for route in pending:
+            route.abort()
+        page.unroute(delete_pattern, on_delete)
+        page.unroute(list_pattern, on_list)
+        # Restore the fixture, never a live database.
+        page.evaluate("loadChats()")
+        if not desktop and hammer.get_attribute("aria-expanded") == "true":
+            hammer.click()
+    print(f"{prefix}: confirm cancel, focus, one DELETE, error and success OK", flush=True)
 
 
 def verify_real_page(browser, engine, width, height, theme, outdir):
@@ -462,6 +572,7 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
         expect(tier_trigger).to_have_attribute("aria-expanded", "false")
         print(f"{prefix}: tier keyboard, selection, fixture lock and menu isolation OK", flush=True)
         verify_feedback_controls(page, width, height, theme, prefix)
+        verify_confirm_controls(page, width, height, theme, prefix)
         # Drawer uses a single V4 state machine. Open/close and search actual chat rows.
         hammer.click()
         expect(hammer).to_have_attribute("aria-expanded", str(not desktop).lower())
