@@ -71,6 +71,16 @@ def test_f09_plus_control_has_single_expanded_state():
     assert "closePlusMenu(true)" in html
 
 
+
+def test_f09_tier_control_has_single_expanded_state():
+    html = (STATIC / "index.html").read_text()
+    assert 'aria-controls="tierDropdownMenu" aria-expanded="false"' in html
+    assert html.count("function setTierMenuOpen(") == 1
+    assert "trigger.setAttribute('aria-expanded', String(open))" in html
+    assert "opt.setAttribute('aria-pressed', String(active))" in html
+    assert "closeTierMenu(true)" in html
+    assert "isTierLocked(tier)" in html
+
 def assert_flat_light_surfaces(page, selectors):
     values = page.evaluate("""ss => ss.map(s => {
       const el=document.querySelector(s), c=getComputedStyle(el);
@@ -105,6 +115,8 @@ def fixture_route(route):
             "/api/health": {"status": "ok", "profiles": [{"id": "probe", "name": "Fixture",
                             "is_admin": False, "has_pin": False}]},
             "/auth/me": {"authenticated": False, "is_admin": False},
+            "/api/quota/status": {"locked_tiers": ["kun"],
+                                  "lock_messages": {"kun": "Kün için hesap oluşturun"}},
             "/api/chats": {"chats": CHATS},
             "/api/chats/1/messages": {
                 "messages": [{"id": 1, "role": "user", "content": "Deneme", "meta": {}},
@@ -282,6 +294,69 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
         page.mouse.move(width - 1, 1)
         assert page.locator("#uploadBtn").evaluate("e=>getComputedStyle(e).borderRadius") == "9999px"
         print(f"{prefix}: plus and file input OK", flush=True)
+        # F09 package 2: real tier selector, allowed selection, locked option and menu isolation.
+        tier_trigger = page.locator("#tierMenuTrigger")
+        tier_menu = page.locator("#tierDropdownMenu")
+        yalin = page.locator("#tierOption_yalin")
+        alaz = page.locator("#tierOption_alaz")
+        kun = page.locator("#tierOption_kun")
+        expect(kun).to_have_attribute("aria-disabled", "true")
+        expect(tier_trigger).to_have_attribute("aria-expanded", "false")
+        tier_trigger.focus()
+        tier_trigger.press("Enter")
+        expect(tier_menu).to_be_visible()
+        expect(tier_trigger).to_have_attribute("aria-expanded", "true")
+        tier_box = tier_menu.bounding_box()
+        assert tier_box["x"] >= 0 and tier_box["x"] + tier_box["width"] <= width, tier_box
+        assert tier_box["y"] >= 0 and tier_box["y"] + tier_box["height"] <= height, tier_box
+        expect(tier_menu.locator('button[aria-pressed="true"]')).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(tier_menu).to_be_hidden()
+        expect(tier_trigger).to_be_focused()
+        expect(tier_trigger).to_have_attribute("aria-expanded", "false")
+        tier_trigger.press("Space")
+        alaz.focus()
+        alaz.press("Enter")
+        expect(tier_menu).to_be_hidden()
+        expect(alaz).to_have_attribute("aria-pressed", "true")
+        expect(tier_trigger).to_be_focused()
+        assert page.evaluate("state.tier === 'alaz' && localStorage.getItem('gokboru_tier_v4') === 'alaz'")
+        tier_trigger.press("Enter")
+        expect(alaz).to_be_focused()
+        yalin.focus()
+        yalin.press("Enter")
+        expect(yalin).to_have_attribute("aria-pressed", "true")
+        expect(tier_menu).to_be_hidden()
+        tier_trigger.press("Enter")
+        expect(yalin).to_be_focused()
+        page.keyboard.press("Tab")
+        expect(alaz).to_be_focused()
+        page.keyboard.press("Tab")
+        expect(kun).to_be_focused()
+        kun.press("Enter")
+        assert page.evaluate("state.tier === 'yalin'")
+        expect(yalin).to_have_attribute("aria-pressed", "true")
+        expect(kun).to_have_attribute("aria-pressed", "false")
+        expect(tier_menu).to_be_visible()
+        page.locator("#messageInput").focus()
+        expect(tier_menu).to_be_hidden()
+        expect(tier_trigger).to_have_attribute("aria-expanded", "false")
+        expect(page.locator("#messageInput")).to_be_focused()
+        tier_trigger.click()
+        expect(tier_menu).to_be_visible()
+        trigger.click()
+        expect(tier_menu).to_be_hidden()
+        expect(tier_trigger).to_have_attribute("aria-expanded", "false")
+        expect(menu).to_be_visible()
+        tier_trigger.click()
+        expect(menu).to_be_hidden()
+        expect(trigger).to_have_attribute("aria-expanded", "false")
+        expect(tier_menu).to_be_visible()
+        # Click outside the popup; on small screens the popup overlaps the textarea.
+        page.mouse.click(2, 100)
+        expect(tier_menu).to_be_hidden()
+        expect(tier_trigger).to_have_attribute("aria-expanded", "false")
+        print(f"{prefix}: tier keyboard, selection, fixture lock and menu isolation OK", flush=True)
         # Drawer uses a single V4 state machine. Open/close and search actual chat rows.
         hammer.click()
         expect(hammer).to_have_attribute("aria-expanded", str(not desktop).lower())

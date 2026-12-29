@@ -63,6 +63,13 @@
     }
     .gb-stage-text { transition: opacity 0.18s ease, transform 0.18s ease; }
     .gb-stage-text.gb-swap { opacity: 0; transform: translateY(3px); }
+    /* On narrow screens anchor the tier popup to the composer controls, not the second button. */
+    @media (max-width: 360px) {
+      body.d01-active .d01-composer-left { position: relative; }
+      body.d01-active .d01-composer-left #tierMenuWrapper { position: static !important; }
+      body.d01-active .d01-composer-left #tierDropdownMenu { width: min(270px, calc(100vw - 48px)); }
+    }
+
     /* Saf beyaz/monokrom 8 kareli, ince dönen gösterge (saf CSS, yalnızca opacity/transform) */
     .gb-sq8 { display: inline-grid; grid-template-columns: repeat(3, 4px); grid-template-rows: repeat(3, 4px); gap: 2px; width: 16px; height: 16px; flex-shrink: 0; }
     .gb-sq8 i { display: block; width: 4px; height: 4px; border-radius: 1px; background: #f4f4f5; opacity: 0.16; animation: gbSq8 1s linear infinite; will-change: opacity, transform; }
@@ -278,8 +285,8 @@
 
           <!-- Sol Üst Katman Seçici (Sadece Yalın / Alaz / Kün) -->
           <div id="tierMenuWrapper" class="relative">
-            <button id="tierMenuTrigger" type="button" onclick="toggleTierMenu(event)"
-              class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl hover:bg-surface/90 border border-transparent hover:border-white/[0.08] transition-colors focus:outline-none">
+            <button id="tierMenuTrigger" type="button" onclick="toggleTierMenu(event)" aria-controls="tierDropdownMenu" aria-expanded="false"
+              class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl hover:bg-surface/90 border border-transparent hover:border-white/[0.08] transition-colors">
               <span id="healthDot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
               <span id="activeTierLabel" class="font-display text-[15px] font-semibold tracking-tight text-zinc-100">Alaz</span>
               <svg id="tierMenuChevron" class="w-4 h-4 text-zinc-400 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -287,7 +294,7 @@
               </svg>
             </button>
 
-            <div id="tierDropdownMenu"
+            <div id="tierDropdownMenu" role="group" aria-label="Yanıt katmanı"
               class="hidden absolute left-0 top-full mt-2 w-[270px] sm:w-[290px] rounded-2xl bg-sidebar/95 border border-white/[0.1] shadow-2xl backdrop-blur-xl p-2 space-y-1 z-50">
               <button type="button" id="tierOption_yalin" onclick="selectTierFromMenu('yalin')"
                 class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-surfaceHover transition-colors flex items-center justify-between gap-2">
@@ -1040,24 +1047,33 @@
     // -------------------------------------------------------------------------
     // ÜST SOL KATMAN MENÜSÜ (YALIN / ALAZ / KÜN) VE '+' ARAÇ MENÜSÜ
     // -------------------------------------------------------------------------
-    function toggleTierMenu(event) {
-      if (event) event.stopPropagation();
-      closePlusMenu();
+    function setTierMenuOpen(open, restoreFocus = false) {
       const menu = document.getElementById('tierDropdownMenu');
+      const trigger = document.getElementById('tierMenuTrigger');
       const chev = document.getElementById('tierMenuChevron');
-      if (!menu) return;
-      const isHidden = menu.classList.toggle('hidden');
-      if (chev) chev.classList.toggle('rotate-180', !isHidden);
-      if (!isHidden && window.GokboruModeV3 && typeof window.GokboruModeV3.syncQuotaStatus === 'function') {
-        window.GokboruModeV3.syncQuotaStatus();
+      if (!menu || !trigger) return;
+      const wasOpen = !menu.classList.contains('hidden');
+      menu.classList.toggle('hidden', !open);
+      trigger.setAttribute('aria-expanded', String(open));
+      if (chev) chev.classList.toggle('rotate-180', open);
+      if (open) {
+        const active = menu.querySelector('button[aria-pressed="true"]:not([aria-disabled="true"])');
+        (active || menu.querySelector('button:not([aria-disabled="true"])') || menu.querySelector('button'))?.focus();
+        window.GokboruModeV3?.syncQuotaStatus?.();
+      } else if (restoreFocus && wasOpen) {
+        trigger.focus();
       }
     }
 
-    function closeTierMenu() {
+    function toggleTierMenu(event) {
+      if (event) event.stopPropagation();
+      closePlusMenu(false);
       const menu = document.getElementById('tierDropdownMenu');
-      const chev = document.getElementById('tierMenuChevron');
-      if (menu) menu.classList.add('hidden');
-      if (chev) chev.classList.remove('rotate-180');
+      if (menu) setTierMenuOpen(menu.classList.contains('hidden'));
+    }
+
+    function closeTierMenu(restoreFocus = false) {
+      setTierMenuOpen(false, restoreFocus);
     }
 
     function selectTierFromMenu(tier) {
@@ -1073,7 +1089,7 @@
         return false;
       }
       setTier(tier);
-      closeTierMenu();
+      closeTierMenu(true);
       return true;
     }
 
@@ -1097,6 +1113,7 @@
         const chk = document.getElementById(`tierCheck_${t}`);
         const active = state.tier === t;
         if (opt) {
+          opt.setAttribute('aria-pressed', String(active));
           opt.className = `w-full text-left px-3 py-2.5 rounded-xl transition-colors flex items-center justify-between gap-2 ${
             active ? 'bg-sky-500/15 border border-sky-400/30' : 'hover:bg-surfaceHover border border-transparent'
           }`;
@@ -1307,12 +1324,20 @@
     });
 
     document.addEventListener('focusin', (e) => {
+      if (!e.target.closest('#tierMenuWrapper')) closeTierMenu();
       if (!e.target.closest('#plusPopoverMenu, #uploadBtn')) closePlusMenu(false);
     });
     document.addEventListener('keydown', (e) => {
-      const menu = document.getElementById('plusPopoverMenu');
-      if (e.key === 'Escape' && menu && !menu.classList.contains('hidden')) {
+      if (e.key !== 'Escape') return;
+      const tier = document.getElementById('tierDropdownMenu');
+      const plus = document.getElementById('plusPopoverMenu');
+      if (tier && !tier.classList.contains('hidden')) {
         e.preventDefault();
+        e.stopImmediatePropagation();
+        closeTierMenu(true);
+      } else if (plus && !plus.classList.contains('hidden')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         closePlusMenu(true);
       }
     });
