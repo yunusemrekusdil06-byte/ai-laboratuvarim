@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#050608" />
   <title>Gökbörü AI · Not Defteri</title>
   <link rel="stylesheet" href="/static/design01_workspaces.css?v=3" />
+  <link rel="stylesheet" href="/static/not_defteri.css?v=1" />
   <script src="/static/design01_workspaces.js?v=2"></script>
 </head>
 <body class="ws-note">
@@ -38,7 +39,6 @@
           <span class="ws-kbd" title="Ctrl veya Cmd + K">&#8984;K</span>
         </div>
 
-        <div class="ws-sec-label">NOTLAR</div>
         <div class="ws-nav-list" id="noteList"></div>
 
         <div class="ws-sec-label">ETİKETLER</div>
@@ -55,8 +55,9 @@
       </aside>
 
       <main class="ws-panel ws-center" style="display:flex;flex-direction:column;">
-        <div>
+        <div class="note-origin-row">
           <span class="ws-handle-pill" id="noteOriginBadge">Yerel Not</span>
+          <button type="button" class="ws-tag" id="notePinBtn" aria-pressed="false">Sabitle</button>
         </div>
         <input id="noteTitleInput" class="ws-note-title" type="text" aria-label="Not başlığı" placeholder="Not başlığı" />
         <div class="ws-note-meta" id="noteMetaLine">Yeni not</div>
@@ -69,15 +70,15 @@
           <div id="noteTasksList"></div>
         </div>
 
+        <div class="note-editor-shell" id="noteEditorShell">
         <textarea id="noteBodyInput" aria-label="Not içeriği" class="ws-note-editor" placeholder="Notunuzu yazın... [[Makro Model]] gibi bağlantılar ekleyebilirsiniz."></textarea>
-        <div class="ws-sel-toolbar" id="noteActionBar">
-          <button type="button" data-action="Özetle">Özetle</button>
-          <button type="button" data-action="Maddelere Böl">Maddelere Böl</button>
-          <button type="button" data-action="E-postaya Çevir">E-postaya Çevir</button>
-          <button type="button" data-action="Karşıt Görüş">Karşıt Görüş</button>
+        <div class="ws-sel-toolbar" id="noteActionBar" role="group" aria-label="Not metni araçları" data-selection="whole">
+          <button type="button" data-action="Özetle" data-icon="note">Özetle</button>
+          <button type="button" data-action="Maddelere Böl" data-icon="list">Maddelere Böl</button>
+          <button type="button" data-action="E-postaya Çevir" data-icon="note">E-postaya Çevir</button>
+          <button type="button" data-action="Karşıt Görüş" data-icon="chat">Karşıt Görüş</button>
         </div>
-
-
+        </div>
 
         <div style="padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);font-size:12px;color:#71717a;display:flex;justify-content:space-between;">
           <span id="noteWordCount">0 kelime · Taslak</span>
@@ -117,6 +118,6 @@
       </aside>
     </div>
   </div>
-  <script src="/static/not_defteri.js?v=2"></script>
+  <script src="/static/not_defteri.js?v=3"></script>
 </body>
 </html>

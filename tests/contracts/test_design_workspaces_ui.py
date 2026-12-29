@@ -20,6 +20,9 @@ def test_workspace_shared_responsive_contract():
         assert "design01_workspaces.js?v=2" in (STATIC/(name+".html")).read_text()
     assert 'verification==="fixture"' in (STATIC/"eklentiler.js").read_text()
     assert "AbortController" in (STATIC/"veri_ekonomi.js").read_text()
+    note=(STATIC/"not_defteri.html").read_text()
+    assert "not_defteri.css?v=1" in note and "not_defteri.js?v=3" in note
+    assert 'id="notePinBtn"' in note and 'id="noteEditorShell"' in note
 
 def test_workspace_light_theme_flat_surface_contract():
     css=(STATIC/"design01_workspaces.css").read_text()
@@ -29,6 +32,72 @@ def test_workspace_light_theme_flat_surface_contract():
     assert "gradient(" not in light
     for name in ("not_defteri","eklentiler","veri_ekonomi"):
         assert "design01_workspaces.css?v=3" in (STATIC/(name+".html")).read_text()
+
+def verify_note_selection(page,w,theme,out,engine):
+    editor=page.locator("#noteBodyInput")
+    body=editor.input_value()
+    selected=body.split("\n\n")[-1]
+    start=body.index(selected)
+    editor.focus()
+    editor.evaluate("(e,start)=>e.setSelectionRange(start,e.value.length)",start)
+    editor.dispatch_event("select")
+    page.wait_for_function("document.querySelector('#noteActionBar').dataset.selection==='selected'")
+    bar=page.locator("#noteActionBar")
+    if w==1536:
+        page.wait_for_function("document.querySelector('#noteActionBar').classList.contains('is-floating')")
+        assert bar.evaluate("b=>{const r=b.getBoundingClientRect(),e=document.querySelector('#noteBodyInput').getBoundingClientRect();return r.left>=e.left-1&&r.right<=e.right+1&&r.top>=e.top-1&&r.bottom<=e.bottom+1}")
+        if engine=="chromium":
+            page.screenshot(path=str(out/f"not-defteri-selected-{theme}.png"),full_page=True)
+    if theme=="light":
+        assert bar.evaluate("b=>{const s=getComputedStyle(b);return s.boxShadow==='none'&&s.backgroundImage==='none'}")
+    for action,expected in (("Özetle","Metin alıntısı"),("Maddelere Böl","- Mevcut"),("E-postaya Çevir","Konu: Not paylaşımı"),("Karşıt Görüş","henüz model tabanlı")):
+        with page.expect_request(lambda r:r.url.endswith("/api/economy/analyze") and r.method=="POST") as req:
+            bar.locator(f'[data-action="{action}"]').click()
+        assert req.value.post_data_json=={"prompt":action,"context":selected}
+        page.wait_for_function("!document.querySelector('#noteChatFeed').innerText.includes('Yanıt hazırlanıyor')")
+        assert expected in page.locator("#noteChatFeed .ws-bubble").last.inner_text()
+        if w<=1000:page.locator('[data-pane-target="center"]').click()
+        editor.focus()
+        editor.evaluate("(e,start)=>e.setSelectionRange(start,e.value.length)",start)
+        editor.dispatch_event("select")
+        page.wait_for_function("document.querySelector('#noteActionBar').dataset.selection==='selected'")
+    editor.focus()
+    editor.evaluate("e=>e.setSelectionRange(0,0)")
+    editor.dispatch_event("select")
+    page.wait_for_function("document.querySelector('#noteActionBar').dataset.selection==='whole'")
+    assert not bar.evaluate("b=>b.classList.contains('is-floating')")
+    with page.expect_request(lambda r:r.url.endswith("/api/economy/analyze") and r.method=="POST") as req:
+        bar.locator('[data-action="Maddelere Böl"]').click()
+    assert req.value.post_data_json=={"prompt":"Maddelere Böl","context":"Q1 Strateji ve Analiz Notları\n"+body}
+    page.wait_for_function("!document.querySelector('#noteChatFeed').innerText.includes('Yanıt hazırlanıyor')")
+    if w<=1000:page.locator('[data-pane-target="center"]').click()
+    pin=page.locator("#notePinBtn")
+    assert pin.get_attribute("aria-pressed")=="true"
+    pin.click()
+    assert pin.get_attribute("aria-pressed")=="false"
+    page.reload()
+    assert pin.get_attribute("aria-pressed")=="false"
+    pin.click()
+    if w<=1000:page.locator('[data-pane-target="left"]').click()
+    assert page.locator('[data-note-group="pinned"] + [data-note-id="fixture1"]').count()==1
+    page.locator('[data-note-id="fixture2"]').click()
+    assert editor.input_value()==""
+    assert bar.get_attribute("data-selection")=="whole"
+    if w<=1000:page.locator('[data-pane-target="left"]').click()
+    page.locator('[data-note-id="fixture1"]').click()
+    assert editor.input_value()==body
+    if w<=1000:page.locator('[data-pane-target="left"]').click()
+    page.locator("#noteSearchInput").fill("Araştırma")
+    assert page.locator("[data-note-id]").count()==1
+    page.locator("#noteSearchInput").fill("")
+    page.locator('[data-tag="#analiz"]').click()
+    assert page.locator("[data-note-id]").count()==1
+    page.locator('[data-tag="all"]').click()
+    if w<=1000:page.locator('[data-pane-target="right"]').click()
+    page.locator('[data-rtab="sources"]').click()
+    assert "Örnek rapor" in page.locator("#noteSourcesPane").inner_text()
+    page.locator('[data-rtab="chat"]').click()
+    if w<=1000:page.locator('[data-pane-target="center"]').click()
 
 def run(out):
     from fastapi import FastAPI
@@ -73,6 +142,7 @@ def run(out):
                         if engine=="chromium" and w in (1536,390):
                             page.screenshot(path=str(out/f"{path}-{w}-{theme}.png"),full_page=True)
                         if path=="not-defteri":
+                            verify_note_selection(page,w,theme,out,engine)
                             page.locator("#noteBodyInput").fill("Mekanik test metni")
                             assert "kaydedildi" in page.locator("#noteSaveStatus").inner_text()
                             page.locator("#noteAddTaskBtn").click()
