@@ -60,3 +60,22 @@ Ortak hafıza kayıt sırasında D13 kararıyla cef6db1 sürümüne ilerledi. Bu
 | Groq | Alaz | 2048 | 200 | eşleşti | Normal bitiş |
 
 Bu sürümde sadece Groq deneme tavanları değişti. Diğer denemelerde eski tavanlar geçerlidir. Ürün sınırları değişmedi. Test paketi harici HTTPX aktarımı kapatılarak çalıştırıldı. İlk iki tam koşu beklenmedik OpenRouter bağlantı girişimi nedeniyle durduruldu. Bu girişimin kaynağı ayrıca incelenmeli.
+
+## 30 Aralık 2026 · Rota ve süre denetimi
+
+3527b6d tabanında bağımsız Codespaces kopyası. Kontrollü değişkenler yalnızca deneme işleminde değiştirildi. Aynı iktisat sorusu kullanıldı. Tek başarılı ölçüm sürekli erişilebilirlik veya içerik kalitesi kanıtı değildir.
+
+| Rota | Çıktı tavanı | Sonuç |
+|---|---:|---|
+| Gemini Yalın, Vertex | 256 | 403 SERVICE_DISABLED |
+| NVIDIA Alaz | 2048 | HTTP 200, model eşleşti, 22 saniyede yerel 499 |
+| NVIDIA Yalın | 1024 | Normal bitiş, 10,6 s |
+| Gemini Yalın, standart | 256 | 503 |
+| NVIDIA Alaz, kısa cevap isteği | 2048 | 22 saniyede yerel 499 |
+| Gemini Yalın, standart | 1024 | Normal bitiş, 1,1 s |
+| NVIDIA Alaz, 50 s düşünme sınırı | 2048 | Uzunluk sınırı, 36,1 s |
+| NVIDIA Alaz, 50 s düşünme sınırı | 4096 | Normal bitiş, toplam 71,2 s |
+
+GEMINI_API_KEY ile standart servis önce gelir. GOOGLE_CLOUD_API_KEY için önceki sıra korunur. 503 ile çıktı tavanı arasında nedensellik kurulamaz. NVIDIA ve Gemini Yalın denemeleri 1024 token kullanır. Uzatılmış seçenek sadece --provider nvidia --tier alaz --extended ile çalışır. Normal Alaz sınırları değişmedi. Düşünme sınırı toplam yanıt süresini kapsamaz.
+
+Beklenmedik OpenRouter girişimi test_tier_pool_isolation.py içindeki yedek yönlendirme testine kadar izlendi. Gerçek aktarımı engelleyen HTTPX denetimiyle tekrarlandı. Ayrı inceleme kaydı be3f310b8c3ba843e68d2a1e3af014ed9181f7fd üzerinde tüm sağlayıcılar taklit edildiğinde girişim gözlenmedi. Bu düzeltme ana görev dalına henüz alınmadı.

@@ -95,9 +95,15 @@ def observed_stream(messages, name, wire, adapter, router, diagnostic):
         yield from router.stream_smart(messages, tier=name, task_type="econ")
 
 
-def run(live=False, provider="gemini", tier=None):
+def run(live=False, provider="gemini", tier=None, extended=False):
+    if extended and (provider, tier) != ("nvidia", "alaz"):
+        raise SystemExit("Uzatılmış deneme yalnız NVIDIA Alaz için kullanılabilir.")
     targets = TARGETS[provider]
-    caps = GROQ_CAPS if provider == "groq" else CAPS
+    caps = dict(GROQ_CAPS if provider == "groq" else CAPS)
+    if provider in ("gemini", "nvidia"):
+        caps["yalin"] = 1024
+    if extended:
+        caps["alaz"] = 4096
     if tier and tier not in targets:
         raise SystemExit("Bu sağlayıcı için katman onaylı değil.")
     key_name = provider.upper() + "_API_KEY"
@@ -122,12 +128,14 @@ def run(live=False, provider="gemini", tier=None):
         cfg = router.config["tiers"][name]
         cfg["task_chains"]["econ"] = [[provider, model]]
         cfg["max_output_tokens"] = caps[name]
+        if extended:
+            cfg["max_thought_sec"] = 50
         wire = adapter.wire_model(model) if provider == "gemini" else model
         plans.append((name, model, wire, messages))
 
     for name, model, wire, messages in plans:
         row = dict(tier=name, requested=f"{provider}/{model}", api_model=wire,
-                   cap=caps[name], live=live)
+                   cap=caps[name], live=live, extended=extended)
         if live:
             start = time.monotonic()
             answer = []
@@ -170,4 +178,5 @@ if __name__ == "__main__":
     parser.add_argument("--live", action="store_true", help="Use a dedicated test key. May incur charges.")
     parser.add_argument("--provider", choices=TARGETS, default="gemini")
     parser.add_argument("--tier", choices=CAPS)
+    parser.add_argument("--extended", action="store_true", help="NVIDIA Alaz only, 4096 tokens and 50s reasoning. May incur additional charges.")
     run(**vars(parser.parse_args()))

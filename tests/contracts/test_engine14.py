@@ -304,6 +304,8 @@ def test_probe_preflight_and_single_dispatch(router, monkeypatch, capsys, pid):
     targets = probe.TARGETS[pid]
     expected_caps = ({"yalin": 1024, "alaz": 2048} if pid == "groq" else
                      {"yalin": 256, "alaz": 1024, "kun": 4096})
+    if pid in ("gemini", "nvidia"):
+        expected_caps["yalin"] = 1024
     monkeypatch.setenv("GOKBORU_TEST_" + pid.upper() + "_API_KEY", "fixture")
 
     @contextmanager
@@ -487,3 +489,37 @@ def test_no_retry_keeps_http_status(router, monkeypatch, pid, status, single, th
     assert calls == [1]
     assert failed.value.status_code == status
     assert "PRIVATE" not in str(failed.value)
+
+
+@pytest.mark.parametrize("key_name,first", [
+    ("GEMINI_API_KEY", P.GeminiProvider.BASE_URL),
+    ("GOOGLE_CLOUD_API_KEY", P.GeminiProvider.VERTEX_EXPRESS_URL),
+])
+def test_gemini_endpoint_uses_configured_service(key_name, first):
+    adapter = P.ModelRouter({key_name: "AQ.fixture"}).gemini
+    urls = adapter._candidate_urls("AQ.fixture", "gemini-fixture")
+    assert len(urls) == len(set(urls)) == 2
+    assert urls[0].startswith(first + "/")
+    assert all("AQ.fixture" not in url for url in urls)
+    assert len(adapter._candidate_urls("fixture", "gemini-fixture")) == 1
+
+
+def test_extended_probe_is_scoped_and_does_not_change_defaults(monkeypatch, capsys):
+    from scripts import verify_engine14 as probe
+    instances = []
+    def make_router(keys):
+        router = P.ModelRouter(keys)
+        instances.append(router)
+        return router
+    monkeypatch.setattr(probe, "ModelRouter", make_router)
+    for pid, tier in [("nvidia", None), ("groq", "alaz"), ("nvidia", "kun")]:
+        with pytest.raises(SystemExit):
+            probe.run(provider=pid, tier=tier, extended=True)
+    assert not instances
+    for extended, limit, seconds in [(True, 4096, 50), (False, 1024, 22)]:
+        probe.run(provider="nvidia", tier="alaz", extended=extended)
+        row = json.loads(capsys.readouterr().out)
+        cfg = instances[-1].config["tiers"]["alaz"]
+        assert row["extended"] is extended
+        assert row["cap"] == cfg["max_output_tokens"] == limit
+        assert cfg["max_thought_sec"] == seconds

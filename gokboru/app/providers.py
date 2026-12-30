@@ -521,10 +521,11 @@ class GeminiProvider(BaseProvider):
         std_url = f"{self.BASE_URL}/{enc_m}:streamGenerateContent?alt=sse"
         if str(api_key or "").strip().startswith("AQ."):
             vx_url = f"{self.VERTEX_EXPRESS_URL}/{enc_m}:streamGenerateContent?alt=sse"
-            return [vx_url, std_url]
+            return [std_url, vx_url] if self.prefer_studio else [vx_url, std_url]
         return [std_url]
 
-    def __init__(self, key_pool: ApiKeyPool, custom_model: str = "") -> None:
+    def __init__(self, key_pool: ApiKeyPool, custom_model: str = "", *, prefer_studio: bool = False) -> None:
+        self.prefer_studio = prefer_studio
         super().__init__(
             provider_id="gemini",
             display_name="Google Gemini",
@@ -996,6 +997,8 @@ class ModelRouter:
         gem_raw = self.keys.get("GEMINI_API_KEY", "") or self.keys.get("GOOGLE_CLOUD_API_KEY", "")
         self.gemini = GeminiProvider(
             key_pool=ApiKeyPool(gem_raw),
+            # AQ prefixes alone do not distinguish AI Studio from Vertex.
+            prefer_studio=bool(self.keys.get("GEMINI_API_KEY", "").strip()),
             custom_model=self.keys.get("GEMINI_MODEL", ""),
         )
         self.groq = OpenAICompatibleProvider(
