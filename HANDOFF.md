@@ -18,7 +18,7 @@
 | [DESIGN-ECONOMY-01](memory/tasks/DESIGN-ECONOMY-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [DESIGN-F09-A](memory/tasks/DESIGN-F09-A.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [DESIGN-F09-B](memory/tasks/DESIGN-F09-B.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
-| [DESIGN-F09-C](memory/tasks/DESIGN-F09-C.json) | READY / — | D12 Paket 12-B PDF motoru ve Paket 13 beş ekran görsel denetimi |
+| [DESIGN-F09-C](memory/tasks/DESIGN-F09-C.json) | CLAIMED / dexter | D12 Paket 12-B PDF motoru ve Paket 13 beş ekran görsel denetimi |
 | [DESIGN-NOTEBOOK-01](memory/tasks/DESIGN-NOTEBOOK-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [DESIGN-PLUGINS-01](memory/tasks/DESIGN-PLUGINS-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [DESIGN-RESCUE-01](memory/tasks/DESIGN-RESCUE-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
