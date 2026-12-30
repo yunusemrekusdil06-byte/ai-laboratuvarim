@@ -523,3 +523,31 @@ def test_extended_probe_is_scoped_and_does_not_change_defaults(monkeypatch, caps
         assert row["extended"] is extended
         assert row["cap"] == cfg["max_output_tokens"] == limit
         assert cfg["max_thought_sec"] == seconds
+
+
+def test_numeric_evidence_preserves_decimal_boundaries():
+    from scripts.verify_engine14 import numeric_evidence
+    flags = numeric_evidence("1,10 / 1,20 ile %8,33 düşüş, -10 puan, %1.85 artış")
+    assert all(flags.values())
+    near = numeric_evidence("18,33 ve 1,850")
+    assert not near["magnitude_8_33"] and not near["magnitude_1_85"]
+    assert not any(numeric_evidence("").values())
+
+
+def test_metrics_only_omits_model_text_and_usage(router, monkeypatch, capsys):
+    from scripts import verify_engine14 as probe
+    monkeypatch.setenv("GOKBORU_TEST_GEMINI_API_KEY", "fixture")
+    message = "PRIVATE %8,33 ve %1,85"
+    @contextmanager
+    def fake(url, **kwargs):
+        yield [_frame({"modelVersion": probe.TARGETS["gemini"]["yalin"]}),
+               _answer("gemini", message, "STOP")]
+    monkeypatch.setattr(P, "open_pooled_stream", fake)
+    probe.run(live=True, tier="yalin", metrics_only=True)
+    output = capsys.readouterr()
+    row = json.loads(output.out)
+    assert "PRIVATE" not in output.out + output.err
+    assert "answer" not in row and "usage" not in row
+    assert row["characters"] == len(message)
+    assert row["markers"]["magnitude_8_33"] and row["markers"]["magnitude_1_85"]
+    assert row["seconds"] >= row["first_token_seconds"] >= 0

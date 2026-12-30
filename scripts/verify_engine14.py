@@ -6,6 +6,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 import json
 import os
+import re
 import sys
 import time
 
@@ -95,7 +96,21 @@ def observed_stream(messages, name, wire, adapter, router, diagnostic):
         yield from router.stream_smart(messages, tier=name, task_type="econ")
 
 
-def run(live=False, provider="gemini", tier=None, extended=False):
+def numeric_evidence(answer):
+    """Literal markers for QUESTION only. Not a semantic or sign check."""
+    text = answer.lower().replace(",", ".").replace("−", "-")
+    patterns = {
+        "magnitude_8_33": r"(?<![0-9])8\.33(?![0-9])",
+        "magnitude_1_85": r"(?<![0-9])1\.85(?![0-9])",
+        "loss_marker": r"-\s*%?\s*8\.33|azal|düş|kay[bp]",
+        "gain_marker": r"\+\s*%?\s*1\.85|artış|artar|artmış|yüksel|kazan",
+        "difference_marker": r"-\s*%?\s*10(?![0-9])|10\s*(?:yüzde )?puan",
+        "ratio_marker": r"1\.1[0]?\s*[/÷]\s*1\.2|110\s*/\s*120|frac.*1\.1.*1\.2",
+    }
+    return {name: bool(re.search(pattern, text)) for name, pattern in patterns.items()}
+
+
+def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=False):
     if extended and (provider, tier) != ("nvidia", "alaz"):
         raise SystemExit("Uzatılmış deneme yalnız NVIDIA Alaz için kullanılabilir.")
     targets = TARGETS[provider]
@@ -163,8 +178,12 @@ def run(live=False, provider="gemini", tier=None, extended=False):
                         or diagnostic.get("finish") != "stop"
                         or diagnostic.get("invalid_frame") or diagnostic.get("stream_error")):
                     raise ValueError("unverified stream")
-                row.update(usage=meta["usage"], routed_tier=name, answer="".join(answer),
-                           diagnostic=diagnostic)
+                row.update(routed_tier=name, diagnostic=diagnostic)
+                result = "".join(answer)
+                if metrics_only:
+                    row.update(characters=len(result), markers=numeric_evidence(result))
+                else:
+                    row.update(usage=meta["usage"], answer=result)
             except Exception:
                 diagnostic["received_text"] = bool(answer)
                 diagnostic["seconds"] = round(time.monotonic() - start, 3)
@@ -179,4 +198,6 @@ if __name__ == "__main__":
     parser.add_argument("--provider", choices=TARGETS, default="gemini")
     parser.add_argument("--tier", choices=CAPS)
     parser.add_argument("--extended", action="store_true", help="NVIDIA Alaz only, 4096 tokens and 50s reasoning. May incur additional charges.")
+    parser.add_argument("--metrics-only", action="store_true",
+                        help="Emit timing and numeric markers without answer or usage payload.")
     run(**vars(parser.parse_args()))
