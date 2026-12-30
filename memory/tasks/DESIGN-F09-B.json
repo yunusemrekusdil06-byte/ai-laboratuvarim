@@ -24,8 +24,8 @@
     "gokboru/engineering_ledger/events.jsonl"
   ],
   "remote": "e17bd066bae674f3a9c4d7b39caaf2959deea1a3",
-  "rev": 2,
+  "rev": 3,
   "reviewer": null,
-  "state": "IN_PROGRESS",
+  "state": "INTERRUPTED",
   "title": "D12 Paket 11 ve 12 Ayarlar senkronizasyonu ve Kod/PDF Canvas"
 }
