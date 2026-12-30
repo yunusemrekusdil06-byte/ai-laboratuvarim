@@ -25,6 +25,7 @@
 | [DESIGN-RESCUE-02](memory/tasks/DESIGN-RESCUE-02.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [DESIGN-SHELL-DARK-01](memory/tasks/DESIGN-SHELL-DARK-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [DESIGN-SHELL-LIGHT-01](memory/tasks/DESIGN-SHELL-LIGHT-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
+| [ENGINE-F08-14-D13](memory/tasks/ENGINE-F08-14-D13.json) | READY / — | Paket 14 · ENGINE-F08-14 ile D13 6.2.0 uyumu ve sınırlı model doğrulaması |
 | [ENGINE-F08-14](memory/tasks/ENGINE-F08-14.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [RC4-PANEL](memory/tasks/RC4-PANEL.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [RC4-UI](memory/tasks/RC4-UI.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
