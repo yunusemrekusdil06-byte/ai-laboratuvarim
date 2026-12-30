@@ -43,3 +43,20 @@ Ortak hafıza kayıt sırasında D13 kararıyla cef6db1 sürümüne ilerledi. Bu
 - Google belgelerindeki gemini-helium API kimliği, D13 içindeki gemini-4-helium etiketi için kullanılır. Maliyet tarifesi API kimliğini kullanır. Kün yüksek analiz düzeyini ister. OpenRouter analiz düzeyini alır, özel muhakeme metni istenmez. Kaynaklar [Google](https://aistudio.google.com/docs/whats-new-gemini-helium) ve [OpenRouter](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens).
 - python3 scripts/verify_engine14.py --provider gemini varsayılan olarak ağsız çalışır. nvidia, openrouter ve groq da desteklenir. --tier kun ile tek katman seçilebilir. Groq bu provada yalnız Yalın ve Alaz için tanımlı. Ayrı test ortamında --live yalnız GOKBORU_TEST_<SAĞLAYICI>_API_KEY ile çalışır. Katman başına tek model, tek deneme ve sırasıyla 256, 1024, 4096 çıktı token sınırı uygulanır. Eksik veya tutarsız model kimliğinde sonraki çağrı durur. Parasal tavan uygulanmaz. Tarife veya sayaç yoksa ücret bilinmez.
 - Hedefli 113 test ve 30 alt deneme geçti. Dört sağlayıcının toplam 11 deneme rotası kontrollü yanıtlarla doğrulandı. Chromium tek satır testi iki tema ve dört genişlikte 8/8 geçti. Dış API çağrısı yapılmadı. Gerçek kimlik, gecikme, fatura ve kör yanıt kalitesi kabulü açık. Üretim veya birleştirme işlemi yok.
+
+## 30 Aralık 2026 · Paket 14 canlı karşılaştırması
+
+8e21e4c üzerinde ayrı Codespaces kopyası, tek iktisat sorusu, rota başına tek deneme. Yalnızca son iki çağrıda deneme tavanı bellekte değiştirildi. Aşağıdaki sonuçlar aktarım ve model kimliği içindir. Yanıt kalitesi, fatura ve tekrarlanabilirlik henüz değerlendirilmedi.
+
+| Sağlayıcı | Katman | Tavan | HTTP | Kimlik | Sonuç |
+|---|---|---:|---:|---|---|
+| Gemini | Yalın | 256 | 403 | yok | Erişim reddi, nedeni belirsiz |
+| NVIDIA | Yalın | 256 | 200 | eşleşti | Uzunluk sınırı |
+| Groq | Alaz | 1024 | 200 | eşleşti | Uzunluk sınırı |
+| NVIDIA | Kün | 4096 | 200 | eşleşti | Normal bitiş |
+| Groq | Yalın | 256 | 200 | eşleşti | Uzunluk sınırı |
+| NVIDIA | Alaz | 1024 | 200 | eşleşti | Metin ve bitiş doğrulanamadı |
+| Groq | Yalın | 1024 | 200 | eşleşti | Normal bitiş |
+| Groq | Alaz | 2048 | 200 | eşleşti | Normal bitiş |
+
+Bu sürümde sadece Groq deneme tavanları değişti. Diğer denemelerde eski tavanlar geçerlidir. Ürün sınırları değişmedi. Test paketi harici HTTPX aktarımı kapatılarak çalıştırıldı. İlk iki tam koşu beklenmedik OpenRouter bağlantı girişimi nedeniyle durduruldu. Bu girişimin kaynağı ayrıca incelenmeli.

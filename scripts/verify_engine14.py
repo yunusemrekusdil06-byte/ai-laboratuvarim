@@ -22,6 +22,10 @@ QUESTION = (
 CAPS = {"yalin": 256, "alaz": 1024, "kun": 4096}
 
 
+# Only the two measured Groq routes exhausted the original smoke budgets
+# and passed at these caps. Keep other providers and product quotas unchanged.
+GROQ_CAPS = {"yalin": 1024, "alaz": 2048}
+
 # Explicit, reproducible probe targets. A failed probe must never spend on another model.
 TARGETS = {
     "gemini": {"yalin": "gemini-3.5-flash-lite", "alaz": "gemini-3-flash-preview",
@@ -93,6 +97,7 @@ def observed_stream(messages, name, wire, adapter, router, diagnostic):
 
 def run(live=False, provider="gemini", tier=None):
     targets = TARGETS[provider]
+    caps = GROQ_CAPS if provider == "groq" else CAPS
     if tier and tier not in targets:
         raise SystemExit("Bu sağlayıcı için katman onaylı değil.")
     key_name = provider.upper() + "_API_KEY"
@@ -116,13 +121,13 @@ def run(live=False, provider="gemini", tier=None):
             raise SystemExit(f"{name} için onaylı deneme modeli bulunamadı.")
         cfg = router.config["tiers"][name]
         cfg["task_chains"]["econ"] = [[provider, model]]
-        cfg["max_output_tokens"] = CAPS[name]
+        cfg["max_output_tokens"] = caps[name]
         wire = adapter.wire_model(model) if provider == "gemini" else model
         plans.append((name, model, wire, messages))
 
     for name, model, wire, messages in plans:
         row = dict(tier=name, requested=f"{provider}/{model}", api_model=wire,
-                   cap=CAPS[name], live=live)
+                   cap=caps[name], live=live)
         if live:
             start = time.monotonic()
             answer = []

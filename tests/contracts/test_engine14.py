@@ -302,6 +302,8 @@ def test_probe_preflight_and_single_dispatch(router, monkeypatch, capsys, pid):
     from scripts import verify_engine14 as probe
     calls = []
     targets = probe.TARGETS[pid]
+    expected_caps = ({"yalin": 1024, "alaz": 2048} if pid == "groq" else
+                     {"yalin": 256, "alaz": 1024, "kun": 4096})
     monkeypatch.setenv("GOKBORU_TEST_" + pid.upper() + "_API_KEY", "fixture")
 
     @contextmanager
@@ -313,7 +315,7 @@ def test_probe_preflight_and_single_dispatch(router, monkeypatch, capsys, pid):
             wire = P.GeminiProvider.wire_model(targets[tier])
             assert f"/models/{wire}:" in url
             cfg = body["generationConfig"]
-            assert cfg["maxOutputTokens"] == probe.CAPS[tier]
+            assert cfg["maxOutputTokens"] == expected_caps[tier]
             if tier == "kun":
                 assert wire == "gemini-helium"
                 assert cfg["thinkingConfig"] == {"thinkingLevel": "HIGH"}
@@ -321,7 +323,7 @@ def test_probe_preflight_and_single_dispatch(router, monkeypatch, capsys, pid):
             yield [_frame({"modelVersion": wire}), _answer(pid, "ok", "STOP")]
         else:
             assert body["model"] == targets[tier]
-            assert body["max_tokens"] == probe.CAPS[tier]
+            assert body["max_tokens"] == expected_caps[tier]
             if pid == "nvidia":
                 assert body["chat_template_kwargs"]["enable_thinking"] == (tier != "yalin")
             if pid == "openrouter" and tier == "kun":
@@ -334,6 +336,7 @@ def test_probe_preflight_and_single_dispatch(router, monkeypatch, capsys, pid):
     capsys.readouterr()
     probe.run(live=True, provider=pid)
     rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert {r["tier"]: r["cap"] for r in rows} == expected_caps
     assert calls == list(targets) == [r["routed_tier"] for r in rows]
     assert all(r["answer"] == "ok" and r["seconds"] >= r["first_token_seconds"] for r in rows)
 
