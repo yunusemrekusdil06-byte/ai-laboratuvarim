@@ -9,7 +9,7 @@
     "RC4-CANDIDATE"
   ],
   "generation": 1,
-  "green": null,
+  "green": "800bea9fee8d491ed80e5f1f2b97c1e839d4a9f4",
   "id": "ENGINE-F08-14",
   "next": "D12 Paket 14 A/B motor güvenilirliği, kullanım ve gerçek ilerleme",
   "owner": "dexter",
@@ -36,9 +36,9 @@
     "docs/engine14-evidence.md",
     "gokboru/engineering_ledger/events.jsonl"
   ],
-  "remote": null,
-  "rev": 1,
+  "remote": "800bea9fee8d491ed80e5f1f2b97c1e839d4a9f4",
+  "rev": 2,
   "reviewer": null,
-  "state": "CLAIMED",
+  "state": "IN_PROGRESS",
   "title": "D12 Paket 14 A/B motor güvenilirliği, kullanım ve gerçek ilerleme"
 }
