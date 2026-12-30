@@ -108,3 +108,19 @@ Test izolasyonu ile 214c3db birlikte c82ca62aa9aeb085ef40e0dc2ee56c3a1173284d in
 Yeni seçim yetkili ve uygun modeller arasından yapılır. Yalın için ilk seçim korunur. Otomatik seçimde tüm anahtarları beklemede olan havuzlar atlanır. İlk yedek için farklı, kullanılabilir bir sağlayıcı tercih edilir. Bu, ayrı bir kota garantisi değildir. İkinci denemeden önce havuz tekrar kontrol edilir. Kısmi metinden sonra model değiştirilmez. Bütün girişimler 429 ise yönlendirici 429 bildirir. Karışık başarısızlıklar 503 olarak kalır.
 
 Sekiz çevrimdışı senaryo geçti. 429 ve 503, beklemede olan veya kullanılabilir yedek, ortak havuzun beklemeye geçmesi, iki kota reddi, karışık hata ve yarım yanıt sınandı. Önceki tekil canlı ölçümün 503 kodu doğrudan HTTP katmanından alındı. EconChess ile kota ortaklığı ve o hatanın nedeni bu deneyle doğrulanamaz. Yeni sağlayıcı çağrısı yapılmadı.
+
+## Paket 14 · Gerçek yedeklerle kontrollü geçiş
+
+220e5da sürümünün ayrı Codespaces kopyasında Yalın ekonomi zinciri iki Gemini modeli ve bir gerçek yedekle sınırlandı. Birincil Gemini Flash Lite seçildi. Aday başına tek deneme ve 1536 çıktı token tavanı kullanıldı. İlk dört yedek ölçümünde birincil sağlayıcının hata durumu yerel olarak üretildi. Birincil başarı kontrolünde Gemini gerçekti. İlk Groq komutunun çıktısı doğrulanamadığından sadece sonucu okunan tekrar sayıldı.
+
+| Birincil | Gerçek yanıt | Geçiş | Süre | Aranan ifade |
+|---|---|---:|---:|---|
+| Simüle 503 | NVIDIA 200 | 1 | 1,39 s | 8,33 bulunmadı |
+| Simüle 429 | Groq 200 | 1 | 0,25 s | 8,33 bulundu |
+| Gerçek Gemini 200 | Gemini 200 | 0 | 0,53 s | 8,33 bulundu |
+| Simüle 503 | NVIDIA 200 | 1 | 0,55 s | Negatif 8,33 eşleşmedi |
+| Simüle 503 | Groq 200 | 1 | 1,24 s | Negatif 8,33 eşleşti |
+
+Soru gelirde %10 ve fiyatlarda %20 artış için reel değişimdi. Son iki ölçüm yalnız işaretli yüzde istedi. Her doğrulanmış koşuda katman, seçilen sağlayıcı, deneme sayısı, bildirilen kimliğin varlığı ve geçiş sayısı kontrol edildi. Doğal kesinti ve genel başarı oranı ölçülmedi. Ham metin saklanmadığı için eşleşmeyen yanıtların matematiksel doğruluğu belirsiz.
+
+Yeni --metrics-only çıktısında signs alanı açık işaretleri iki sepet için ayrı sınıflandırır. match beklenen, opposite ters, conflict iki yön bir arada, unknown ise açık işaret bulunmadı anlamındadır. İfade eşleşmesi bağlamın doğruluğunu garanti etmez.

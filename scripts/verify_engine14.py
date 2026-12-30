@@ -96,6 +96,23 @@ def observed_stream(messages, name, wire, adapter, router, diagnostic):
         yield from router.stream_smart(messages, tier=name, task_type="econ")
 
 
+def signed_evidence(answer):
+    """Explicit directions only. Missing signs are inconclusive."""
+    text = answer.replace("−", "-").replace(",", ".").replace(r"\%", "%")
+
+    def direction(value, expected):
+        signs = set(re.findall(
+            rf"(?<![\d+−-])([+-])\s*%?\s*{value}(?!\d|\.\d)", text))
+        if not signs:
+            return "unknown"
+        if len(signs) > 1:
+            return "conflict"
+        return "match" if expected in signs else "opposite"
+
+    return {"basket_20": direction(r"8\.33", "-"),
+            "basket_8": direction(r"1\.85", "+")}
+
+
 def numeric_evidence(answer):
     """Literal markers for QUESTION only. Not a semantic or sign check."""
     text = answer.lower().replace(",", ".").replace("−", "-")
@@ -181,7 +198,8 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
                 row.update(routed_tier=name, diagnostic=diagnostic)
                 result = "".join(answer)
                 if metrics_only:
-                    row.update(characters=len(result), markers=numeric_evidence(result))
+                    row.update(characters=len(result), markers=numeric_evidence(result),
+                               signs=signed_evidence(result))
                 else:
                     row.update(usage=meta["usage"], answer=result)
             except Exception:
