@@ -79,3 +79,24 @@ Bu sürümde sadece Groq deneme tavanları değişti. Diğer denemelerde eski ta
 GEMINI_API_KEY ile standart servis önce gelir. GOOGLE_CLOUD_API_KEY için önceki sıra korunur. 503 ile çıktı tavanı arasında nedensellik kurulamaz. NVIDIA ve Gemini Yalın denemeleri 1024 token kullanır. Uzatılmış seçenek sadece --provider nvidia --tier alaz --extended ile çalışır. Normal Alaz sınırları değişmedi. Düşünme sınırı toplam yanıt süresini kapsamaz.
 
 Beklenmedik OpenRouter girişimi test_tier_pool_isolation.py içindeki yedek yönlendirme testine kadar izlendi. Gerçek aktarımı engelleyen HTTPX denetimiyle tekrarlandı. Ayrı inceleme kaydı be3f310b8c3ba843e68d2a1e3af014ed9181f7fd üzerinde tüm sağlayıcılar taklit edildiğinde girişim gözlenmedi. Bu düzeltme ana görev dalına henüz alınmadı.
+
+## 30 Aralık 2026 · Sayısal işaret ve süre ölçümü
+
+214c3db üzerinde ayrı Codespaces kopyasında sekiz tekil çağrı yapıldı. İlk altı çağrı iki tur, son ikisi ayrı Yalın denemesidir. Otomatik yedek geçiş ölçülmedi. Ham yanıtlar saklanmadı. Bu sürümde aynı işaretler scripts/verify_engine14.py betiğinin --metrics-only seçeneğiyle alınabilir.
+
+Referans hesap (1,10 / 1,20 − 1) × 100 = −%8,33. Basit fark −10 yüzde puandır. Kişisel sepette (1,10 / 1,08 − 1) × 100 = +%1,85.
+
+| Katman ve sağlayıcı | Tur | İlk metin (s) | Toplam (s) | Karakter | İşaretler |
+|---|---:|---:|---:|---:|---|
+| Yalın Gemini | 1 | 5,29 | 6,02 | 576 | 111111 |
+| Alaz Groq | 1 | 0,94 | 2,85 | 3271 | 111111 |
+| Kün NVIDIA | 1 | 1,12 | 6,64 | 2847 | 111111 |
+| Yalın Gemini | 2 | — | 0,271 | — | HTTP 503 |
+| Alaz Groq | 2 | 1,06 | 2,90 | 3208 | 111111 |
+| Kün NVIDIA | 2 | 1,70 | 7,79 | 3176 | 111101 |
+| Yalın Groq | ek | — | 2,282 | — | HTTP 200, çıktı sınırı |
+| Yalın NVIDIA | ek | 0,29 | 10,69 | 547 | 001100 |
+
+Sırasıyla 8,33 ve 1,85 büyüklükleri, kayıp, kazanç, basit fark ve oran kalıpları arandı. 1 eşleşmedir. İşaretler sayılarla yönleri ilişkilendirmez. Başka yazım biçimleri gözden kaçabilir. Tamamlanan 6 yanıttan 5'inde iki sayı da bulundu. İçeriğin bütünü ve kararlılık için kabul verilmedi.
+
+Test izolasyonu ile 214c3db birlikte c82ca62aa9aeb085ef40e0dc2ee56c3a1173284d inceleme kaydında doğrulandı. Test dosyası görev kapsamı dışında olduğundan ayrı dalda tutuldu. Çalışma dalında dış HTTP aktarımı kapalı tutulmalıdır.
