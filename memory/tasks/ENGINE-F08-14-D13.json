@@ -1,18 +1,18 @@
 {
   "accept": "Paket 14 · ENGINE-F08-14 ile D13 6.2.0 uyumu ve sınırlı model doğrulaması",
   "base": "800bea9fee8d491ed80e5f1f2b97c1e839d4a9f4",
-  "branch": null,
+  "branch": "review/work/ENGINE-F08-14-D13/dexter-1",
   "contracts": [
     "engine-f08-14"
   ],
   "deps": [
     "RC4-CANDIDATE"
   ],
-  "generation": 0,
+  "generation": 1,
   "green": null,
   "id": "ENGINE-F08-14-D13",
   "next": "Paket 14 · ENGINE-F08-14 ile D13 6.2.0 uyumu ve sınırlı model doğrulaması",
-  "owner": null,
+  "owner": "dexter",
   "paths": [
     "gokboru/config/models.json",
     "gokboru/app/router_welfare.py",
@@ -26,8 +26,8 @@
     "gokboru/engineering_ledger/events.jsonl"
   ],
   "remote": null,
-  "rev": 0,
+  "rev": 1,
   "reviewer": null,
-  "state": "READY",
+  "state": "CLAIMED",
   "title": "Paket 14 · ENGINE-F08-14 ile D13 6.2.0 uyumu ve sınırlı model doğrulaması"
 }
