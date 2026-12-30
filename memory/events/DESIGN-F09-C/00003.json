@@ -1,0 +1,94 @@
+{
+  "action": "pause",
+  "actor": "dexter",
+  "after": {
+    "accept": "D12 Paket 12-B PDF motoru ve Paket 13 beş ekran görsel denetimi",
+    "base": "e17bd066bae674f3a9c4d7b39caaf2959deea1a3",
+    "branch": "review/work/DESIGN-F09-C/dexter-1",
+    "contracts": [
+      "design-f09-c-pdf-visual"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 1,
+    "green": "f906423b5d3b557c76bdc91986abe7a06e376bba",
+    "id": "DESIGN-F09-C",
+    "next": "D12 Paket 12-B PDF motoru ve Paket 13 beş ekran görsel denetimi",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/app/pdf_engine_v4.py",
+      "gokboru/static/index.html",
+      "gokboru/static/design01_faz1.css",
+      "gokboru/static/design01_faz1.js",
+      "gokboru/static/design01_workspaces.css",
+      "gokboru/static/design01_workspaces.js",
+      "gokboru/static/not_defteri.html",
+      "gokboru/static/not_defteri.css",
+      "gokboru/static/not_defteri.js",
+      "gokboru/static/eklentiler.html",
+      "gokboru/static/eklentiler.js",
+      "gokboru/static/eklentiler.css",
+      "gokboru/static/veri_ekonomi.html",
+      "gokboru/static/veri_ekonomi.css",
+      "gokboru/static/veri_ekonomi.js",
+      "tests/contracts/test_design_rescue_ui.py",
+      "tests/contracts/test_design_workspaces_ui.py",
+      "tests/contracts/test_canvas_pdf_unicode.py",
+      "tests/contracts/test_design_visual_acceptance.py",
+      "docs/design-rescue-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": "f906423b5d3b557c76bdc91986abe7a06e376bba",
+    "rev": 3,
+    "reviewer": null,
+    "state": "INTERRUPTED",
+    "title": "D12 Paket 12-B PDF motoru ve Paket 13 beş ekran görsel denetimi"
+  },
+  "before": {
+    "accept": "D12 Paket 12-B PDF motoru ve Paket 13 beş ekran görsel denetimi",
+    "base": "e17bd066bae674f3a9c4d7b39caaf2959deea1a3",
+    "branch": "review/work/DESIGN-F09-C/dexter-1",
+    "contracts": [
+      "design-f09-c-pdf-visual"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 1,
+    "green": "f906423b5d3b557c76bdc91986abe7a06e376bba",
+    "id": "DESIGN-F09-C",
+    "next": "D12 Paket 12-B PDF motoru ve Paket 13 beş ekran görsel denetimi",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/app/pdf_engine_v4.py",
+      "gokboru/static/index.html",
+      "gokboru/static/design01_faz1.css",
+      "gokboru/static/design01_faz1.js",
+      "gokboru/static/design01_workspaces.css",
+      "gokboru/static/design01_workspaces.js",
+      "gokboru/static/not_defteri.html",
+      "gokboru/static/not_defteri.css",
+      "gokboru/static/not_defteri.js",
+      "gokboru/static/eklentiler.html",
+      "gokboru/static/eklentiler.js",
+      "gokboru/static/eklentiler.css",
+      "gokboru/static/veri_ekonomi.html",
+      "gokboru/static/veri_ekonomi.css",
+      "gokboru/static/veri_ekonomi.js",
+      "tests/contracts/test_design_rescue_ui.py",
+      "tests/contracts/test_design_workspaces_ui.py",
+      "tests/contracts/test_canvas_pdf_unicode.py",
+      "tests/contracts/test_design_visual_acceptance.py",
+      "docs/design-rescue-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": "f906423b5d3b557c76bdc91986abe7a06e376bba",
+    "rev": 2,
+    "reviewer": null,
+    "state": "IN_PROGRESS",
+    "title": "D12 Paket 12-B PDF motoru ve Paket 13 beş ekran görsel denetimi"
+  },
+  "run": false,
+  "utc": "2026-12-30T07:51:06.174056+00:00"
+}
