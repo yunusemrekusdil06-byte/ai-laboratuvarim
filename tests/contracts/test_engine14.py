@@ -646,3 +646,17 @@ def test_yalin_backup_never_splices_partial_response(router, monkeypatch):
                                           model_override="gemini"))
     assert len(calls) == 1 and ("token", "Yarım") in events
     assert all(kind not in ("fallback", "route_meta") for kind, _ in events)
+
+
+@pytest.mark.parametrize("text,loss,gain", [
+    ("−%8,33 ve +%1,85", "match", "match"),
+    (r"-8.33\% ve +1.85%", "match", "match"),
+    ("+8.33 / -1.85", "opposite", "opposite"),
+    ("-8.33 veya +8.33", "conflict", "unknown"),
+    ("8,33 düşüş ve 1,85 artış", "unknown", "unknown"),
+    ("-8.330 ve +1.850", "unknown", "unknown"),
+    ("10-8.33 4+1.85", "unknown", "unknown"),
+])
+def test_signed_percentages_are_separate_from_magnitudes(text, loss, gain):
+    from scripts.verify_engine14 import signed_evidence
+    assert signed_evidence(text) == {"basket_20": loss, "basket_8": gain}
