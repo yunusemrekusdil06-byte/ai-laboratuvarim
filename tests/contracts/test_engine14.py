@@ -1,0 +1,291 @@
+"""Paket 14: real routing and adapter code, deterministic provider frames, no keys."""
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from pathlib import Path
+import json
+import sys
+import threading
+import urllib.error
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "gokboru"))
+from app import providers as P
+from app.engine_usage import usage_record
+from app.quota_guard import DualAxisQuotaGuard, ProviderCircuitBreaker, QuotaLimits
+
+MESSAGES = [{"role": "user", "content": "Örnek metin"}]
+
+
+@pytest.fixture
+def router(monkeypatch):
+    monkeypatch.setattr(P, "GLOBAL_QUOTA_GUARD", DualAxisQuotaGuard())
+    monkeypatch.setattr(P, "GLOBAL_CIRCUIT_BREAKER", ProviderCircuitBreaker())
+    monkeypatch.setattr(P, "open_pooled_stream", lambda *a, **k: pytest.fail("Unexpected network"))
+    return P.ModelRouter({p + "_API_KEY": "fixture" for p in
+                          ("GEMINI", "GROQ", "NVIDIA", "OPENROUTER", "SAMBANOVA", "MISTRAL", "NOVITA")})
+
+
+@pytest.mark.parametrize("tier", ["yalin", "alaz", "kun"])
+@pytest.mark.parametrize("task", ["general", "econ", "code", "pdf", "vision"])
+def test_plans_respect_capabilities(router, tier, task):
+    mime = {"pdf": "application/pdf", "vision": "image/png"}.get(task)
+    chain = router.plan_candidate_chain(MESSAGES, tier=tier, task_type=task,
+                                        attachments=[P.AttachmentPart(mime, b"x")] if mime else None)
+    assert chain
+    for pid, model in chain:
+        assert P.resolve_effective_tier(tier, model) == (tier, False)
+        if tier == "kun":
+            assert not any(x in model.lower() for x in ("lite", "instant", "lightning", "gpt-oss"))
+    assert len(chain) == len(set(chain))
+
+
+@pytest.mark.parametrize("tier,selection", [
+    ("kun", "groq/openai/gpt-oss-120b"), ("kun", "gemini/gemini-3.5-flash-lite"),
+    ("alaz", "gemini/gemini-3.5-flash-lite"), ("kun", "nvidia"), ("kun", "mistral"),
+])
+def test_manual_selection_cannot_bypass_quality(router, tier, selection):
+    with pytest.raises(ValueError):
+        router.validate_model_override(tier, selection)
+    assert all(tier not in row.get("tiers", []) for row in router.list_available_models()
+               if row["id"] == selection)
+
+
+def test_unknown_model_cannot_claim_kun():
+    assert P.resolve_effective_tier("kun", "future-small-model")[1]
+
+
+def test_atomic_admission_and_reconciliation():
+    guard = DualAxisQuotaGuard({"p": QuotaLimits(5, 100, 6)})
+    with ThreadPoolExecutor(16) as pool:
+        accepted = list(pool.map(lambda _: guard.reserve("p", 20, now=1), range(64)))
+    tickets = [x for x in accepted if x is not None]
+    assert len(tickets) == 5
+    guard.reconcile("p", tickets[1], 70)
+    assert sum(x[1] for x in guard._minute_events["p"]) == 150
+    assert guard.reserve("p", 100, now=62)
+    guard.reconcile("p", tickets[0], 1)
+    assert not guard.can_consume("p", 1, now=123)[0]
+    assert guard.reserve("p", 1, now=90000)
+
+
+@pytest.mark.parametrize("pid,counts", [
+    ("gemini", {"promptTokenCount": 12, "candidatesTokenCount": 20, "thoughtsTokenCount": 5}),
+    ("groq", {"prompt_tokens": 12, "completion_tokens": 25, "completion_tokens_details": {"reasoning_tokens": 5}}),
+])
+def test_billing_counts_reasoning_once(monkeypatch, pid, counts):
+    monkeypatch.setenv("GOKBORU_USD_PER_MILLION", json.dumps({pid + "/m": {"input": 1, "output": 2}}))
+    result = usage_record(pid, "m", counts)
+    assert result["total_tokens"] == 37 and result["estimated_usd"] == pytest.approx(.000062)
+    assert usage_record(pid, "unknown", counts)["estimated_usd"] is None
+    assert usage_record(pid, "m", {})["estimated_usd"] is None
+    monkeypatch.setenv("GOKBORU_USD_PER_MILLION", "malformed")
+    assert usage_record(pid, "m", counts)["estimated_usd"] is None
+
+
+def _frame(obj):
+    return ("data: " + json.dumps(obj) + "\n\n").encode()
+
+
+def _answer(pid, text, reason=None):
+    if pid == "gemini":
+        return _frame({"candidates": [{"content": {"parts": [{"text": text}]}, "finishReason": reason}]})
+    return _frame({"choices": [{"delta": {"content": text}, "finish_reason": reason}]})
+
+
+@pytest.mark.parametrize("pid", ["gemini", "groq"])
+@pytest.mark.parametrize("fault", ["eof", "timeout", "truncated", "server_error", "malformed"])
+def test_interrupted_answer_never_spliced_or_marked_success(router, monkeypatch, pid, fault):
+    calls = []
+
+    def lines():
+        yield _answer(pid, "Yarım")
+        if fault == "timeout":
+            raise TimeoutError("fixture")
+        if fault == "truncated":
+            yield _answer(pid, "", "MAX_TOKENS" if pid == "gemini" else "length")
+        if fault == "server_error":
+            yield _frame({"error": {"message": "fixture"}})
+        if fault == "malformed":
+            yield b"data: {broken"
+
+    @contextmanager
+    def fake(url, **kwargs):
+        calls.append(url)
+        yield lines()
+
+    monkeypatch.setattr(P, "open_pooled_stream", fake)
+    events = []
+    with pytest.raises(P.ProviderError, match="kesildi"):
+        for item in router.stream_smart(MESSAGES, tier="alaz", model_override=pid):
+            events.append(item)
+    assert len(calls) == 1 and ("token", "Yarım") in events
+    assert not any(t in ("fallback", "route_meta") for t, _ in events)
+
+
+@pytest.mark.parametrize("tier,level", [("yalin", None), ("alaz", "MEDIUM"), ("kun", "HIGH")])
+def test_gemini_wire_levels_and_private_parts(router, monkeypatch, tier, level):
+    sent = []
+
+    @contextmanager
+    def fake(url, **kwargs):
+        sent.append(json.loads(kwargs["data"])["generationConfig"])
+        yield [_frame({"candidates": [{"content": {"parts": [{"thought": True, "text": "PRIVATE"}]}}]}),
+               _answer("gemini", "Yanıt", "STOP"),
+               _frame({"usageMetadata": {"promptTokenCount": 12, "candidatesTokenCount": 5,
+                                         "thoughtsTokenCount": 2, "totalTokenCount": 19}})]
+
+    monkeypatch.setattr(P, "open_pooled_stream", fake)
+    events = list(router.stream_smart(MESSAGES, tier=tier, model_override="gemini"))
+    assert sent[0].get("thinkingConfig", {}).get("thinkingLevel") == level
+    assert "PRIVATE" not in repr(events)
+    assert events[-1][1]["usage"]["total_tokens"] == 19
+    assert P.GLOBAL_QUOTA_GUARD._minute_events["gemini"][-1][1] == 19
+
+
+def test_split_private_tags_and_usage_trailer(router, monkeypatch):
+    @contextmanager
+    def fake(url, **kwargs):
+        yield [_answer("groq", fragment) for fragment in
+               ("<thi", "nk>PRI", "VATE</thin", "k>Son", "uç", "<think>x</think>!")] + [
+                 _frame({"choices": [], "usage": {"prompt_tokens": 9, "completion_tokens": 11}}),
+                 b"data: [DONE]"]
+
+    monkeypatch.setattr(P, "open_pooled_stream", fake)
+    events = list(router.stream_smart(MESSAGES, tier="alaz", model_override="groq"))
+    assert "".join(value for kind, value in events if kind == "token") == "Sonuç!"
+    assert "PRIVATE" not in repr(events)
+    assert events[-1][1]["usage"]["total_tokens"] == 20
+
+
+def test_long_kun_success_does_not_trip_breaker(router, monkeypatch):
+    clock = [1.0]
+    monkeypatch.setattr(P, "time", type("Clock", (), {"monotonic": lambda: clock[0]}))
+
+    def delayed(**kwargs):
+        assert kwargs["max_thought_sec"] >= 300
+        clock[0] += 270
+        yield "token", "Sonuç"
+
+    monkeypatch.setattr(router.gemini, "stream_chat", delayed)
+    for _ in range(3):
+        assert list(router.stream_smart(MESSAGES, tier="kun", model_override="gemini"))[-1][1]["provider"] == "gemini"
+
+
+def test_rate_limit_then_same_tier_alternative(router, monkeypatch):
+    @contextmanager
+    def fake(url, **kwargs):
+        if "googleapis" in url:
+            raise urllib.error.HTTPError(url, 429, "fixture", {}, None)
+        yield [_answer("openrouter", "Sonuç", "stop")]
+
+    monkeypatch.setattr(P, "open_pooled_stream", fake)
+    events = list(router.stream_smart(MESSAGES, tier="kun", model_override="gemini"))
+    assert sum(kind == "fallback" for kind, _ in events) == 1
+    meta = events[-1][1]
+    assert meta["resolved_tier"] == "kun" and meta["attempts"] == 2
+    assert len(P.GLOBAL_QUOTA_GUARD._day_events["gemini"]) == 1
+
+
+def test_two_threads_keep_route_receipts_separate(router, monkeypatch):
+    rendezvous = threading.Barrier(2)
+
+    def finish(pid):
+        list(router.stream_smart(MESSAGES, tier="alaz", model_override=pid))
+        rendezvous.wait(timeout=4)
+        return router.last_route_meta["provider"]
+
+    for pid in ("gemini", "groq"):
+        monkeypatch.setattr(router.providers[pid], "stream_chat", lambda **kw: iter([("token", "OK")]))
+    with ThreadPoolExecutor(2) as pool:
+        assert list(pool.map(finish, ["gemini", "groq"])) == ["gemini", "groq"]
+
+
+def test_capacity_mirrors_dispatch_and_no_key_multiplier():
+    from app.dynamic_quota import DynamicQuotaEngine
+    engine = DynamicQuotaEngine()
+    assert engine.compute_tier_capacity("kun", {"groq": 1, "nvidia": 1}) == 0
+    assert engine.compute_tier_capacity("kun", {"gemini": 1}) > 0
+    assert engine.compute_tier_capacity("kun", {"gemini": 1}) == engine.compute_tier_capacity("kun", {"gemini": 4})
+    assert engine._registered_premium_cap({}) == 0
+
+
+def test_cooling_keys_not_reused():
+    keys = P.ApiKeyPool("fixture")
+    keys.mark_rate_limited("fixture", 60)
+    assert not keys.iter_keys()
+
+
+def test_no_retry_without_reasoning_controls(router, monkeypatch):
+    attempts = []
+
+    @contextmanager
+    def reject(url, **kwargs):
+        attempts.append(json.loads(kwargs["data"]))
+        raise urllib.error.HTTPError(url, 400, "thinking", {}, None)
+        yield []
+
+    monkeypatch.setattr(P, "open_pooled_stream", reject)
+    router.providers = {"gemini": router.gemini}
+    with pytest.raises(P.ProviderError):
+        list(router.stream_smart(MESSAGES, tier="kun"))
+    assert len(attempts) == 1
+    assert attempts[0]["generationConfig"]["thinkingConfig"]["thinkingLevel"] == "HIGH"
+
+
+@pytest.mark.parametrize("offset", range(1, 24))
+def test_split_reasoning_frame_boundaries(offset):
+    text = "<think>private</think>ok"
+    stream = P._TaggedStream()
+    parts = list(stream.feed(text[:offset])) + list(stream.feed(text[offset:]))
+    assert "".join(content for private, content in parts if not private) == "ok"
+
+
+def test_blocked_explicit_selection_does_not_silently_change(router):
+    cb = P.GLOBAL_CIRCUIT_BREAKER
+    for _ in range(2):
+        cb.record_failure("gemini/gemini-3-flash-preview", "unavailable")
+    with pytest.raises(P.ProviderError):
+        list(router.stream_smart(MESSAGES, tier="alaz", model_override="gemini"))
+
+
+def test_every_provider_down_is_bounded(router, monkeypatch):
+    calls = []
+    def fail(**kwargs):
+        calls.append(kwargs["model"])
+        raise P.ProviderError("user-specific error must stay private", 503)
+
+    for provider in router.providers.values():
+        monkeypatch.setattr(provider, "stream_chat", fail)
+    events = []
+    with pytest.raises(P.ProviderError):
+        for item in router.stream_smart(MESSAGES, tier="kun"):
+            events.append(item)
+    assert 1 <= len(calls) <= 3
+    assert all(not P.resolve_effective_tier("kun", name)[1] for name in calls)
+    assert "user-specific" not in repr(events)
+
+
+@pytest.mark.parametrize("pid", ["gemini", "openrouter"])
+def test_deep_call_rejects_lite_provider_response(router, monkeypatch, pid):
+    @contextmanager
+    def wrong_model(url, **kwargs):
+        field = "modelVersion" if pid == "gemini" else "model"
+        yield [_frame({field: "gemini-3.5-flash-lite"}), _answer(pid, "wrong", "STOP" if pid == "gemini" else "stop")]
+    monkeypatch.setattr(P, "open_pooled_stream", wrong_model)
+    router.providers = {pid: router.providers[pid]}
+    events = []
+    with pytest.raises(P.ProviderError):
+        for ev in router.stream_smart(MESSAGES, tier="kun"):
+            events.append(ev)
+    assert not any(kind in ("token", "route_meta") for kind, _ in events)
+
+
+def test_kun_accepts_dated_revision_and_reports_it(router, monkeypatch):
+    @contextmanager
+    def revision(url, **kwargs):
+        yield [_frame({"modelVersion": "gemini-3-flash-preview-2026-01-01"}),
+               _answer("gemini", "ok", "STOP")]
+    monkeypatch.setattr(P, "open_pooled_stream", revision)
+    events = list(router.stream_smart(MESSAGES, tier="kun", model_override="gemini"))
+    assert events[-1][1]["usage"]["reported_model"] == "gemini-3-flash-preview-2026-01-01"

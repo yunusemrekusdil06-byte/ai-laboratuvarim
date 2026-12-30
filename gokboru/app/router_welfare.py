@@ -74,6 +74,8 @@ _MODEL_MAX_TIER: Dict[str, str] = {
     "gemini-helium": "kun",
     "qwen/qwen4-35b-a3b": "kun",
     "openai/gpt-oss-120b": "alaz",
+    "DeepSeek-V3-0324": "kun",
+    "deepseek/deepseek-v3-0324": "kun",
     "nvidia/nemotron-3.5-super-vl:free": "kun",
     "qwen/qwen3.8-27b": "alaz",
     "gemini-3.5-flash-lite": "yalin",
@@ -117,7 +119,8 @@ def compute_q_det(provider: str, model: str, tier: str = "alaz", task_type: str 
 def resolve_effective_tier(requested_tier: str, model: str) -> Tuple[str, bool]:
     """İstenen katman ile seçilen modelin karşılayabildiği gerçek katmanı dürüstçe döndürür."""
     req = requested_tier if requested_tier in _TIER_RANK else "alaz"
-    cap = _MODEL_MAX_TIER.get(model, req)
+    # Kün requires explicit capability approval, including for future aliases.
+    cap = _MODEL_MAX_TIER.get(model, "alaz")
     if _TIER_RANK[cap] < _TIER_RANK[req]:
         return cap, True
     return req, False

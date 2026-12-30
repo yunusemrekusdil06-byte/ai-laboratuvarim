@@ -15,6 +15,8 @@ import urllib.parse
 import urllib.request
 
 try:
+    from app.engine_usage import usage_record
+    from app.quota_guard import GROQ_MAX_TOTAL_TOKENS
     from app.http_client import open_pooled_stream
     from app.quota_guard import GLOBAL_CIRCUIT_BREAKER, GLOBAL_QUOTA_GUARD
     from app.router_welfare import (
@@ -23,6 +25,8 @@ try:
         resolve_effective_tier,
     )
 except ImportError:
+    from engine_usage import usage_record
+    from quota_guard import GROQ_MAX_TOTAL_TOKENS
     from http_client import open_pooled_stream  # type: ignore
     from quota_guard import GLOBAL_CIRCUIT_BREAKER, GLOBAL_QUOTA_GUARD  # type: ignore
     from router_welfare import (  # type: ignore
@@ -334,17 +338,14 @@ class ApiKeyPool:
             now = time.monotonic()
             n = len(self._keys)
             healthy: List[str] = []
-            cooling: List[str] = []
             for offset in range(n):
                 idx = (self._cursor + offset) % n
                 k = self._keys[idx]
                 if self._cooldown_until.get(k, 0.0) <= now:
                     healthy.append(k)
-                else:
-                    cooling.append(k)
             if healthy:
                 self._cursor = (self._cursor + 1) % n
-            return healthy + cooling
+            return healthy
 
     def mark_rate_limited(self, key: str, cooldown_sec: Optional[int] = None) -> None:
         if not key:
@@ -379,6 +380,31 @@ class ProviderError(RuntimeError):
         self.error_category = classify_http_error(status_code) if status_code else "genel hata" 
 
 
+class _TaggedStream:
+    """Separate private spans, including tags split across transport frames."""
+    def __init__(self):
+        self.buffer = ""
+        self.private = False
+
+    def feed(self, text):
+        self.buffer += text
+        while self.buffer:
+            tag = "</think>" if self.private else "<think>"
+            index = self.buffer.lower().find(tag)
+            if index < 0:
+                hold = next((n for n in range(len(tag)-1, 0, -1)
+                             if self.buffer.lower().endswith(tag[:n])), 0)
+                end = len(self.buffer) - hold
+                if end:
+                    yield self.private, self.buffer[:end]
+                self.buffer = self.buffer[end:]
+                return
+            if index:
+                yield self.private, self.buffer[:index]
+            self.buffer = self.buffer[index + len(tag):]
+            self.private = not self.private
+
+
 class BaseProvider:
     def __init__(
         self,
@@ -407,6 +433,23 @@ class BaseProvider:
         if self.custom_model in base:
             base = [self.custom_model] + [m for m in base if m != self.custom_model]
         return list(dict.fromkeys(base))
+
+    @staticmethod
+    def _check_reported_model(expected, reported, effort):
+        if not reported or effort != "high":
+            return
+        # Fail closed for deep calls. Allow provider namespaces and dated revisions.
+        actual = _model_identity(str(reported))
+        requested = _model_identity(expected)
+        if actual != requested and not re.fullmatch(re.escape(requested) + r"-[0-9-]+", actual):
+            raise ProviderError("Sağlayıcı beklenen modeli doğrulamadı.", 502)
+
+    def _reserve_request(self, messages, max_tokens):
+        estimate = estimate_prompt_tokens(messages, max_output_tokens=max_tokens)
+        ticket = GLOBAL_QUOTA_GUARD.reserve(self.provider_id, estimate)
+        if ticket is None:
+            raise ProviderError("Sağlayıcı kapasitesi doldu.", status_code=429)
+        return ticket
 
     def all_models(self) -> List[str]:
         models: List[str] = []
@@ -525,19 +568,16 @@ class GeminiProvider(BaseProvider):
 
         gen_cfg: Dict[str, Any] = {
             "temperature": float(temperature),
-            "maxOutputTokens": max(4096, min(65536, int(max_tokens))),
+            "maxOutputTokens": max(1, min(65536, int(max_tokens))),
         }
 
         m_low = model.lower()
         supports_think = ("gemma" not in m_low) and ("flash-lite" not in m_low)
         if supports_think and think_mode != "none":
-            if not enable_thinking:
-                gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
-            elif thinking_budget > 0:
-                gen_cfg["thinkingConfig"] = {
-                    "thinkingBudget": int(thinking_budget),
-                    "includeThoughts": True,
-                }
+            if m_low.startswith("gemini-3"):
+                gen_cfg["thinkingConfig"] = {"thinkingLevel": thinking_level.upper() if enable_thinking else "MINIMAL"}
+            else:
+                gen_cfg["thinkingConfig"] = {"thinkingBudget": int(thinking_budget) if enable_thinking else 0}
 
         payload: Dict[str, Any] = {
             "contents": contents,
@@ -569,11 +609,11 @@ class GeminiProvider(BaseProvider):
             raise ProviderError("Gemini API anahtarı tanımlı değil.", status_code=401)
 
         last_err: Optional[Exception] = None
-        for api_key in keys:
+        for api_key in keys[:2]:
             cand_urls = self._candidate_urls(api_key, model)
             for u_idx, url in enumerate(cand_urls):
                 switch_url = False
-                for t_mode in ("budget", "none"):
+                for t_mode in (("budget",) if enable_thinking else ("budget", "none")):
                     payload = self._build_payload(
                         messages=messages,
                         attachments=attachments,
@@ -597,8 +637,10 @@ class GeminiProvider(BaseProvider):
                         method="POST",
                     )
                     emitted_any_token = False
-                    thought_tokens = 0
-                    output_tokens = 0
+                    ticket = self._reserve_request(messages, max_tokens)
+                    counts = {}
+                    reported_model = None
+                    finished = False
                     thought_chars = 0
                     t_start = time.monotonic()
 
@@ -613,16 +655,23 @@ class GeminiProvider(BaseProvider):
                                     continue
                                 try:
                                     chunk = json.loads(data_str)
-                                except json.JSONDecodeError:
-                                    continue
-                                usage = chunk.get("usageMetadata") or {}
-                                if usage.get("thoughtsTokenCount"):
-                                    thought_tokens = int(usage["thoughtsTokenCount"])
-                                if usage.get("candidatesTokenCount"):
-                                    output_tokens = int(usage["candidatesTokenCount"])
+                                except json.JSONDecodeError as exc:
+                                    raise ProviderError("Geçersiz akış verisi.", 502) from exc
+                                if chunk.get("modelVersion"):
+                                    reported_model = chunk["modelVersion"]
+                                    self._check_reported_model(model, reported_model, reasoning_effort)
+                                if chunk.get("error"):
+                                    raise ProviderError("Akış hatası.", 502)
+                                if isinstance(chunk.get("usageMetadata"), dict):
+                                    counts.update(chunk["usageMetadata"])
                                 candidates = chunk.get("candidates") or []
                                 if not candidates:
                                     continue
+                                reason = candidates[0].get("finishReason")
+                                if reason:
+                                    if reason != "STOP":
+                                        raise ProviderError("Yanıt tamamlanmadı.", 502)
+                                    finished = True
                                 parts = (candidates[0].get("content") or {}).get("parts") or []
                                 for part in parts:
                                     txt = str(part.get("text") or "")
@@ -630,16 +679,22 @@ class GeminiProvider(BaseProvider):
                                         continue
                                     if part.get("thought"):
                                         thought_chars += len(txt)
+                                        if max_thought_chars and thought_chars > max_thought_chars:
+                                            raise ProviderError("Analiz uzunluk sınırı aşıldı.", 499)
                                         if not emitted_any_token and max_thought_sec > 0 and (time.monotonic() - t_start) > max_thought_sec:
                                             raise ProviderError(f"Gemini ({model}) düşünme sınırını aştı.", status_code=499)
                                         if enable_thinking:
-                                            yield ("thought", txt)
+                                            yield ("thought", None)
                                     else:
                                         emitted_any_token = True
                                         yield ("token", txt)
                         if emitted_any_token:
-                            if thought_tokens or output_tokens:
-                                yield ("usage", {"thought_tokens": thought_tokens, "output_tokens": output_tokens})
+                            if not finished:
+                                raise ProviderError("Akış sonu doğrulanamadı.", 502)
+                            stats = usage_record(self.provider_id, model, counts)
+                            stats["reported_model"] = reported_model
+                            GLOBAL_QUOTA_GUARD.reconcile(self.provider_id, ticket, stats["total_tokens"])
+                            yield ("usage", stats)
                             return
                         raise ProviderError(f"Gemini ({model}) boş yanıt döndürdü.", status_code=204)
                     except urllib.error.HTTPError as exc:
@@ -648,7 +703,7 @@ class GeminiProvider(BaseProvider):
                             err_body = exc.read().decode("utf-8", errors="ignore")[:300]
                         except Exception:
                             pass
-                        if exc.code == 400 and "thinking" in err_body.lower() and t_mode != "none":
+                        if not emitted_any_token and exc.code == 400 and "thinking" in err_body.lower() and t_mode != "none":
                             continue
                         if exc.code in (401, 403, 404) and u_idx + 1 < len(cand_urls) and not emitted_any_token:
                             last_err = ProviderError(f"Gemini HTTP {exc.code}: {err_body}", exc.code)
@@ -665,12 +720,12 @@ class GeminiProvider(BaseProvider):
                     except Exception as exc:
                         last_err = exc
                         if emitted_any_token:
-                            return
+                            raise
                         break
                 if not switch_url:
                     break
 
-        raise ProviderError(f"Gemini başarısız: {last_err}")
+        raise ProviderError("Gemini yanıt veremedi.", getattr(last_err, "status_code", 0))
 
 
 class OpenAICompatibleProvider(BaseProvider):
@@ -752,7 +807,10 @@ class OpenAICompatibleProvider(BaseProvider):
 
         keys = self.key_pool.iter_keys() if self.key_pool.enabled else [""]
         clean_msgs = self._prepare_messages(messages, attachments)
-        effective_max_tokens = max(2048, min(self.max_tokens_cap, int(max_tokens)))
+        effective_max_tokens = max(1, min(self.max_tokens_cap, int(max_tokens)))
+        if self.provider_id == "groq":
+            input_estimate = max(1, sum(len(str(m.get("content") or "")) for m in messages) // 3)
+            effective_max_tokens = min(effective_max_tokens, max(1, GROQ_MAX_TOTAL_TOKENS - input_estimate))
 
         base_payload: Dict[str, Any] = {
             "model": model,
@@ -773,8 +831,8 @@ class OpenAICompatibleProvider(BaseProvider):
         endpoint = self.base_url if self.base_url.endswith("/chat/completions") else f"{self.base_url}/chat/completions"
         last_err: Optional[Exception] = None
 
-        for api_key in keys:
-            for strip_extras in (False, True):
+        for api_key in keys[:2]:
+            for strip_extras in ((False,) if enable_thinking else (False, True)):
                 if strip_extras and not extra_opts:
                     break
                 payload = dict(base_payload)
@@ -792,9 +850,11 @@ class OpenAICompatibleProvider(BaseProvider):
 
                 req = urllib.request.Request(endpoint, data=body_bytes, headers=headers, method="POST")
                 emitted_any_token = False
-                in_think_tag = False
-                thought_tokens = 0
-                output_tokens = 0
+                ticket = self._reserve_request(messages, effective_max_tokens)
+                tagged = _TaggedStream()
+                counts = {}
+                reported_model = None
+                finished = False
                 thought_buf_len = 0
                 recent_thought_tail = ""
                 t_start = time.monotonic()
@@ -806,24 +866,32 @@ class OpenAICompatibleProvider(BaseProvider):
                             if not line.startswith("data:"):
                                 continue
                             data_str = line[5:].strip()
-                            if not data_str or data_str == "[DONE]":
+                            if not data_str:
+                                continue
+                            if data_str == "[DONE]":
+                                finished = True
                                 break
                             try:
                                 chunk = json.loads(data_str)
-                            except json.JSONDecodeError:
-                                continue
+                            except json.JSONDecodeError as exc:
+                                raise ProviderError("Geçersiz akış verisi.", 502) from exc
 
-                            usage = chunk.get("usage") or {}
-                            if usage:
-                                comp_det = usage.get("completion_tokens_details") or {}
-                                if comp_det.get("reasoning_tokens"):
-                                    thought_tokens = int(comp_det["reasoning_tokens"])
-                                if usage.get("completion_tokens"):
-                                    output_tokens = int(usage["completion_tokens"])
-
+                            if chunk.get("model"):
+                                reported_model = chunk["model"]
+                                self._check_reported_model(model, reported_model, reasoning_effort)
+                            if chunk.get("error"):
+                                raise ProviderError("Akış hatası.", 502)
+                            usage = chunk.get("usage") or (chunk.get("x_groq") or {}).get("usage")
+                            if isinstance(usage, dict):
+                                counts.update(usage)
                             choices = chunk.get("choices") or []
                             if not choices:
                                 continue
+                            reason = choices[0].get("finish_reason")
+                            if reason:
+                                if reason != "stop":
+                                    raise ProviderError("Yanıt tamamlanmadı.", 502)
+                                finished = True
                             delta = choices[0].get("delta") or {}
 
                             reasoning = delta.get("reasoning_content") or delta.get("reasoning") or ""
@@ -841,41 +909,33 @@ class OpenAICompatibleProvider(BaseProvider):
                                     if max_thought_sec > 0 and (time.monotonic() - t_start) > max_thought_sec:
                                         raise ProviderError(f"{model} düşünme süre sınırını ({max_thought_sec}s) aştı.", status_code=499)
                                 if enable_thinking:
-                                    yield ("thought", r_str)
+                                    yield ("thought", None)
 
                             content = str(delta.get("content") or "")
                             if not content:
                                 continue
 
-                            if "<think>" in content:
-                                in_think_tag = True
-                                before, after = content.split("<think>", 1)
-                                if before:
-                                    emitted_any_token = True
-                                    yield ("token", before)
-                                content = after
-                            if in_think_tag:
-                                if "</think>" in content:
-                                    th, rest = content.split("</think>", 1)
-                                    if th and enable_thinking:
-                                        yield ("thought", th)
-                                    in_think_tag = False
-                                    if rest:
-                                        emitted_any_token = True
-                                        yield ("token", rest)
-                                else:
-                                    thought_buf_len += len(content)
-                                    if not emitted_any_token and max_thought_sec > 0 and (time.monotonic() - t_start) > max_thought_sec:
-                                        raise ProviderError(f"{model} <think> süre sınırını aştı.", status_code=499)
+                            for private, fragment in tagged.feed(content):
+                                if private:
+                                    thought_buf_len += len(fragment)
+                                    if ((max_thought_chars and thought_buf_len > max_thought_chars)
+                                            or (max_thought_sec and time.monotonic() - t_start > max_thought_sec)):
+                                        raise ProviderError("Analiz sınırı aşıldı.", 499)
                                     if enable_thinking:
-                                        yield ("thought", content)
-                            else:
-                                emitted_any_token = True
-                                yield ("token", content)
-
+                                        yield ("thought", None)
+                                else:
+                                    emitted_any_token = True
+                                    yield ("token", fragment)
+                    if not finished or tagged.private:
+                        raise ProviderError("Akış sonu doğrulanamadı.", 502)
+                    if tagged.buffer:
+                        emitted_any_token = True
+                        yield ("token", tagged.buffer)
                     if emitted_any_token:
-                        if thought_tokens or output_tokens:
-                            yield ("usage", {"thought_tokens": thought_tokens, "output_tokens": output_tokens})
+                        stats = usage_record(self.provider_id, model, counts)
+                        stats["reported_model"] = reported_model
+                        GLOBAL_QUOTA_GUARD.reconcile(self.provider_id, ticket, stats["total_tokens"])
+                        yield ("usage", stats)
                         return
                     raise ProviderError(f"{self.display_name} ({model}) boş yanıt döndürdü.", status_code=204)
                 except urllib.error.HTTPError as exc:
@@ -898,10 +958,10 @@ class OpenAICompatibleProvider(BaseProvider):
                 except Exception as exc:
                     last_err = exc
                     if emitted_any_token:
-                        return
+                        raise
                     break
 
-        raise ProviderError(f"{self.display_name} başarısız: {last_err}")
+        raise ProviderError("Sağlayıcı yanıt veremedi.", getattr(last_err, "status_code", 0))
 
 
 class ModelRouter:
@@ -1083,8 +1143,23 @@ class ModelRouter:
         configured_chains = _provider_model_chains(self.config)
         for pid, provider in self.providers.items():
             provider.tier_models = configured_chains[pid]
-        self.last_skipped_candidates: List[Dict[str, Any]] = []
-        self.last_route_meta: Dict[str, Any] = {}
+        self._route_local = threading.local()
+
+    @property
+    def last_route_meta(self):
+        return getattr(self._route_local, "meta", {})
+
+    @last_route_meta.setter
+    def last_route_meta(self, value):
+        self._route_local.meta = value
+
+    @property
+    def last_skipped_candidates(self):
+        return getattr(self._route_local, "skipped", [])
+
+    @last_skipped_candidates.setter
+    def last_skipped_candidates(self, value):
+        self._route_local.skipped = value
 
     @property
     def tavily_api_key(self) -> str:
@@ -1149,6 +1224,8 @@ class ModelRouter:
                 pid, m_name = str(pair[0]).strip().lower(), str(pair[1]).strip()
                 prov = self.providers.get(pid)
                 if not prov or not prov.enabled:
+                    continue
+                if resolve_effective_tier(tid, m_name)[1]:
                     continue
                 key = f"{pid}/{m_name}"
                 if key in seen:
@@ -1241,7 +1318,8 @@ class ModelRouter:
         pool = _tier_pool(self.get_tier_cfg(tier))
         prov = self.providers.get(pid)
         if not prov or not prov.enabled or not any(
-            p == pid and (model is None or m == model) for p, m in pool
+            p == pid and (model is None or m == model) and not resolve_effective_tier(tier, m)[1]
+            for p, m in pool
         ):
             raise ValueError("Seçilen model bu katman için yetkili veya kullanılabilir değil.")
         return parsed
@@ -1292,6 +1370,8 @@ class ModelRouter:
         chain: List[Tuple[str, str]] = []
         for pid, model in configured_pairs:
             prov = self.providers.get(pid)
+            if resolve_effective_tier(resolved_tier, model)[1]:
+                continue
             if (pid, model) not in pool or (groq_tpm_skip and pid == "groq"):
                 continue
             if not prov or not prov.enabled:
@@ -1346,8 +1426,8 @@ class ModelRouter:
         reasoning_effort = str(t_cfg.get("reasoning_effort") or "medium")
         enable_thinking = bool(t_cfg.get("enable_thinking", resolved_tier in ("alaz", "kun")))
         http_timeout_sec = int(t_cfg.get("http_timeout_sec") or 30)
-        max_thought_sec = int(t_cfg.get("max_thought_sec") or 20)
-        max_thought_chars = int(t_cfg.get("max_thought_chars") or 8000)
+        max_thought_sec = int(t_cfg.get("max_thought_sec", 20))
+        max_thought_chars = int(t_cfg.get("max_thought_chars", 8000))
 
         chain = self.plan_candidate_chain(
             messages=messages,
@@ -1359,7 +1439,7 @@ class ModelRouter:
             task_type=task_type,
         )
         if not chain:
-            raise RuntimeError("Aktif yapay zekâ sağlayıcısı bulunamadı. Lütfen .env anahtarlarını kontrol edin.")
+            raise ProviderError("Seçilen katmana uygun etkin model bulunamadı. Katman değiştirilmedi.", 503)
 
         est_tokens = estimate_prompt_tokens(messages, max_output_tokens=max_tokens)
         welfare_ranked, welfare_skipped = rank_candidates_by_welfare(
@@ -1374,6 +1454,8 @@ class ModelRouter:
         eligible = {(c.provider, c.model) for c in welfare_ranked}
         authorized = set(chain)
         if model_override and model_override.strip().lower() != "auto":
+            if chain[0] not in eligible:
+                raise ProviderError(FRIENDLY_BUSY_MESSAGE, status_code=503)
             chain = [pair for pair in chain if pair in eligible]
         else:
             chain = [(c.provider, c.model) for c in welfare_ranked
@@ -1381,6 +1463,12 @@ class ModelRouter:
         if not chain:
             raise ProviderError(FRIENDLY_BUSY_MESSAGE, status_code=503)
 
+        # Bound failover fan-out. Keep the capability check independent of ranking.
+        chain = [pair for pair in dict.fromkeys(chain)
+                 if not resolve_effective_tier(resolved_tier, pair[1])[1]]
+        if not chain:
+            raise ProviderError(FRIENDLY_BUSY_MESSAGE, status_code=503)
+        chain = chain[:{"yalin": 2, "alaz": 3, "kun": 3}[resolved_tier]]
         primary_pair = f"{chain[0][0]}/{chain[0][1]}"
         skipped_snapshot = list(self.last_skipped_candidates) + list(welfare_skipped)
         errors: List[str] = []
@@ -1388,10 +1476,11 @@ class ModelRouter:
             prov = self.providers[pid]
             fallback_used = idx > 0
             if fallback_used:
-                yield ("fallback", f"Yedek motora geçildi: {pretty_model_label(model_name)} (birincil hata: {errors[-1][:120]})")
+                yield ("fallback", "Aynı katmanda yedek model deneniyor.")
             yield ("model", f"{pid}/{model_name}")
 
             emitted_token = False
+            usage = {}
             cb_key = f"{pid}/{model_name}"
             t_req = time.monotonic()
             first_token_ttft: Optional[float] = None
@@ -1411,14 +1500,19 @@ class ModelRouter:
                     max_thought_sec=max_thought_sec,
                     max_thought_chars=max_thought_chars,
                 ):
+                    if ev == "usage" and isinstance(val, dict):
+                        usage = dict(val)
                     if ev == "token":
+                        if not val:
+                            continue
                         if not emitted_token:
                             first_token_ttft = time.monotonic() - t_req
                         emitted_token = True
-                    yield (ev, val)
+                    yield (ev, None if ev == "thought" else val)
                 if emitted_token:
-                    GLOBAL_QUOTA_GUARD.record_usage(pid, est_tokens)
-                    GLOBAL_CIRCUIT_BREAKER.record_success(cb_key, ttft_sec=first_token_ttft)
+                    GLOBAL_CIRCUIT_BREAKER.record_success(
+                        cb_key, ttft_sec=first_token_ttft if resolved_tier == "yalin" else None
+                    )
                     eff_tier, tier_downgraded = resolve_effective_tier(resolved_tier, model_name)
                     wc = welfare_by_pair.get(cb_key)
                     route_info = {
@@ -1433,6 +1527,8 @@ class ModelRouter:
                         "shadow_price": wc.shadow_price if wc else None,
                         "task_type": task_type,
                         "primary_candidate": primary_pair,
+                        "usage": usage,
+                        "attempts": idx + 1,
                         "fallback_used": fallback_used,
                         "skipped": skipped_snapshot,
                         "failed_candidates": list(errors),
@@ -1443,11 +1539,11 @@ class ModelRouter:
                 raise ProviderError("Boş yanıt", status_code=503)
             except Exception as exc:
                 st_code = getattr(exc, "status_code", 0)
-                GLOBAL_CIRCUIT_BREAKER.record_failure(cb_key, str(exc))
+                GLOBAL_CIRCUIT_BREAKER.record_failure(cb_key, f"http_{st_code}")
                 if st_code in (401, 403, 404):
                     # Hard 401/403/404 -> anında OPEN devre kesici (ikinci çağrıda 0ms atla)
                     GLOBAL_CIRCUIT_BREAKER.record_failure(cb_key, f"hard_http_{st_code}")
-                errors.append(f"{pid}/{model_name}: {exc}")
+                errors.append(f"{pid}/{model_name}: HTTP {st_code}")
                 if emitted_token:
                     raise ProviderError("Yanıt akışı kesildi.", status_code=503) from exc
                 continue
@@ -1461,7 +1557,6 @@ class ModelRouter:
         if not GLOBAL_CIRCUIT_BREAKER.allow_request(key)[0] or not GLOBAL_QUOTA_GUARD.can_consume(pid, tokens)[0]:
             return ""
         text = self.providers[pid].complete_chat(model=model, **kwargs)
-        GLOBAL_QUOTA_GUARD.record_usage(pid, tokens)
         return text
 
     def complete_second_opinion(
@@ -1476,6 +1571,8 @@ class ModelRouter:
             if not prov or not prov.enabled:
                 continue
             for model_name in prov.get_models_for_tier("kun")[:2]:
+                if resolve_effective_tier("kun", model_name)[1]:
+                    continue
                 try:
                     txt = self._aux(pid, model_name, messages=messages, temperature=temperature, max_tokens=2048)
                     if txt:

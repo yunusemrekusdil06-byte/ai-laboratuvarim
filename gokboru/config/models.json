@@ -30,7 +30,7 @@
     "yalin": {
       "id": "yalin",
       "label": "Gökbörü Yalın",
-      "subtitle": "Hızlı & net (1-3 sn)",
+      "subtitle": "Hızlı ve öz yanıt",
       "default_mode": "fast",
       "max_output_tokens": 4096,
       "thinking_budget": 0,
@@ -102,7 +102,7 @@
     "alaz": {
       "id": "alaz",
       "label": "Gökbörü Alaz",
-      "subtitle": "Dengeli uzman analiz (5-20 sn)",
+      "subtitle": "Dengeli uzman analizi",
       "default_mode": "fast",
       "max_output_tokens": 16384,
       "thinking_budget": 1536,
@@ -169,15 +169,15 @@
     "kun": {
       "id": "kun",
       "label": "Gökbörü Kün",
-      "subtitle": "Üst düzey uzun muhakeme (30-120 sn)",
+      "subtitle": "Derin analiz ve senaryo karşılaştırması",
       "default_mode": "deep",
       "max_output_tokens": 32768,
       "thinking_budget": 8192,
       "thinking_level": "HIGH",
       "reasoning_effort": "high",
       "enable_thinking": true,
-      "http_timeout_sec": 90,
-      "max_thought_sec": 75,
+      "http_timeout_sec": 310,
+      "max_thought_sec": 300,
       "max_thought_chars": 28000,
       "provider_order": [
         "groq",

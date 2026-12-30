@@ -1,0 +1,36 @@
+# Paket 14 · Katmanlar, istek güvenilirliği ve canlı ilerleme
+
+30 Aralık 2026 · ENGINE-F08-14 · dexter · D12 F08, F09, F10. Kod tabanı f906423, önceki ortak kayıt 482d5d1. D5 ve D6 korunuyor. Bu kayıt canlı model kabulü, bağımsız inceleme veya yayın kararı değildir.
+
+## 14-A · Motor ve kullanım
+
+| Katman | Çalışma ilkesi | Denetim |
+| --- | --- | --- |
+| Yalın | Önce sonuç, kısa destek | Düşük çaba, en çok iki model adayı |
+| Alaz | Gerekçe, varsayım, önemli alternatif ve sayı kontrolü | Orta çaba, en çok üç aday |
+| Kün | Kısıtlar, karşı örnek, senaryolar, kanıt ve belirsizlik | Yalnız açıkça uygun görülen modeller, yüksek çaba, en çok üç aday |
+
+- Yapılandırma envanteri korunur. Kün isteğinde en fazla Alaz düzeyinde sınıflandırılan GPT-OSS 120B, Flash-Lite ve tanınmayan modeller çağrı öncesi elenir. Mevcut izinli Kün seçenekleri görev ve sağlayıcıya bağlıdır. Yalnız Groq bulunan ortamda Kün kullanılamaz. Manuel model, görev zinciri, sıralama ve son gönderim kontrol edilir. Açık seçim kota nedeniyle elenirse başkasına sessizce geçilmez.
+- Gemini 3 için seviye gönderilir. Derinlik ayarını reddeden sağlayıcıda bu ayar kaldırılarak tekrar yapılmaz. Kün sırasında sağlayıcının bildirdiği farklı model reddedilir. Bildirilmeyen model sürümü bağımsız doğrulanmış sayılmaz. Aynı model iki katmanda farklı çaba ayarıyla kullanılabilir.
+- Kün’de 300 saniye analiz sınırı ve 310 saniye okuma zaman aşımı var. Bunlar her isteğin toplam süresi için garanti değildir. Yapay bekleme yok. Başarılı Alaz ve Kün yanıtları sekiz saniyeyi aştığı için arızalı sayılmaz. Sanal saat ile üç ardışık 270 saniyelik Kün yanıtı denendi.
+- İki akış adaptöründe eksik son işareti, süre aşımı, bozuk çerçeve, kota ve çıktı sınırı denetlendi. Parça geldikten sonra kesintide ikinci modelin metni eklenmez. Veritabanındaki taslak kesildi veya başarısız olarak kapanır. Başarısız girişim hemen tekrarlanabilir. Aynı başarılı mesaj tekrar engeline tabidir.
+- Dakikalık ve günlük sağlayıcı hakkı her HTTP girişiminden önce aynı kilit altında ayrılır. Bildirilen toplamla dakika hesabı düzeltilir. Başarısız çağrılar da sağlayıcının kapasitesini harcayabilir. Çıktı üretmeyen istekte kullanıcının hakkı iade edilir. Beklemedeki anahtarlar sıraya alınmaz. Kapasite hesabında aynı sağlayıcıdaki anahtarlar günlük hakkı çoğaltmaz.
+- Model bazlı tahmini dolar tutarı için GOKBORU_USD_PER_MILLION değişkeni sağlayıcı/model kimliğini input ve output birim fiyatlarıyla eşler. Fiyat veya ölçüm eksikse tutar bilinmiyor olarak kalır. Gemini düşünme sayısı ayrıca eklenir. OpenAI uyumlu toplam çıktının içindeki düşünme sayısı tekrar eklenmez. Fiyatlar bu çalışmada yapılandırılmadı. Yan çağrılar, önbellek indirimleri, eksik kullanım bildirimleri ve hatalı çağrı ücretleri dahil gerçek fatura doğrulanmadı. Sayaçlar süreç içindedir. Sunucu yeniden başlatma ve çoklu süreçte kalıcı bütçe garantisi yok.
+
+## 14-B · Tek satır
+
+Gerçek olaylar konu hazırlama, araç seçimi, hafıza, kaynaklar, sağlayıcı etkinliği, yedek adayı ve yanıt yazımını bildirir. Gecikme göstergesi ayrıdır. Kalp atışı yorumları yeni iş gibi gösterilmez. Sınırlı Türkçe konu sözlüğü en çok iki etiketi seçer. Özel isim veya mesajın tamamı etikete kopyalanmaz. Eşleşme yoksa genel ifade kullanılır. Ham muhakeme alanları akışa, yeni mesaj kaydına veya arayüze yazılmaz. Geçmişte kayıtlı metin silinmedi. Yeni durum sinyali yoksa ekranda sahte adımlar üretilmez. Misafir Alaz hakkını kullanabilir, kota güncellemesi seçimi zorla değiştirmez.
+
+## Kanıtlar ve açık kabul
+
+- Hedefli testler 112 geçti, ayrıca 30 alt deneme. Yalıtılmış HTTP akışı, FastAPI TestClient, geçici SQLite, JSON/SSE, 15 katman-görev eşleşmesi, 64 istekli yarış, eksik akış, anahtar bekleme, maliyet ve kullanıcı hakkı denendi. Harici sağlayıcı yanıtları kontrollü test verisidir.
+- python tests/contracts/test_engine14_ui.py ile Chromium üzerinde 1536×864, 768×1024, 390×844 ve 320×640, iki tema, 8/8. Akış parçaları gerçek tarayıcıya yerel ReadableStream ile verildi. Misafir Alaz, kota kilidi, tek satır, kapanış ve gizlilik kontrol edildi. Ana ekran geniş regresyonu 8/8. İlk paralel koşuda bir koyu masaüstü yeniden adlandırma kontrolü bekleyen istek sayısında durdu. Koyu seri aynı kodla ayrı çalıştırılınca geçti. Bu kesintinin nedeni doğrulanmadı.
+- scripts/verify_live_models.py --dry-run bağlı anahtar bulamadı. scripts/verify_engine14.py ağsız denemesi üç yapılandırmayı seçti. Ayrı GEMINI deneme anahtarı olmadan canlı mod çağrı yapmadan durdu. Canlı dış servis, gerçek gecikme, maliyet ve uzman değerlendirmesi açık.
+- Sonraki kabul için ayrı ortam ve onaylı bütçe ile GOKBORU_TEST_GEMINI_API_KEY üzerinden python scripts/verify_engine14.py --live kullanılabilir. Bu sınırlı prova yalnız Gemini içindir. Sonraki aşamada etkin diğer sağlayıcılar da ayrı sınanmalıdır. Anahtar ve ham yanıtlar depoya yazılmaz.
+- Ortak iktisat sorusunun beklenen sonucu %10 gelir ve %20 fiyat artışında yaklaşık −%8,33 reel değişim, %8 fiyat artışında +%1,85. Yalın’da doğru kısa sonuç, Alaz’da basit farkın neden farklı olduğu, Kün’de ayrıca kişisel sepet varsayımı ve duyarlılık incelenmeli. Gerçek ürün kabulü için başka sorularla da kör değerlendirme gerekir.
+
+## Kesinti sonrası doğrulama
+
+İlk tam testte Faz 48 planlama hatası deneyi ikinci olayda taslağı hâlâ açık gördü. İlk ilerleme etiketi kayıt bildirimi ile birlikte üretiliyor ve HTTP katmanı bunu durum olayına çeviriyor. Böylece ilk kayıttan sonra planlama öncesine yeni bir duraklama eklenmiyor. Faz 46–50 ve Paket 14 testleri birlikte 86/86 geçti.
+
+Ortak hafıza kayıt sırasında D13 kararıyla cef6db1 sürümüne ilerledi. Bu görev f906423 inceleme tabanında, 6.1.0 yapılandırmasında sınandı. D13 kapsamındaki dbdb372 model filosu ayrı daldadır. Bu çalışmadaki eski yapılandırma yeni filonun üzerine yazılmamalı. Birleştirme ve yeni filoyla canlı kabul yapılmadı.

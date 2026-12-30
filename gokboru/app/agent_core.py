@@ -7,6 +7,7 @@ Dosya: gokboru/app/agent_core.py
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
@@ -18,6 +19,7 @@ from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 try:
     from app.chart_studio import ChartStudio
+    from app.engine_progress import progress_topic, analysis_instruction
     from app.chat_lock import get_chat_thread_lock
     from app.db import DEFAULT_PROFILE_ID, DatabaseManager, VALID_MEMORY_CATEGORIES
     from app.decision_gate import GeminiDecisionGate
@@ -57,6 +59,7 @@ try:
     from app.web_search import search_web_multi
 except ImportError:
     from chart_studio import ChartStudio
+    from engine_progress import progress_topic, analysis_instruction
     from chat_lock import get_chat_thread_lock  # type: ignore
     from db import DEFAULT_PROFILE_ID, DatabaseManager, VALID_MEMORY_CATEGORIES
     from decision_gate import GeminiDecisionGate
@@ -235,12 +238,17 @@ _RECENT_SUBMISSIONS: Dict[Tuple[int, str], float] = {}
 _DEDUP_WINDOW_SEC = 6.0
 
 
+def _submission_key(chat_id: int, message: str) -> Tuple[int, str]:
+    normalized = " ".join(message.split())
+    return int(chat_id), hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
 def _register_or_reject_duplicate(chat_id: int, user_message: str) -> bool:
     """Yeni istekse True, son 6 saniyede aynı sohbete gelen mükerrer istekse False döndürür."""
     norm = re.sub(r"\s+", " ", (user_message or "").strip())
     if not norm:
         return True
-    key = (int(chat_id), norm[:400])
+    key = _submission_key(chat_id, norm)
     now_m = time.monotonic()
     with _DEDUP_LOCK:
         # Eski kayıtları temizle
@@ -1466,6 +1474,10 @@ class GokboruAgent:
                 raise
             finally:
                 did = draft_state.get("draft_id")
+                if draft_state.get("admitted") and not draft_state.get("finalized"):
+                    # Still inside the per-chat lock. A failed turn may be retried immediately.
+                    with _DEDUP_LOCK:
+                        _RECENT_SUBMISSIONS.pop(_submission_key(chat_id, user_message), None)
                 if did is not None and not draft_state.get("finalized"):
                     partial_txt = "".join(draft_state.get("tokens") or []).strip()
                     err_summary = str(draft_state.get("error") or "").strip()
@@ -1516,6 +1528,8 @@ class GokboruAgent:
             yield ("error", "Aynı mesaj zaten işleniyor; çift gönderim engellendi.")
             return
 
+        if _draft_state is not None:
+            _draft_state["admitted"] = True
         active_nb_id = notebook_id if notebook_id is not None else chat_row.get("notebook_id")
         profile_meta = self.db.get_profile_meta(profile_id)
         is_admin = bool(profile_meta.get("is_admin"))
@@ -1543,8 +1557,13 @@ class GokboruAgent:
         )
         if _draft_state is not None:
             _draft_state["draft_id"] = draft_msg_id
-        yield ("user_saved", {"user_message_id": user_msg_id, "assistant_draft_id": draft_msg_id})
 
+        topic = progress_topic(clean_msg)
+        topic_title = topic.replace("i", "İ", 1) if topic.startswith("i") else topic.capitalize()
+        tier_short = {"yalin": "Yalın", "alaz": "Alaz", "kun": "Kün"}[active_tier]
+        # Keep planning atomic after the initial receipt, even on a planning error.
+        yield ("user_saved", {"user_message_id": user_msg_id, "assistant_draft_id": draft_msg_id,
+                              "progress_label": f"{tier_short} · {topic} için bağlam hazırlanıyor"})
         existing_title = str(chat_row.get("title") or "").strip()
         raw_prefix = re.sub(r"\s+", " ", clean_msg).strip()[:28].lower()
         looks_like_raw_cut = bool(raw_prefix and existing_title.lower().startswith(raw_prefix[:18]))
@@ -1573,7 +1592,6 @@ class GokboruAgent:
         if _draft_state is not None:
             _draft_state["planning"] = False
 
-        tier_short = {"yalin": "Yalın", "alaz": "Alaz", "kun": "Kün"}.get(active_tier, "Alaz")
 
         _engine_leak_re = re.compile(
             r"(?:nemotron|qwen|nvidia|groq|openrouter|gemini\s*decision|gemini[\s\-/]|"
@@ -1603,8 +1621,7 @@ class GokboruAgent:
                 steps_log.append(item)
             return ("step", item)
 
-        yield ("status", {"tool": "think", "label": "İstek analiz ediliyor..."})
-        yield _mk_step("gate", "İstek analiz ediliyor")
+        yield _mk_step("gate", f"{topic_title} için işlem planı hazır")
 
         doc_context = ""
         attachments: List[AttachmentPart] = []
@@ -1957,7 +1974,9 @@ class GokboruAgent:
             now=now,
         )
 
+        system_prompt += "\n\n" + analysis_instruction(active_tier)
         history_msgs = _trim_history_for_budget(prev_msgs, max_tokens=token_budget)
+        yield _mk_step("context", f"{tier_short} · {topic} için bağlam hazır")
         llm_messages: List[Dict[str, str]] = (
             [{"role": "system", "content": system_prompt}]
             + history_msgs
@@ -1966,7 +1985,7 @@ class GokboruAgent:
 
         model_used = ""
         full_reply_parts: List[str] = []
-        full_thought_parts: List[str] = []
+        model_calls: List[Dict[str, Any]] = []
         ttft_sec: Optional[float] = None
         usage_stats: Dict[str, int] = {"thought_tokens": 0, "output_tokens": 0}
         t_llm = time.perf_counter()
@@ -1980,8 +1999,16 @@ class GokboruAgent:
         stream_attachments = None if (chart_rendered and not doc_context) else attachments
 
         live_filter = LiveToolCallFilter(active=True)
-        thought_filter = LiveToolCallFilter(active=True)
-        thought_started = False
+        last_signal = None
+
+        def analysis_signal():
+            # Use only timing of provider activity. Never store the underlying trace.
+            nonlocal last_signal
+            elapsed = int(time.perf_counter() - t_llm)
+            if last_signal is not None and elapsed - last_signal < 5:
+                return None
+            last_signal = elapsed
+            return _mk_step("analysis", f"{tier_short} · {topic} için analiz sürüyor")
 
         if clean_mode == "council":
             used_tools.append("council")
@@ -2001,18 +2028,15 @@ class GokboruAgent:
             ):
                 if ev == "route_meta":
                     route_info = dict(val)
+                    model_calls.append(route_info)
                 elif ev == "model":
                     model_used = str(val)
                     primary_prov = model_used.split("/")[0]
                     yield ("status", {"tool": "council", "label": "Düşünüyor..."})
                 elif ev == "thought":
-                    safe_th = redact_stream_text(thought_filter.feed(str(val)))
-                    if safe_th:
-                        if not thought_started:
-                            thought_started = True
-                            yield _mk_step("thought", "Derin analiz yapılıyor")
-                        full_thought_parts.append(safe_th)
-                        yield ("thought", safe_th)
+                    signal = analysis_signal()
+                    if signal:
+                        yield signal
                 elif ev == "token":
                     if ttft_sec is None:
                         ttft_sec = round(time.perf_counter() - t_llm, 2)
@@ -2033,11 +2057,7 @@ class GokboruAgent:
             ]
             critic_model, critique = self.router.complete_second_opinion(critic_msgs, primary_provider=primary_prov)
             if critique:
-                critic_block = redact_stream_text(
-                    f"\n\n[Çapraz Değerlendirme Notu]\n{sanitize_assistant_output(critique)}\n"
-                )
-                full_thought_parts.append(critic_block)
-                yield ("thought", critic_block)
+                yield _mk_step("review", "İkinci değerlendirme alındı")
                 yield ("status", {"tool": "council", "label": "Yanıt yazılıyor..."})
                 yield _mk_step("write", "Yanıt yazılıyor...")
                 synth_msgs = [
@@ -2049,6 +2069,10 @@ class GokboruAgent:
                         model_used = str(val)
                     elif ev == "route_meta":
                         route_info = dict(val)
+                        model_calls.append(route_info)
+                    elif ev == "usage" and isinstance(val, dict):
+                        usage_stats["thought_tokens"] += int(val.get("thought_tokens") or 0)
+                        usage_stats["output_tokens"] += int(val.get("output_tokens") or 0)
                     elif ev == "fallback":
                         yield ("fallback", {"label": "Aynı katmanda yedek modele geçildi."})
                     elif ev == "token":
@@ -2082,24 +2106,21 @@ class GokboruAgent:
             ):
                 if ev == "route_meta":
                     route_info = dict(val)
+                    model_calls.append(route_info)
                 elif ev == "model":
                     model_used = str(val)
                     status_lbl = ("Grafik yorumlanıyor..." if chart_rendered else
-                                  f"{tier_short} yanıtı bekleniyor...")
+                                  f"{tier_short} · {topic} için yanıt bekleniyor")
                     yield ("status", {"tool": "engine", "label": status_lbl})
                 elif ev == "thought":
-                    safe_th = redact_stream_text(thought_filter.feed(str(val)))
-                    if safe_th:
-                        if not thought_started:
-                            thought_started = True
-                            yield _mk_step("thought", "Derin analiz yürütülüyor...")
-                        full_thought_parts.append(safe_th)
-                        yield ("thought", safe_th)
+                    signal = analysis_signal()
+                    if signal:
+                        yield signal
                 elif ev == "token":
                     if ttft_sec is None:
                         ttft_sec = round(time.perf_counter() - t_llm, 2)
                         yield ("status", {"tool": "write", "label": "Yanıt yazılıyor..."})
-                        yield _mk_step("write", "Yanıt yazılıyor...")
+                        yield _mk_step("write", f"{topic_title} için yanıt yazılıyor")
                     safe_tok = strip_cjk_leakage(live_filter.feed(str(val)))
                     if safe_tok:
                         full_reply_parts.append(safe_tok)
@@ -2115,12 +2136,9 @@ class GokboruAgent:
                 full_reply_parts.append(rem)
                 yield ("token", rem)
 
-        rem_th = redact_stream_text(thought_filter.flush())
-        if rem_th:
-            full_thought_parts.append(rem_th)
-            yield ("thought", rem_th)
-
-        raw_full_reply = "".join(full_reply_parts).strip() or "Yanıt üretilemedi."
+        raw_full_reply = "".join(full_reply_parts).strip()
+        if not raw_full_reply:
+            raise RuntimeError("Okunabilir yanıt alınamadı.")
         full_reply = polish_turkish_output(sanitize_assistant_output(raw_full_reply))
         full_reply, bilge_refined = refine_with_bilge_translate(full_reply, self.router.keys)
         if bilge_refined:
@@ -2138,6 +2156,8 @@ class GokboruAgent:
             full_reply,
         )
         full_reply = re.sub(r"\n{3,}", "\n\n", full_reply).strip()
+        if not full_reply and not py_plots:
+            raise RuntimeError("Yanıt düzenlendikten sonra okunabilir içerik kalmadı.")
         if py_plots:
             full_reply = ensure_inline_chart_markers(full_reply, len(py_plots))
 
@@ -2185,9 +2205,8 @@ class GokboruAgent:
             except Exception as pdf_exc:
                 pdf_report_meta = {"error": str(pdf_exc)[:240]}
 
-        full_thought = redact_stream_text("".join(full_thought_parts).strip())
         total_sec = round(time.perf_counter() - t_start, 2)
-        est_thought_tok = usage_stats["thought_tokens"] or (len(full_thought) // 4 if full_thought else 0)
+        est_thought_tok = usage_stats["thought_tokens"]
 
         nice_final = pretty_model_label(model_used)
         telemetry_obj = {
@@ -2197,7 +2216,10 @@ class GokboruAgent:
             "task_type": plan.task_type,
             "ttft_sec": ttft_sec or total_sec,
             "total_sec": total_sec,
-            "thought_chars": len(full_thought),
+            "model_calls": [{"provider": call.get("provider"), "model": call.get("model"),
+                             "attempts": call.get("attempts"), "usage": call.get("usage")}
+                            for call in model_calls],
+            "output_tokens": usage_stats["output_tokens"] or None,
             "thought_tokens": est_thought_tok,
             "manifest_injected": bool(system_manifest),
             "memories_injected": len(relevant_memories),
@@ -2226,7 +2248,7 @@ class GokboruAgent:
             "pdf_report": pdf_report_meta,
             "route_meta": route_info,
             "critic_model": critic_model,
-            "thought": full_thought[:14000],
+            "thought": "",
             "steps": steps_log[:40],
             "tool_errors": tool_errors_log,
             "norm_saved": newly_saved_norm,

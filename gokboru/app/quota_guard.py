@@ -55,7 +55,7 @@ class DualAxisQuotaGuard:
 
     def __init__(self, limits: Optional[Dict[str, QuotaLimits]] = None) -> None:
         self._limits = dict(limits or default_provider_limits())
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._minute_events: Dict[str, Deque[Tuple[float, int]]] = {}
         self._day_events: Dict[str, Deque[float]] = {}
 
@@ -89,6 +89,26 @@ class DualAxisQuotaGuard:
             if used_rpd >= lim.rpd:
                 return False, f"rpd_limit ({used_rpd}/{lim.rpd})"
             return True, "ok"
+
+    def reserve(self, provider: str, tokens: int, now: Optional[float] = None):
+        """Admit and account for one provider call in a single critical section."""
+        with self._lock:
+            ts = time.monotonic() if now is None else float(now)
+            if not self.can_consume(provider, tokens, ts)[0]:
+                return None
+            self.record_usage(provider, tokens, ts)
+            return self._minute_events[provider][-1]
+
+    def reconcile(self, provider: str, reservation, total: int) -> None:
+        """Adjust TPM only while the original reservation is in the rolling window."""
+        if type(total) is not int or total <= 0:
+            return
+        with self._lock:
+            events = self._minute_events.get(provider, ())
+            for index, event in enumerate(events):
+                if event is reservation:
+                    events[index] = (event[0], total)
+                    return
 
     def record_usage(self, provider: str, tokens: int, now: Optional[float] = None) -> None:
         ts = time.monotonic() if now is None else float(now)

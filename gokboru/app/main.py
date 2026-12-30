@@ -946,6 +946,11 @@ def create_app(
                         break
 
                     event_type, payload = data
+                    if event_type == "thought":
+                        continue
+                    if event_type == "error":
+                        stream_ok = False
+                        stream_err = redact_stream_text(str(payload))[:280]
                     if event_type == "model":
                         stream_model = str(payload or "")
                     elif event_type == "token":
@@ -973,7 +978,7 @@ def create_app(
                                 if m.get("role") == "user":
                                     last_user_id = m.get("id")
                                     break
-                        payload = {**payload, "user_message_id": last_user_id}
+                        payload = {**payload, "user_message_id": last_user_id, "thought": ""}
                         if token_chars == 0:
                             try:
                                 record_friction_signal(
@@ -988,6 +993,8 @@ def create_app(
                             except Exception:
                                 pass
                     yield _sse_pack(event_type, payload)
+                    if event_type == "user_saved" and isinstance(payload, dict) and payload.get("progress_label"):
+                        yield _sse_pack("status", {"tool": "context", "label": payload["progress_label"]})
             except Exception as exc:
                 stream_ok = False
                 stream_err = redact_stream_text(str(exc)).strip() or "Yanıt akışı sırasında beklenmeyen bir teknik sorun oluştu."

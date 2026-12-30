@@ -62,11 +62,20 @@ PROVIDER_DAILY_CAPACITY: Dict[str, int] = {
     "pollinations": 300,  # Acil yedek gateway
 }
 
-TIER_PROVIDER_MEMBERSHIP: Dict[str, Tuple[str, ...]] = {
-    "yalin": ("groq", "gemini"),
-    "alaz": ("gemini", "groq", "cloudflare"),
-    "kun": ("nvidia", "openrouter"),
-}
+def _tier_membership() -> Dict[str, Tuple[str, ...]]:
+    # Capacity follows eligible primary/fallback routes, not a stale provider list.
+    from .providers import TIER_DEFINITIONS
+    from .router_welfare import resolve_effective_tier
+    return {
+        tier: tuple(dict.fromkeys(
+            pid for pid, model in cfg["task_chains"]["general"]
+            if not resolve_effective_tier(tier, model)[1]
+        ))
+        for tier, cfg in TIER_DEFINITIONS.items()
+    }
+
+
+TIER_PROVIDER_MEMBERSHIP = _tier_membership()
 
 ACTIVE_WINDOW_SEC = 1800.0  # Son 30 dakikada aktif kullanıcı kümesi A(t)
 
@@ -179,15 +188,11 @@ class DynamicQuotaEngine:
             base_cap = PROVIDER_DAILY_CAPACITY.get(pid, 100)
             if pid == "openrouter" and or_paid:
                 base_cap = 1000
-            if provider_key_counts is not None:
-                kcnt = int(provider_key_counts.get(pid, 0))
-                if kcnt <= 0:
-                    continue
-                eff_cap = base_cap * min(kcnt, 4)
-            else:
-                eff_cap = base_cap
-            total += int(math.floor(eff_cap / cost))
-        return max(30, total)
+            if provider_key_counts is not None and int(provider_key_counts.get(pid, 0)) <= 0:
+                continue
+            # All keys share the same local requests-per-day counter.
+            total += int(math.floor(base_cap / cost))
+        return total
 
     def _premium_capacity(self, provider_key_counts: Optional[Dict[str, int]] = None) -> int:
         return max(
@@ -197,7 +202,7 @@ class DynamicQuotaEngine:
 
     def _registered_premium_cap(self, provider_key_counts: Optional[Dict[str, int]] = None) -> int:
         cap = self._premium_capacity(provider_key_counts)
-        return max(1, int(math.floor(cap * REGISTERED_SHARED_CAP_RATIO)))
+        return int(math.floor(cap * REGISTERED_SHARED_CAP_RATIO))
 
     def evaluate(
         self,

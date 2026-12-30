@@ -61,7 +61,7 @@
       0% { opacity: 0; transform: translateY(3px); }
       100% { opacity: 1; transform: translateY(0); }
     }
-    .gb-stage-text { transition: opacity 0.18s ease, transform 0.18s ease; }
+    .gb-stage-text { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; transition: opacity 0.18s ease, transform 0.18s ease; }
     .gb-stage-text.gb-swap { opacity: 0; transform: translateY(3px); }
     :is(#feedbackModal,#confirmModal) { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; }
     :is(#feedbackModal,#confirmModal):not([open]) { display: none; }
@@ -1229,19 +1229,20 @@
         const msg = (api && typeof api.getLockMessage === 'function' && api.getLockMessage(tier))
           || (tier === 'kun' ? 'Kün modunu kullanmak için hesap oluşturun' : `Şu an Gökbörü'ye çok ilgi olduğundan geçici olarak ${tier === 'alaz' ? 'Alaz' : 'Kün'} modu kullanılamıyor`);
         if (typeof showToast === 'function') showToast(msg, 'info');
-        setTier('yalin');
         return false;
       }
-      setTier(tier);
+      setTier(tier, true);
       closeTierMenu(true);
       return true;
     }
 
-    function setTier(tier) {
+    function setTier(tier, explicit = false) {
       const next = ['yalin', 'alaz', 'kun'].includes(tier) ? tier : 'alaz';
       const api = window.GokboruModeV3;
       const locked = api && typeof api.isTierLocked === 'function' && api.isTierLocked(next);
-      state.tier = locked ? 'yalin' : next;
+      // A quota refresh can suggest Yalın but must not change the user's choice.
+      if (locked || (!explicit && api?.isTierLocked?.(state.tier))) return;
+      state.tier = next;
       localStorage.setItem('gokboru_tier_v4', state.tier);
       if (state.activeChatId) saveChatTier(state.activeChatId, state.tier);
       renderTierControls();
@@ -2524,7 +2525,7 @@
         if (Array.isArray(health.profiles) && health.profiles.length) state.profiles = health.profiles;
         const login = await apiFetch('/auth/me');
         window.__gbAuthMe = login;
-        if (!login.authenticated) setTier('yalin');
+        if (!login.authenticated && !savedTier) setTier('yalin');
         if (login.authenticated && login.profile_id) {
           state.activeProfileId = login.profile_id;
           localStorage.setItem('gokboru_profile_id', state.activeProfileId);
@@ -3093,30 +3094,6 @@
       return s.slice(0, 96);
     }
 
-    function gbSanitizeThoughtForAccordion(rawThought) {
-      const base = gbSanitizeLive(rawThought || '');
-      if (!base.trim()) return '';
-      const kept = base
-        .split('\n')
-        .map(ln => ln.replace(/^\[Hakem Denetimi\s*[—\-][^\]]+\]/i, '[Çapraz Değerlendirme Notu]'))
-        .filter(ln => !LIVE_ENGINE_LEAK_RE.test(ln));
-      return kept.join('\n').trim();
-    }
-
-    function renderThoughtAccordion(thoughtText) {
-      const cleanThought = gbSanitizeThoughtForAccordion(thoughtText);
-      if (!cleanThought) return '';
-      return `
-        <details class="mb-2.5 gb-no-select select-none group">
-          <summary class="inline-flex items-center gap-1.5 text-[11.5px] text-zinc-400 hover:text-zinc-100 cursor-pointer list-none transition-colors">
-            <span class="w-1.5 h-1.5 rounded-sm bg-zinc-200/80"></span>
-            <span>Düşünce özeti</span>
-            <span class="text-[10px] opacity-70 group-open:rotate-180 transition-transform">▾</span>
-          </summary>
-          <div class="mt-1.5 pl-3 border-l border-white/20 text-[11.5px] text-zinc-300/90 leading-relaxed whitespace-pre-wrap max-h-56 overflow-y-auto">${escapeHtml(cleanThought)}</div>
-        </details>`;
-    }
-
     function renderPythonCodeAccordionHtml(pyCode = '') {
       if (!pyCode) return '';
       return `<details class="my-2.5 rounded-2xl bg-[#07080b] border border-emerald-500/25 overflow-hidden"><summary class="px-3.5 py-2 text-[11px] font-mono text-emerald-300 cursor-pointer gb-no-select">⌘ Grafik Python Kodu</summary><pre class="p-3 text-[11.5px] font-mono text-zinc-300 overflow-x-auto">${escapeHtml(pyCode)}</pre></details>`;
@@ -3146,12 +3123,11 @@
 
     function pickCalmStageHeading(ctx) {
       const now = performance.now();
-      const elapsed = Math.max(0, Math.floor((now - ctx.startedAt) / 1000));
+      const stage = gbCleanStageLabel(ctx.currentStatus || 'İstek gönderiliyor');
       if (now - (ctx.lastSignalAt || ctx.startedAt) > 18000) {
-        return elapsed + ' sn · Sunucudan yeni veri bekleniyor';
+        return 'Yeni veri bekleniyor · ' + stage;
       }
-      const stage = gbCleanStageLabel(ctx.currentStatus || '');
-      return elapsed + ' sn · ' + (stage === 'Düşünüyor...' ? 'Yanıt bekleniyor' : stage);
+      return stage === 'Düşünüyor...' ? 'Yanıt bekleniyor' : stage;
     }
 
     function paintLiveStreamForChat(chatId) {
@@ -3172,7 +3148,8 @@
             <div id="liveNormArea_${chatId}"></div>
             <div id="liveGeminiTicker_${chatId}" class="gb-live-single-row mb-2 gb-no-select select-none">
               <span class="gb-sq8" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-              <span id="liveGeminiStageText_${chatId}" class="gb-stage-text truncate text-xs text-zinc-300/90 min-w-0">Düşünüyor...</span>
+              <span class="gb-live-clock" aria-hidden="true" style="flex:none;font-size:12px;font-variant-numeric:tabular-nums"></span>
+              <span role="status" aria-atomic="true" id="liveGeminiStageText_${chatId}" class="gb-stage-text truncate text-xs text-zinc-300/90 min-w-0">İstek gönderiliyor</span>
             </div>
             <div id="livePlotsArea_${chatId}"></div>
             <div id="liveReplyBody_${chatId}" class="markdown-body break-words text-zinc-200 leading-7"></div>
@@ -3187,10 +3164,11 @@
       const stageEl = document.getElementById(`liveGeminiStageText_${chatId}`);
       if (stageEl) {
         const nextStage = pickCalmStageHeading(ctx);
-        if (nextStage !== ctx.lastDisplayedStage && (!ctx.lastDisplayedStage || performance.now() - ctx.lastStageChangeAt >= 2000)) {
-          ctx.lastDisplayedStage = nextStage;
-          ctx.lastStageChangeAt = performance.now();
+        const clock = stageEl.parentElement.querySelector('.gb-live-clock');
+        clock.textContent = Math.floor((performance.now() - ctx.startedAt) / 1000) + ' sn';
+        if (stageEl.textContent !== nextStage) {
           stageEl.textContent = nextStage;
+          stageEl.title = nextStage;
         }
       }
 
@@ -3268,7 +3246,6 @@
             <div class="flex-1 min-w-0 text-sm sm:text-[15px]">
               ${renderNormSavedBanner(meta.norm_saved)}
               <div class="gb-no-select select-none">${renderToolBadgesHtml(meta.tools, [])}</div>
-              ${renderThoughtAccordion(meta.thought)}
               ${inlineUsed ? '' : renderPythonPlotsHtml(plotsArr, '', false)}
               <div class="markdown-body break-words">${renderMarkdownSafe(m.content, plotsArr)}</div>
               ${meta.pdf_report ? '<div data-pdf-index="' + idx + '"></div>' : ''}
@@ -3317,11 +3294,16 @@
       let rawText = overrideText !== null ? String(overrideText).trim() : input.value.trim();
       if (!rawText) return;
       if (!state.backendOnline) return showToast('Bağlantı yok. Mesaj gönderilmedi.', 'error');
-      if (window.__gbAuthMe?.authenticated === false && (state.tier !== 'yalin' || getEffectiveMode() === 'council')) {
-        showToast('Alaz ve Kün için giriş yapın veya Yalın seçin.', 'info');
+      if (window.__gbAuthMe?.authenticated === false && (state.tier === 'kun' || getEffectiveMode() === 'council')) {
+        showToast('Kün modunu kullanmak için hesap oluşturun.', 'info');
         return;
       }
 
+      const requestedTier = getEffectiveMode() === 'council' ? 'kun' : state.tier;
+      if (window.GokboruModeV3?.isTierLocked?.(requestedTier)) {
+        showToast(window.GokboruModeV3.getLockMessage(requestedTier) || 'Seçilen katman kilitli.', 'info');
+        return;
+      }
       const originalInput = input.value;
       const originalQuote = state.quotedText;
       if (overrideText === null && state.quotedText) {
@@ -3404,21 +3386,15 @@
         abortedByUser: false,
         streamEnded: false,
         startedAt: performance.now(),
-        lastStageChangeAt: 0,
         lastRenderAt: 0,
         pendingRenderTimer: null,
         pendingRafId: null,
         currentStatus: '',
-        lastDisplayedStage: '',
         tier: activeTier,
         steps: [],
         renderedSteps: 0,
         lastStepAt: 0,
-        thoughtHeading: '',
-        thoughtHeadingAt: 0,
-        thoughtShownLen: 0,
         fullReply: '',
-        fullThought: '',
         livePlots: [],
         liveInlinePlots: true,
         livePyCode: '',
@@ -3479,7 +3455,7 @@
 
       ctx.tickerTimer = setInterval(() => {
         if (!ctx.streamEnded && state.activeChatId === chatId && !ctx.fullReply) paintLiveStreamForChat(chatId);
-      }, 2500);
+      }, 1000);
 
       try {
         const res = await fetch(`/api/chats/${chatId}/stream`, {
@@ -3497,8 +3473,12 @@
             auto_extract_memory: true,
           }),
         });
-        if (res.status === 401) throw new Error("Alaz ve Kün için giriş yapın veya Yalın seçin.");
-        if (res.status === 429) throw new Error("Seçilen katmanın kotası doldu. Başka bir katman seçebilirsiniz.");
+        if (res.status === 401) throw new Error("Kün modunu kullanmak için hesap oluşturun.");
+        if (res.status === 429) {
+          const quotaError = await res.json().catch(() => ({}));
+          window.GokboruModeV3?.syncQuotaStatus?.();
+          throw new Error(typeof quotaError.detail === 'string' ? quotaError.detail : "Seçilen katmanın kotası doldu.");
+        }
         if (res.status === 422) throw new Error("Katman veya model seçimi geçersiz.");
         if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
 
@@ -3509,7 +3489,6 @@
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
-          ctx.lastSignalAt = performance.now();
           buf += decoder.decode(value, { stream: true });
           const parts = buf.split(/\r?\n\r?\n/);
           buf = parts.pop() || '';
@@ -3519,6 +3498,8 @@
             let p;
             try { p = JSON.parse(ln.slice(5).trim()); } catch (_) { continue; }
 
+            // SSE heartbeat comments do not signal actual work.
+            ctx.lastSignalAt = performance.now();
             if (p.type === 'user_saved' && p.payload?.user_message_id) {
               userMsgObj.id = p.payload.user_message_id;
             } else if (p.type === 'chat_title' && p.payload?.title) {
@@ -3531,6 +3512,8 @@
               loadLessons();
               schedulePaint();
             } else if (p.type === 'fallback') {
+              ctx.currentStatus = 'Aynı katmanda tekrar deneniyor';
+              schedulePaint();
               showToast(p.payload?.label || 'Yedek modele geçildi.', 'info');
             } else if (p.type === 'status' && p.payload?.label) {
               const lbl = String(p.payload.label);
@@ -3548,10 +3531,6 @@
               }
               ctx.currentStatus = safeLbl;
               ctx.lastStepAt = performance.now();
-              schedulePaint();
-            } else if (p.type === 'thought') {
-              ctx.fullThought += String(p.payload || '');
-              if (!ctx.currentStatus) ctx.currentStatus = 'Düşünüyor...';
               schedulePaint();
             } else if (p.type === 'python_result' && p.payload) {
               ctx.livePlots = p.payload.plots || [];
@@ -3576,7 +3555,7 @@
                 tier: p.payload.tier || activeTier,
                 plots: p.payload.plots || ctx.livePlots,
                 python_code: p.payload.python_code || ctx.livePyCode,
-                thought: ctx.fullThought,
+                thought: '',
                 steps: (Array.isArray(p.payload.steps) && p.payload.steps.length) ? p.payload.steps : ctx.steps,
                 norm_saved: p.payload.norm_saved || ctx.liveNormRule,
               };
@@ -3622,7 +3601,7 @@
               id: ctx.finalMsgId,
               role: 'assistant',
               content: partial,
-              meta: { ...ctx.finalMeta, thought: ctx.fullThought, steps: ctx.steps, norm_saved: ctx.liveNormRule },
+              meta: { ...ctx.finalMeta, thought: '', steps: ctx.steps, norm_saved: ctx.liveNormRule },
             });
             renderWelcomeOrMessages();
           }
@@ -3635,7 +3614,7 @@
             id: null,
             role: 'assistant',
             content: ctx.fullReply.trim() ? ctx.fullReply.trim() + "\n\n*(Yanıt kesildi.)*" : (isSafeFriendly ? rawMsg : friendlyBusy),
-            meta: { thought: ctx.fullThought, steps: ctx.steps, tier: activeTier },
+            meta: { thought: '', steps: ctx.steps, tier: activeTier },
           });
           renderWelcomeOrMessages();
         }
