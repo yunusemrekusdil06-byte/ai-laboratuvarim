@@ -77,6 +77,9 @@
     #gbChatActionSheet [hidden], #gbChatActionSheet:not([open]) { display: none; }
     #chatUnavailable { margin: 4px 14px; font-size: 13px; }
     #chatNewTitle { display: block; width: 100%; margin: 12px 0; padding: 10px; background: transparent; border: 1px solid currentColor; border-radius: 10px; }
+    /* Keep transient messages clear of the composer, including the stream stop button. */
+    #toastContainer { top: calc(82px + env(safe-area-inset-top, 0px)); bottom: auto; right: 12px; max-width: min(320px, calc(100vw - 24px)); overflow-wrap: anywhere; pointer-events: none; }
+    #toastContainer > div { pointer-events: none; }
     #chatList [data-chat-pin]:disabled { cursor: wait; opacity: .6 !important; }
     /* On narrow screens anchor the tier popup to the composer controls, not the second button. */
     @media (max-width: 360px) {
@@ -854,7 +857,7 @@
     </div>
   </dialog>
 
-  <div id="toastContainer" class="fixed bottom-5 right-5 z-[90] space-y-2 pointer-events-none max-w-xs gb-no-select select-none"></div>
+  <div id="toastContainer" role="status" aria-relevant="additions" class="fixed z-[90] space-y-2 pointer-events-none max-w-xs gb-no-select select-none"></div>
   <audio id="globalAudioPlayer" class="hidden"></audio>
 
   <script>
@@ -1030,7 +1033,7 @@
         error: 'bg-rose-950/95 border-rose-500/40 text-rose-200',
         info: 'bg-surface/95 border-sky-400/35 text-zinc-100',
       };
-      el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border text-xs font-medium shadow-xl ${colors[type] || colors.info}`;
+      el.className = `pointer-events-none px-4 py-2.5 rounded-2xl border text-xs font-medium shadow-xl ${colors[type] || colors.info}`;
       el.textContent = message;
       container.appendChild(el);
       setTimeout(() => { el.classList.add('opacity-0'); setTimeout(() => el.remove(), 250); }, 3400);

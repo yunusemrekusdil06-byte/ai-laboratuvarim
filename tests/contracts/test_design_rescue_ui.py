@@ -523,6 +523,39 @@ def verify_pin_controls(page, width, prefix):
     print(f"{prefix}: pin pending, single PATCH, error, acknowledgement and refresh OK", flush=True)
 
 
+def verify_composer_notices(page, prefix):
+    from playwright.sync_api import expect
+
+    # Isolated permission refusal, no audio device or external service.
+    page.evaluate("""() => {
+      Object.defineProperty(navigator, 'mediaDevices', {configurable: true, value: {
+        getUserMedia: async () => { throw new Error('Deneme'); }
+      }});
+    }""")
+    page.locator("#micBtn").click()
+    notices = page.locator("#toastContainer")
+    expect(notices).to_contain_text("Mikrofon izni alınamadı")
+    page.evaluate("showToast('İkinci bildirim', 'info')")
+    expect(notices).to_contain_text("İkinci bildirim")
+    send = page.locator("#sendBtn")
+    assert page.evaluate("""() => {
+      const btn = document.getElementById('sendBtn');
+      const b = btn.getBoundingClientRect();
+      return btn.contains(document.elementFromPoint(b.x + b.width/2, b.y + b.height/2))
+        && [...document.querySelectorAll('#toastContainer > div')].every(el =>
+          getComputedStyle(el).pointerEvents === 'none');
+    }""")
+    page.evaluate("""() => {
+      state.activeChatId = 1;
+      state.activeStreams.set(1, {abortController: new AbortController()});
+      updateSendButtonUI();
+    }""")
+    send.click(timeout=1500)
+    assert page.evaluate("state.activeStreams.get(1).abortController.signal.aborted")
+    expect(notices).to_contain_text("İkinci bildirim")
+    print(f"{prefix}: microphone denied, stacked notices and stream stop OK", flush=True)
+
+
 def verify_real_page(browser, engine, width, height, theme, outdir):
     from playwright.sync_api import expect
 
@@ -796,6 +829,10 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
         # No fabricated admin or shared report exposure to this guest fixture.
         assert page.evaluate("!GbGlassV4.isVerifiedAdmin()")
         assert page.evaluate("GbGlassV4.openAcademicWorkspace('selfcode') === false")
+        if not desktop and hammer.get_attribute("aria-expanded") == "true":
+            hammer.click()
+            page.wait_for_timeout(300)
+        verify_composer_notices(page, prefix)
         assert not errors, errors
         return {"engine": engine, "viewport": [width, height], "theme": theme,
                 "header": [0, 0, width, 74 if desktop else 62], "composer": box,
