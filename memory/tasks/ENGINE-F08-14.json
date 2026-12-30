@@ -1,0 +1,44 @@
+{
+  "accept": "D12 Paket 14 A/B motor güvenilirliği, kullanım ve gerçek ilerleme",
+  "base": "f906423b5d3b557c76bdc91986abe7a06e376bba",
+  "branch": null,
+  "contracts": [
+    "engine-f08-14"
+  ],
+  "deps": [
+    "RC4-CANDIDATE"
+  ],
+  "generation": 0,
+  "green": null,
+  "id": "ENGINE-F08-14",
+  "next": "D12 Paket 14 A/B motor güvenilirliği, kullanım ve gerçek ilerleme",
+  "owner": null,
+  "paths": [
+    "gokboru/app/agent_core.py",
+    "gokboru/app/providers.py",
+    "gokboru/app/router_welfare.py",
+    "gokboru/app/quota_guard.py",
+    "gokboru/app/dynamic_quota.py",
+    "gokboru/app/main.py",
+    "gokboru/app/engine_progress.py",
+    "gokboru/app/engine_usage.py",
+    "gokboru/app/reasoning_calibration.py",
+    "gokboru/app/telemetry_budget.py",
+    "gokboru/config/models.json",
+    "gokboru/static/index.html",
+    "gokboru/static/canvas_cards_v4.js",
+    "gokboru/static/stream_ux_v2.js",
+    "tests/contracts/test_engine14.py",
+    "tests/contracts/test_engine14_stream.py",
+    "tests/contracts/test_engine14_ui.py",
+    "scripts/verify_live_models.py",
+    "scripts/verify_engine14.py",
+    "docs/engine14-evidence.md",
+    "gokboru/engineering_ledger/events.jsonl"
+  ],
+  "remote": null,
+  "rev": 0,
+  "reviewer": null,
+  "state": "READY",
+  "title": "D12 Paket 14 A/B motor güvenilirliği, kullanım ve gerçek ilerleme"
+}
