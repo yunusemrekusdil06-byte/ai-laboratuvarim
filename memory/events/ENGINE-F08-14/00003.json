@@ -1,0 +1,94 @@
+{
+  "action": "pause",
+  "actor": "dexter",
+  "after": {
+    "accept": "D12 Paket 14 A/B motor güvenilirliği, kullanım ve gerçek ilerleme",
+    "base": "f906423b5d3b557c76bdc91986abe7a06e376bba",
+    "branch": "review/work/ENGINE-F08-14/dexter-1",
+    "contracts": [
+      "engine-f08-14"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 1,
+    "green": "800bea9fee8d491ed80e5f1f2b97c1e839d4a9f4",
+    "id": "ENGINE-F08-14",
+    "next": "D12 Paket 14 A/B motor güvenilirliği, kullanım ve gerçek ilerleme",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/app/agent_core.py",
+      "gokboru/app/providers.py",
+      "gokboru/app/router_welfare.py",
+      "gokboru/app/quota_guard.py",
+      "gokboru/app/dynamic_quota.py",
+      "gokboru/app/main.py",
+      "gokboru/app/engine_progress.py",
+      "gokboru/app/engine_usage.py",
+      "gokboru/app/reasoning_calibration.py",
+      "gokboru/app/telemetry_budget.py",
+      "gokboru/config/models.json",
+      "gokboru/static/index.html",
+      "gokboru/static/canvas_cards_v4.js",
+      "gokboru/static/stream_ux_v2.js",
+      "tests/contracts/test_engine14.py",
+      "tests/contracts/test_engine14_stream.py",
+      "tests/contracts/test_engine14_ui.py",
+      "scripts/verify_live_models.py",
+      "scripts/verify_engine14.py",
+      "docs/engine14-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": "800bea9fee8d491ed80e5f1f2b97c1e839d4a9f4",
+    "rev": 3,
+    "reviewer": null,
+    "state": "INTERRUPTED",
+    "title": "D12 Paket 14 A/B motor güvenilirliği, kullanım ve gerçek ilerleme"
+  },
+  "before": {
+    "accept": "D12 Paket 14 A/B motor güvenilirliği, kullanım ve gerçek ilerleme",
+    "base": "f906423b5d3b557c76bdc91986abe7a06e376bba",
+    "branch": "review/work/ENGINE-F08-14/dexter-1",
+    "contracts": [
+      "engine-f08-14"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 1,
+    "green": "800bea9fee8d491ed80e5f1f2b97c1e839d4a9f4",
+    "id": "ENGINE-F08-14",
+    "next": "D12 Paket 14 A/B motor güvenilirliği, kullanım ve gerçek ilerleme",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/app/agent_core.py",
+      "gokboru/app/providers.py",
+      "gokboru/app/router_welfare.py",
+      "gokboru/app/quota_guard.py",
+      "gokboru/app/dynamic_quota.py",
+      "gokboru/app/main.py",
+      "gokboru/app/engine_progress.py",
+      "gokboru/app/engine_usage.py",
+      "gokboru/app/reasoning_calibration.py",
+      "gokboru/app/telemetry_budget.py",
+      "gokboru/config/models.json",
+      "gokboru/static/index.html",
+      "gokboru/static/canvas_cards_v4.js",
+      "gokboru/static/stream_ux_v2.js",
+      "tests/contracts/test_engine14.py",
+      "tests/contracts/test_engine14_stream.py",
+      "tests/contracts/test_engine14_ui.py",
+      "scripts/verify_live_models.py",
+      "scripts/verify_engine14.py",
+      "docs/engine14-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": "800bea9fee8d491ed80e5f1f2b97c1e839d4a9f4",
+    "rev": 2,
+    "reviewer": null,
+    "state": "IN_PROGRESS",
+    "title": "D12 Paket 14 A/B motor güvenilirliği, kullanım ve gerçek ilerleme"
+  },
+  "run": false,
+  "utc": "2026-12-30T13:21:46.053035+00:00"
+}

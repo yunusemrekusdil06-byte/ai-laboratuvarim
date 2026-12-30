@@ -25,7 +25,7 @@
 | [DESIGN-RESCUE-02](memory/tasks/DESIGN-RESCUE-02.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [DESIGN-SHELL-DARK-01](memory/tasks/DESIGN-SHELL-DARK-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [DESIGN-SHELL-LIGHT-01](memory/tasks/DESIGN-SHELL-LIGHT-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
-| [ENGINE-F08-14](memory/tasks/ENGINE-F08-14.json) | IN_PROGRESS / dexter | D12 Paket 14 A/B motor güvenilirliği, kullanım ve gerçek ilerleme |
+| [ENGINE-F08-14](memory/tasks/ENGINE-F08-14.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [RC4-PANEL](memory/tasks/RC4-PANEL.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [RC4-UI](memory/tasks/RC4-UI.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [RELEASE-01](memory/tasks/RELEASE-01.json) | BLOCKED / — | Önce APP-02, APP-03, APP-04, APP-05, APP-06 · Kurucu kararını bekle |

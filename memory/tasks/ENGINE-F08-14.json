@@ -37,8 +37,8 @@
     "gokboru/engineering_ledger/events.jsonl"
   ],
   "remote": "800bea9fee8d491ed80e5f1f2b97c1e839d4a9f4",
-  "rev": 2,
+  "rev": 3,
   "reviewer": null,
-  "state": "IN_PROGRESS",
+  "state": "INTERRUPTED",
   "title": "D12 Paket 14 A/B motor güvenilirliği, kullanım ve gerçek ilerleme"
 }
