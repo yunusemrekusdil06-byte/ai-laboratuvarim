@@ -59,18 +59,20 @@ def test_fallback_is_never_silent_and_records_route_metadata(monkeypatch):
     chain = router.plan_candidate_chain(msg, tier="alaz", task_type="econ")
     assert len(chain) >= 2
 
-    primary_pid, _ = chain[0]
-    backup_pid, _ = chain[1]
+    # The welfare ranker may reorder the plan. Stub every eligible transport
+    # and exercise fallback in actual dispatch order, without external I/O.
+    calls = []
 
-    def fail_primary(*args, **kwargs):
-        raise ProviderError("Birincil kota dolu (429)", status_code=429)
-        yield  # pragma: no cover
+    def offline_stream(pid):
+        def stream(**kwargs):
+            calls.append((pid, kwargs["model"]))
+            if len(calls) == 1:
+                raise ProviderError("Birincil kota dolu (429)", status_code=429)
+            yield ("token", "Yedek motor yanıtı.")
+        return stream
 
-    def ok_backup(*args, **kwargs):
-        yield ("token", "Yedek motor yanıtı.")
-
-    monkeypatch.setattr(router.providers[primary_pid], "stream_chat", fail_primary)
-    monkeypatch.setattr(router.providers[backup_pid], "stream_chat", ok_backup)
+    for pid, adapter in router.providers.items():
+        monkeypatch.setattr(adapter, "stream_chat", offline_stream(pid))
 
     events = list(router.stream_smart(msg, tier="alaz", task_type="econ"))
     ev_types = [e[0] for e in events]
@@ -79,6 +81,8 @@ def test_fallback_is_never_silent_and_records_route_metadata(monkeypatch):
 
     meta = dict(router.last_route_meta)
     assert meta["fallback_used"] is True
-    assert meta["provider"] == backup_pid
+    assert len(calls) == 2 and calls[0] != calls[1]
+    assert all(pair in chain for pair in calls)
+    assert (meta["provider"], meta["model"]) == calls[1]
     assert meta["tier"] == "alaz"
     assert len(meta["failed_candidates"]) >= 1
