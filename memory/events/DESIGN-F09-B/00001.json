@@ -1,0 +1,68 @@
+{
+  "action": "claim",
+  "actor": "dexter",
+  "after": {
+    "accept": "D12 Paket 11 ve 12 Ayarlar senkronizasyonu ve Kod/PDF Canvas",
+    "base": "f5c444cb6b749f0579e52d12facd354aa675b247",
+    "branch": "review/work/DESIGN-F09-B/dexter-1",
+    "contracts": [
+      "design-f09-b-settings-canvas"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 1,
+    "green": null,
+    "id": "DESIGN-F09-B",
+    "next": "D12 Paket 11 ve 12 Ayarlar senkronizasyonu ve Kod/PDF Canvas",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/static/glass_ui_v4.js",
+      "gokboru/static/canvas_cards_v4.js",
+      "gokboru/static/index.html",
+      "gokboru/static/glass_v4.css",
+      "gokboru/static/code_canvas.js",
+      "tests/contracts/test_design_rescue_ui.py",
+      "docs/design-rescue-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": null,
+    "rev": 1,
+    "reviewer": null,
+    "state": "CLAIMED",
+    "title": "D12 Paket 11 ve 12 Ayarlar senkronizasyonu ve Kod/PDF Canvas"
+  },
+  "before": {
+    "accept": "D12 Paket 11 ve 12 Ayarlar senkronizasyonu ve Kod/PDF Canvas",
+    "base": "f5c444cb6b749f0579e52d12facd354aa675b247",
+    "branch": null,
+    "contracts": [
+      "design-f09-b-settings-canvas"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 0,
+    "green": null,
+    "id": "DESIGN-F09-B",
+    "next": "D12 Paket 11 ve 12 Ayarlar senkronizasyonu ve Kod/PDF Canvas",
+    "owner": null,
+    "paths": [
+      "gokboru/static/glass_ui_v4.js",
+      "gokboru/static/canvas_cards_v4.js",
+      "gokboru/static/index.html",
+      "gokboru/static/glass_v4.css",
+      "gokboru/static/code_canvas.js",
+      "tests/contracts/test_design_rescue_ui.py",
+      "docs/design-rescue-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": null,
+    "rev": 0,
+    "reviewer": null,
+    "state": "READY",
+    "title": "D12 Paket 11 ve 12 Ayarlar senkronizasyonu ve Kod/PDF Canvas"
+  },
+  "run": false,
+  "utc": "2026-12-30T03:36:37.314981+00:00"
+}

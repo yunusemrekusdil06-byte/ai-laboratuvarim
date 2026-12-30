@@ -17,7 +17,7 @@
 | [DESIGN-01](memory/tasks/DESIGN-01.json) | BLOCKED / — | Ayrı faz onayı bekle |
 | [DESIGN-ECONOMY-01](memory/tasks/DESIGN-ECONOMY-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [DESIGN-F09-A](memory/tasks/DESIGN-F09-A.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
-| [DESIGN-F09-B](memory/tasks/DESIGN-F09-B.json) | READY / — | D12 Paket 11 ve 12 Ayarlar senkronizasyonu ve Kod/PDF Canvas |
+| [DESIGN-F09-B](memory/tasks/DESIGN-F09-B.json) | CLAIMED / dexter | D12 Paket 11 ve 12 Ayarlar senkronizasyonu ve Kod/PDF Canvas |
 | [DESIGN-NOTEBOOK-01](memory/tasks/DESIGN-NOTEBOOK-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [DESIGN-PLUGINS-01](memory/tasks/DESIGN-PLUGINS-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |
 | [DESIGN-RESCUE-01](memory/tasks/DESIGN-RESCUE-01.json) | INTERRUPTED / dexter | Önce eski dalı ve yerel farkı denetle |

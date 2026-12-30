@@ -1,18 +1,18 @@
 {
   "accept": "D12 Paket 11 ve 12 Ayarlar senkronizasyonu ve Kod/PDF Canvas",
   "base": "f5c444cb6b749f0579e52d12facd354aa675b247",
-  "branch": null,
+  "branch": "review/work/DESIGN-F09-B/dexter-1",
   "contracts": [
     "design-f09-b-settings-canvas"
   ],
   "deps": [
     "RC4-CANDIDATE"
   ],
-  "generation": 0,
+  "generation": 1,
   "green": null,
   "id": "DESIGN-F09-B",
   "next": "D12 Paket 11 ve 12 Ayarlar senkronizasyonu ve Kod/PDF Canvas",
-  "owner": null,
+  "owner": "dexter",
   "paths": [
     "gokboru/static/glass_ui_v4.js",
     "gokboru/static/canvas_cards_v4.js",
@@ -24,8 +24,8 @@
     "gokboru/engineering_ledger/events.jsonl"
   ],
   "remote": null,
-  "rev": 0,
+  "rev": 1,
   "reviewer": null,
-  "state": "READY",
+  "state": "CLAIMED",
   "title": "D12 Paket 11 ve 12 Ayarlar senkronizasyonu ve Kod/PDF Canvas"
 }
