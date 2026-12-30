@@ -419,6 +419,7 @@ class BaseProvider:
         self.provider_id = provider_id
         self.display_name = display_name
         self.key_pool = key_pool
+        self.single_attempt = False
         self.tier_models = {k: list(v) for k, v in tier_models.items()}
         self.custom_model = (custom_model or "").strip()
         self.supports_vision = supports_vision
@@ -507,6 +508,11 @@ class GeminiProvider(BaseProvider):
     BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
     VERTEX_EXPRESS_URL = "https://aiplatform.googleapis.com/v1/publishers/google/models"
 
+    @staticmethod
+    def wire_model(model: str) -> str:
+        # The D13 catalog label differs from the Gemini API identifier.
+        return "gemini-helium" if model == "gemini-4-helium" else model
+
     def _candidate_urls(self, api_key: str, model: str) -> List[str]:
         enc_m = urllib.parse.quote(model)
         std_url = f"{self.BASE_URL}/{enc_m}:streamGenerateContent?alt=sse"
@@ -574,7 +580,7 @@ class GeminiProvider(BaseProvider):
         m_low = model.lower()
         supports_think = ("gemma" not in m_low) and ("flash-lite" not in m_low)
         if supports_think and think_mode != "none":
-            if m_low.startswith("gemini-3"):
+            if m_low.startswith("gemini-3") or self.wire_model(m_low) == "gemini-helium":
                 gen_cfg["thinkingConfig"] = {"thinkingLevel": thinking_level.upper() if enable_thinking else "MINIMAL"}
             else:
                 gen_cfg["thinkingConfig"] = {"thinkingBudget": int(thinking_budget) if enable_thinking else 0}
@@ -609,11 +615,14 @@ class GeminiProvider(BaseProvider):
             raise ProviderError("Gemini API anahtarı tanımlı değil.", status_code=401)
 
         last_err: Optional[Exception] = None
-        for api_key in keys[:2]:
-            cand_urls = self._candidate_urls(api_key, model)
+        api_model = self.wire_model(model)
+        for api_key in keys[:1 if self.single_attempt else 2]:
+            cand_urls = self._candidate_urls(api_key, api_model)
+            if self.single_attempt:
+                cand_urls = cand_urls[:1]
             for u_idx, url in enumerate(cand_urls):
                 switch_url = False
-                for t_mode in (("budget",) if enable_thinking else ("budget", "none")):
+                for t_mode in (("budget",) if enable_thinking or self.single_attempt else ("budget", "none")):
                     payload = self._build_payload(
                         messages=messages,
                         attachments=attachments,
@@ -659,7 +668,7 @@ class GeminiProvider(BaseProvider):
                                     raise ProviderError("Geçersiz akış verisi.", 502) from exc
                                 if chunk.get("modelVersion"):
                                     reported_model = chunk["modelVersion"]
-                                    self._check_reported_model(model, reported_model, reasoning_effort)
+                                    self._check_reported_model(api_model, reported_model, reasoning_effort)
                                 if chunk.get("error"):
                                     raise ProviderError("Akış hatası.", 502)
                                 if isinstance(chunk.get("usageMetadata"), dict):
@@ -691,7 +700,8 @@ class GeminiProvider(BaseProvider):
                         if emitted_any_token:
                             if not finished:
                                 raise ProviderError("Akış sonu doğrulanamadı.", 502)
-                            stats = usage_record(self.provider_id, model, counts)
+                            stats = usage_record(self.provider_id, api_model, counts)
+                            stats["api_model"] = api_model
                             stats["reported_model"] = reported_model
                             GLOBAL_QUOTA_GUARD.reconcile(self.provider_id, ticket, stats["total_tokens"])
                             yield ("usage", stats)
@@ -827,12 +837,14 @@ class OpenAICompatibleProvider(BaseProvider):
         elif self.provider_id == "nvidia":
             if any(k in m_low for k in ("qwen4", "nemotron")):
                 extra_opts["chat_template_kwargs"] = {"enable_thinking": bool(enable_thinking)}
+        elif self.provider_id == "openrouter" and enable_thinking:
+            extra_opts["reasoning"] = {"effort": reasoning_effort, "exclude": True}
 
         endpoint = self.base_url if self.base_url.endswith("/chat/completions") else f"{self.base_url}/chat/completions"
         last_err: Optional[Exception] = None
 
-        for api_key in keys[:2]:
-            for strip_extras in ((False,) if enable_thinking else (False, True)):
+        for api_key in keys[:1 if self.single_attempt else 2]:
+            for strip_extras in ((False,) if enable_thinking or self.single_attempt else (False, True)):
                 if strip_extras and not extra_opts:
                     break
                 payload = dict(base_payload)

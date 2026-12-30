@@ -42,7 +42,8 @@ def test_plans_respect_capabilities(router, tier, task):
 
 @pytest.mark.parametrize("tier,selection", [
     ("kun", "groq/openai/gpt-oss-120b"), ("kun", "gemini/gemini-3.5-flash-lite"),
-    ("alaz", "gemini/gemini-3.5-flash-lite"), ("kun", "nvidia"), ("kun", "mistral"),
+    ("alaz", "gemini/gemini-3.5-flash-lite"), ("kun", "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b"),
+    ("kun", "gemini/gemma-4-31b-it"), ("kun", "mistral"),
 ])
 def test_manual_selection_cannot_bypass_quality(router, tier, selection):
     with pytest.raises(ValueError):
@@ -204,7 +205,8 @@ def test_two_threads_keep_route_receipts_separate(router, monkeypatch):
 def test_capacity_mirrors_dispatch_and_no_key_multiplier():
     from app.dynamic_quota import DynamicQuotaEngine
     engine = DynamicQuotaEngine()
-    assert engine.compute_tier_capacity("kun", {"groq": 1, "nvidia": 1}) == 0
+    assert engine.compute_tier_capacity("kun", {"groq": 1, "mistral": 1}) == 0
+    assert engine.compute_tier_capacity("kun", {"nvidia": 1}) > 0
     assert engine.compute_tier_capacity("kun", {"gemini": 1}) > 0
     assert engine.compute_tier_capacity("kun", {"gemini": 1}) == engine.compute_tier_capacity("kun", {"gemini": 4})
     assert engine._registered_premium_cap({}) == 0
@@ -221,7 +223,7 @@ def test_no_retry_without_reasoning_controls(router, monkeypatch):
 
     @contextmanager
     def reject(url, **kwargs):
-        attempts.append(json.loads(kwargs["data"]))
+        attempts.append((url, json.loads(kwargs["data"])))
         raise urllib.error.HTTPError(url, 400, "thinking", {}, None)
         yield []
 
@@ -229,8 +231,11 @@ def test_no_retry_without_reasoning_controls(router, monkeypatch):
     router.providers = {"gemini": router.gemini}
     with pytest.raises(P.ProviderError):
         list(router.stream_smart(MESSAGES, tier="kun"))
-    assert len(attempts) == 1
-    assert attempts[0]["generationConfig"]["thinkingConfig"]["thinkingLevel"] == "HIGH"
+    expected = router.plan_candidate_chain(MESSAGES, tier="kun")
+    assert len(attempts) == len(expected) == 2
+    assert len({url for url, _ in attempts}) == len(attempts)
+    assert all(body["generationConfig"]["thinkingConfig"]["thinkingLevel"] == "HIGH"
+               for _, body in attempts)
 
 
 @pytest.mark.parametrize("offset", range(1, 24))
@@ -284,8 +289,79 @@ def test_deep_call_rejects_lite_provider_response(router, monkeypatch, pid):
 def test_kun_accepts_dated_revision_and_reports_it(router, monkeypatch):
     @contextmanager
     def revision(url, **kwargs):
-        yield [_frame({"modelVersion": "gemini-3-flash-preview-2026-01-01"}),
+        yield [_frame({"modelVersion": "gemini-helium-2026-01-01"}),
                _answer("gemini", "ok", "STOP")]
     monkeypatch.setattr(P, "open_pooled_stream", revision)
     events = list(router.stream_smart(MESSAGES, tier="kun", model_override="gemini"))
-    assert events[-1][1]["usage"]["reported_model"] == "gemini-3-flash-preview-2026-01-01"
+    assert events[-1][1]["usage"]["reported_model"] == "gemini-helium-2026-01-01"
+
+
+@pytest.mark.parametrize("pid", ["gemini", "nvidia", "groq", "openrouter"])
+def test_probe_preflight_and_single_dispatch(router, monkeypatch, capsys, pid):
+    from scripts import verify_engine14 as probe
+    calls = []
+    targets = probe.TARGETS[pid]
+    monkeypatch.setenv("GOKBORU_TEST_" + pid.upper() + "_API_KEY", "fixture")
+
+    @contextmanager
+    def fake(url, **kwargs):
+        body = json.loads(kwargs["data"])
+        tier = list(targets)[len(calls)]
+        calls.append(tier)
+        if pid == "gemini":
+            wire = P.GeminiProvider.wire_model(targets[tier])
+            assert f"/models/{wire}:" in url
+            cfg = body["generationConfig"]
+            assert cfg["maxOutputTokens"] == probe.CAPS[tier]
+            if tier == "kun":
+                assert wire == "gemini-helium"
+                assert cfg["thinkingConfig"] == {"thinkingLevel": "HIGH"}
+                assert kwargs["read_timeout"] == 310
+            yield [_frame({"modelVersion": wire}), _answer(pid, "ok", "STOP")]
+        else:
+            assert body["model"] == targets[tier]
+            assert body["max_tokens"] == probe.CAPS[tier]
+            if pid == "nvidia":
+                assert body["chat_template_kwargs"]["enable_thinking"] == (tier != "yalin")
+            if pid == "openrouter" and tier == "kun":
+                assert body["reasoning"] == {"effort": "high", "exclude": True}
+            yield [_frame({"model": body["model"], "choices": []}), _answer(pid, "ok", "stop")]
+
+    monkeypatch.setattr(P, "open_pooled_stream", fake)
+    probe.run(provider=pid)
+    assert calls == []
+    capsys.readouterr()
+    probe.run(live=True, provider=pid)
+    rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert calls == list(targets) == [r["routed_tier"] for r in rows]
+    assert all(r["answer"] == "ok" and r["seconds"] >= r["first_token_seconds"] for r in rows)
+
+
+@pytest.mark.parametrize("fault", ["wrong", "absent", "rate", "bad_payload", "denied"])
+def test_probe_failure_stops_without_second_call(router, monkeypatch, capsys, fault):
+    from scripts import verify_engine14 as probe
+    calls = []
+    monkeypatch.setenv("GOKBORU_TEST_GEMINI_API_KEY", "AQ.fixture")
+
+    @contextmanager
+    def fake(url, **kwargs):
+        calls.append(url)
+        if fault in ("rate", "bad_payload", "denied"):
+            code = {"rate": 429, "bad_payload": 400, "denied": 403}[fault]
+            raise urllib.error.HTTPError(url, code, "thinking", {}, None)
+        yield [_frame({"modelVersion": "wrong-model" if fault == "wrong" else None}),
+               _answer("gemini", "unverified", "STOP")]
+
+    monkeypatch.setattr(P, "open_pooled_stream", fake)
+    with pytest.raises(SystemExit, match="durduruldu"):
+        probe.run(live=True)
+    assert len(calls) == 1 and not capsys.readouterr().out
+
+
+def test_probe_refuses_missing_key_and_ineligible_tier(router, monkeypatch):
+    from scripts import verify_engine14 as probe
+    monkeypatch.delenv("GOKBORU_TEST_GEMINI_API_KEY", raising=False)
+    with pytest.raises(SystemExit, match="anahtarı bulunamadı"):
+        probe.run(live=True)
+    with pytest.raises(SystemExit, match="onaylı değil"):
+        probe.run(provider="groq", tier="kun")

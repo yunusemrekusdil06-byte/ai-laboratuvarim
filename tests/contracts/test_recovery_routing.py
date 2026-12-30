@@ -46,7 +46,7 @@ class RecoveryRouting(unittest.TestCase):
         self.router = P.ModelRouter(dict(ALL_PROVIDER_KEYS))
 
     def test_tasks(self):
-        self.assertEqual(self.router.config.get("version"), "6.1.0-dalga1-clean")
+        self.assertEqual(self.router.config.get("version"), "6.2.0-fleet-20261230")
         for tier, models in POOLS.items():
             for task in ("general", "code", "econ", "vision", "pdf"):
                 with self.subTest(tier=tier, task=task):
@@ -69,14 +69,14 @@ class RecoveryRouting(unittest.TestCase):
         for tier, selection in [
             ("kun", "groq/qwen/qwen3.8-27b"),
             ("kun", "pollinations/openai"),
-            ("yalin", "sambanova/DeepSeek-V3-0324"),
+            ("yalin", "sambanova/GLM-5.3"),
             ("kun", "openrouter/openrouter/free"),
             ("alaz", "unknown"),
         ]:
             with self.subTest(tier=tier, selection=selection):
                 with self.assertRaises(ValueError):
                     self.router.plan_candidate_chain(MESSAGES, tier=tier, model_override=selection)
-        pair = ("sambanova", "Meta-Llama-3.3-70B-Instruct")
+        pair = ("sambanova", "gemma-4-31B-it")
         chain = self.router.plan_candidate_chain(MESSAGES, tier="alaz", model_override="/".join(pair))
         self.assertEqual(chain[0], pair)
 
@@ -98,7 +98,7 @@ class RecoveryRouting(unittest.TestCase):
                         cfg["tiers"]["yalin"]["model_pool"] = [["groq", "qwen/qwen3.8-27b"]]
                         cfg["tiers"]["kun"]["model_pool"] = [["groq", "qwen/qwen3.8-27b"]]
                     elif failure == "outside_pool":
-                        cfg["tiers"]["kun"]["model_pool"] = [["sambanova", "DeepSeek-V3-0324"]]
+                        cfg["tiers"]["kun"]["model_pool"] = [["sambanova", "GLM-5.3"]]
                         cfg["tiers"]["kun"]["task_chains"]["general"].append(["groq", "qwen/qwen3.8-27b"])
                     elif failure == "missing_task":
                         del cfg["tiers"]["kun"]["task_chains"]["pdf"]
@@ -107,7 +107,7 @@ class RecoveryRouting(unittest.TestCase):
                     P.load_models_config()
 
     def test_quota_blocks_auto_and_manual_dispatch(self):
-        for selection in (None, "sambanova/DeepSeek-V3-0324"):
+        for selection in (None, "sambanova/GLM-5.3"):
             with self.subTest(selection=selection), patch.object(P, "rank_candidates_by_welfare", return_value=([], ["blocked"])):
                 calls = []
                 for pid, provider in self.router.providers.items():
@@ -119,7 +119,7 @@ class RecoveryRouting(unittest.TestCase):
     def test_actual_stream_dispatch_stays_in_kun(self):
         from types import SimpleNamespace
         primary = ("openrouter", "z-ai/glm-5.3:free")
-        secondary = ("sambanova", "DeepSeek-V3-0324")
+        secondary = ("sambanova", "GLM-5.3")
         ranked = [SimpleNamespace(provider=p, model=m, q_det=0.9, shadow_price=0.0,
                                   p_fail=0.0, welfare_u=0.8, effective_tier="kun")
                   for p, m in (primary, secondary)]

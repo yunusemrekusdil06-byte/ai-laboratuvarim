@@ -40,7 +40,11 @@ _BASE_QUALITY: Dict[str, float] = {
     "z-ai/glm-5.3:free": 0.91,
     "gemini-3-flash-preview": 0.90,
     "gemini-3.8-flash": 0.92,
-    "gemini-helium": 0.93,
+    "gemini-helium": 0.95,
+    "gemini-4-helium": 0.95,
+    "particle-ai/particle-1:free": 0.92,
+    "gemma-4-31b-it": 0.88,
+    "openai/gpt-oss-20b": 0.83,
     "qwen/qwen4-35b-a3b": 0.89,
     "openai/gpt-oss-120b": 0.88,
     "nvidia/nemotron-3.5-super-vl:free": 0.87,
@@ -74,8 +78,13 @@ _MODEL_MAX_TIER: Dict[str, str] = {
     "gemini-helium": "kun",
     "qwen/qwen4-35b-a3b": "kun",
     "openai/gpt-oss-120b": "alaz",
-    "DeepSeek-V3-0324": "kun",
-    "deepseek/deepseek-v3-0324": "kun",
+    "gemini-4-helium": "kun",
+    "particle-ai/particle-1:free": "kun",
+    "GLM-5.3": "kun",
+    "deepseek/deepseek-v4-pro": "kun",
+    # This adapter cannot request a thinking level for Gemma.
+    "gemma-4-31b-it": "alaz",
+    "openai/gpt-oss-20b": "yalin",
     "nvidia/nemotron-3.5-super-vl:free": "kun",
     "qwen/qwen3.8-27b": "alaz",
     "gemini-3.5-flash-lite": "yalin",
@@ -161,11 +170,16 @@ def rank_candidates_by_welfare(
 
         q_det = compute_q_det(pid, model, tier=requested_tier, task_type=task_type)
         l_hat = _LATENCY_PENALTY.get(pid, 0.30)
+        # Prefer the low-latency Gemini option for short text, without
+        # changing the quality score or overriding quota and circuit checks.
+        prefer_fast = (requested_tier == "yalin" and model == "gemini-3.5-flash-lite"
+                       and task_type in ("general", "econ"))
         p_fail = cb.failure_probability(cb_key, now=now)
         lam = shadow_price_lambda(qg.scarcity_ratio(pid, now=now))
         # Küçük deterministik sıra koruma bonusu (eşit puanlarda yapılandırılmış sırayı korur)
         order_tie = max(0.0, 0.015 - idx * 0.002)
-        u_score = round(q_det - alpha * l_hat - beta * p_fail - gamma * lam + order_tie, 4)
+        speed_bonus = 0.10 if prefer_fast else 0.0
+        u_score = round(q_det - alpha * l_hat - beta * p_fail - gamma * lam + order_tie + speed_bonus, 4)
         eff_tier, _ = resolve_effective_tier(requested_tier, model)
         ranked.append(
             WelfareCandidate(
