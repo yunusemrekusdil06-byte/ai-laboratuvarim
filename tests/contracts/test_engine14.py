@@ -551,3 +551,98 @@ def test_metrics_only_omits_model_text_and_usage(router, monkeypatch, capsys):
     assert row["characters"] == len(message)
     assert row["markers"]["magnitude_8_33"] and row["markers"]["magnitude_1_85"]
     assert row["seconds"] >= row["first_token_seconds"] >= 0
+
+
+@pytest.mark.parametrize("status", [429, 503])
+@pytest.mark.parametrize("cooled", [False, True])
+def test_yalin_backup_uses_distinct_available_service(router, monkeypatch, status, cooled):
+    chain = [["gemini", "gemma-4-31b-it"], ["gemini", "gemini-3.5-flash-lite"],
+             ["groq", "qwen/qwen3.8-27b"], ["nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"]]
+    router.config["tiers"]["yalin"]["task_chains"]["econ"] = chain
+    if cooled:
+        router.groq.key_pool.mark_rate_limited("fixture")
+    calls = []
+
+    @contextmanager
+    def send(url, **kwargs):
+        if "googleapis.com" in url:
+            calls.append("gemini")
+            raise urllib.error.HTTPError(url, status, "PRIVATE", {}, None)
+        calls.append("groq" if "groq.com" in url else "nvidia")
+        yield [_answer(calls[-1], "Tamam", "stop")]
+
+    monkeypatch.setattr(P, "open_pooled_stream", send)
+    events = list(router.stream_smart(MESSAGES, tier="yalin", task_type="econ", model_override="gemini"))
+    assert calls == ["gemini", "nvidia" if cooled else "groq"]
+    assert sum(event == "fallback" for event, _ in events) == 1
+    meta = events[-1][1]
+    assert meta["resolved_tier"] == "yalin" and meta["attempts"] == 2
+    assert meta["provider"] == calls[-1] and meta["fallback_used"]
+    assert meta["failed_candidates"] == [f"gemini/gemma-4-31b-it: HTTP {status}"]
+    assert "PRIVATE" not in repr(events)
+
+
+def test_yalin_backup_exhausted_rate_limits_keep_429(router, monkeypatch):
+    calls = []
+
+    @contextmanager
+    def reject(url, **kwargs):
+        calls.append(url)
+        raise urllib.error.HTTPError(url, 429, "PRIVATE", {}, None)
+        yield []
+
+    monkeypatch.setattr(P, "open_pooled_stream", reject)
+    with pytest.raises(P.ProviderError) as error:
+        list(router.stream_smart(MESSAGES, tier="yalin", task_type="econ"))
+    assert len(calls) == 2
+    assert error.value.status_code == 429
+    assert not router.last_route_meta
+
+
+def test_yalin_backup_shared_pool_cools_before_second_model(router, monkeypatch):
+    calls = []
+    router.providers = {"gemini": router.gemini}
+
+    @contextmanager
+    def reject(url, **kwargs):
+        calls.append(url)
+        raise urllib.error.HTTPError(url, 429, "fixture", {}, None)
+        yield []
+
+    monkeypatch.setattr(P, "open_pooled_stream", reject)
+    events = []
+    with pytest.raises(P.ProviderError) as error:
+        events.extend(router.stream_smart(MESSAGES, tier="yalin", task_type="econ"))
+    assert error.value.status_code == 429 and len(calls) == 1
+    assert all(kind not in ("fallback", "route_meta") for kind, _ in events)
+
+
+def test_yalin_backup_mixed_errors_are_not_all_rate_limits(router, monkeypatch):
+    codes = [429, 503]
+
+    @contextmanager
+    def reject(url, **kwargs):
+        raise urllib.error.HTTPError(url, codes.pop(0), "fixture", {}, None)
+        yield []
+
+    monkeypatch.setattr(P, "open_pooled_stream", reject)
+    with pytest.raises(P.ProviderError) as error:
+        list(router.stream_smart(MESSAGES, tier="yalin", task_type="econ"))
+    assert error.value.status_code == 503 and not codes
+
+
+def test_yalin_backup_never_splices_partial_response(router, monkeypatch):
+    calls = []
+
+    @contextmanager
+    def interrupted(url, **kwargs):
+        calls.append(url)
+        yield [_answer("gemini", "Yarım")]
+
+    monkeypatch.setattr(P, "open_pooled_stream", interrupted)
+    events = []
+    with pytest.raises(P.ProviderError):
+        events.extend(router.stream_smart(MESSAGES, tier="yalin", task_type="econ",
+                                          model_override="gemini"))
+    assert len(calls) == 1 and ("token", "Yarım") in events
+    assert all(kind not in ("fallback", "route_meta") for kind, _ in events)
