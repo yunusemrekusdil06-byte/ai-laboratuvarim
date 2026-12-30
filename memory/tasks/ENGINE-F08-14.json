@@ -1,18 +1,18 @@
 {
   "accept": "D12 Paket 14 A/B motor güvenilirliği, kullanım ve gerçek ilerleme",
   "base": "f906423b5d3b557c76bdc91986abe7a06e376bba",
-  "branch": null,
+  "branch": "review/work/ENGINE-F08-14/dexter-1",
   "contracts": [
     "engine-f08-14"
   ],
   "deps": [
     "RC4-CANDIDATE"
   ],
-  "generation": 0,
+  "generation": 1,
   "green": null,
   "id": "ENGINE-F08-14",
   "next": "D12 Paket 14 A/B motor güvenilirliği, kullanım ve gerçek ilerleme",
-  "owner": null,
+  "owner": "dexter",
   "paths": [
     "gokboru/app/agent_core.py",
     "gokboru/app/providers.py",
@@ -37,8 +37,8 @@
     "gokboru/engineering_ledger/events.jsonl"
   ],
   "remote": null,
-  "rev": 0,
+  "rev": 1,
   "reviewer": null,
-  "state": "READY",
+  "state": "CLAIMED",
   "title": "D12 Paket 14 A/B motor güvenilirliği, kullanım ve gerçek ilerleme"
 }
