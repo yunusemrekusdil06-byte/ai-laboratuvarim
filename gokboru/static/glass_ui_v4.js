@@ -423,6 +423,34 @@
   /* ── 6. SETTINGS V4 (78686 / 78688 / 78690 — ZERO PIN, ZERO VİZYON) ────── */
   let _settingsView = "root";
 
+  const STYLE_FIELD = "gb_style_v4";
+  const savingStyles = new Set();
+  function styleOwner() {
+    const auth = window.__gbAuthMe;
+    if (!auth?.authenticated) return "";
+    return auth.profile_id && auth.profile_id === window.state?.activeProfileId ? auth.profile_id : null;
+  }
+  function normalizeStyle(raw) {
+    const val = raw && typeof raw === "object" ? raw : {};
+    const level = (key, fallback) => [0, 1, 2].includes(val[key]) ? val[key] : fallback;
+    return {
+      mode: val.mode === "teknik" ? "teknik" : "genel",
+      tone: ["Doğal", "Profesyonel", "Akademik", "Samimi", "Direkt"].includes(val.tone) ? val.tone : "Profesyonel",
+      prompt: typeof val.prompt === "string" ? val.prompt : "",
+      warmth: level("warmth", 1), detail: level("detail", 2), lists: level("lists", 2), emoji: level("emoji", 0),
+      voice: val.voice === "tr-TR-Ahmet" ? val.voice : "tr-TR-Emel",
+      speed: [0.75, 1, 1.25, 1.5].includes(val.speed) ? val.speed : 1
+    };
+  }
+  function readStyle(owner, key) {
+    let local, remote;
+    try { local = JSON.parse(localStorage.getItem(key)); } catch {}
+    if (owner && window.state?.profileOwner === owner) {
+      try { remote = JSON.parse(window.state.profile[STYLE_FIELD]); } catch {}
+    }
+    return { values: normalizeStyle(local?.pending ? local : remote || local), pending: !!local?.pending };
+  }
+
   function ensureSettingsV4() {
     if (document.getElementById("gbSettingsV4Overlay")) return;
     const ov = document.createElement("div");
@@ -440,7 +468,10 @@
     const themePref = localStorage.getItem("gb_theme_v4") || "dark";
     const themeLabel = themePref === "light" ? "Açık" : themePref === "system" ? "Sistem" : "Koyu";
     const auth = window.__gbAuthMe || {};
-    const stylePref = JSON.parse(localStorage.getItem("gb_style_v4") || '{"mode":"genel","tone":"Profesyonel","prompt":"","warmth":1,"detail":2,"lists":2,"emoji":0,"voice":"tr-TR-Emel","speed":1}');
+    const owner = styleOwner();
+    const styleKey = owner ? STYLE_FIELD + ":" + owner : STYLE_FIELD;
+    const style = readStyle(owner, styleKey);
+    const stylePref = style.values;
 
     if (_settingsView === "root") {
       panel.innerHTML = `
@@ -569,6 +600,7 @@
           </button>
         </div>
         <div class="gb-v4-sheet-body">
+          <p id="gbCustStatus" role="status">${owner ? "Tercihleri profilinize kaydedebilirsiniz." : "Misafir tercihleri bu cihazda kalır."}</p>
           <div class="gb-v4-group">
             <div class="gb-v4-group-row" style="cursor:default;"><span>Eklentiler</span><span class="gb-v4-group-sub">TCMB · FRED · Web · Grafik</span></div>
             <div class="gb-v4-group-row" style="cursor:default;"><span>Bellek (Öğrenilen Hafıza)</span><span class="gb-v4-group-sub">Aktif</span></div>
@@ -581,8 +613,8 @@
 
           <div>
             <div style="font-size:13px;font-weight:600;margin-bottom:6px;padding-left:4px;">Gökbörü'nün yanıt verme şekli</div>
-            <textarea id="gbCustPrompt" rows="3" placeholder='Örn. "Kısa ve net yaz", "akademik kaynak göster", "uzun tire kullanma"'
-              style="width:100%;padding:12px 14px;border-radius:18px;background:var(--gb-glass-soft);border:1px solid var(--gb-border);color:var(--gb-text);font-size:13px;outline:none;resize:none;">${stylePref.prompt || ""}</textarea>
+            <textarea aria-label="Yanıt tercihleri" id="gbCustPrompt" rows="3" placeholder='Örn. "Kısa ve net yaz", "akademik kaynak göster", "uzun tire kullanma"'
+              style="width:100%;padding:12px 14px;border-radius:18px;background:var(--gb-glass-soft);border:1px solid var(--gb-border);color:var(--gb-text);font-size:13px;outline:none;resize:none;"></textarea>
           </div>
 
           <div class="gb-v4-group">
@@ -616,36 +648,80 @@
       document.getElementById("gbSetBackRoot").onclick = () => renderSettingsV4("root");
       const spEl = document.getElementById("gbSlSpeed");
       spEl.oninput = () => { document.getElementById("gbSpeedVal").textContent = spEl.value + "x"; };
-      let segMode = stylePref.mode || "genel";
-      document.getElementById("gbModeSegGenel").onclick = () => { segMode = "genel"; stylePref.mode = segMode; localStorage.setItem("gb_style_v4", JSON.stringify(stylePref)); renderSettingsV4("customize"); };
-      document.getElementById("gbModeSegTeknik").onclick = () => { segMode = "teknik"; stylePref.mode = segMode; localStorage.setItem("gb_style_v4", JSON.stringify(stylePref)); renderSettingsV4("customize"); };
-      document.getElementById("gbCustSaveBtn").onclick = async () => {
+      const prompt = document.getElementById("gbCustPrompt");
+      prompt.value = stylePref.prompt;
+      document.getElementById("gbCustVoice").value = stylePref.voice;
+      const status = document.getElementById("gbCustStatus");
+      if (style.pending) status.textContent = "Bu cihazda bekleyen değişiklikler var. Eşitlemek için kaydedin.";
+      let segMode = stylePref.mode;
+      const modes = {genel: document.getElementById("gbModeSegGenel"), teknik: document.getElementById("gbModeSegTeknik")};
+      function selectMode(value) {
+        segMode = value;
+        for (const [mode, button] of Object.entries(modes)) {
+          const selected = mode === value;
+          button.setAttribute("aria-pressed", String(selected));
+          button.style.background = selected ? "var(--gb-cta-bg)" : "transparent";
+          button.style.color = selected ? "var(--gb-cta-text)" : "var(--gb-text-muted)";
+        }
+      }
+      for (const [mode, button] of Object.entries(modes)) button.onclick = () => selectMode(mode);
+      selectMode(segMode);
+      const save = document.getElementById("gbCustSaveBtn");
+      save.onclick = async () => {
+        if (owner === null || owner !== styleOwner()) {
+          status.textContent = "Profil değişti. Ayarları yeniden açın.";
+          return;
+        }
+        if (savingStyles.has(styleKey)) {
+          status.textContent = "Önceki kayıt sürüyor. Biraz sonra tekrar deneyin.";
+          return;
+        }
         const next = {
-          mode: segMode,
-          tone: document.getElementById("gbCustTone").value,
-          prompt: document.getElementById("gbCustPrompt").value.trim(),
-          warmth: Number(document.getElementById("gbSlWarmth").value),
+          mode: segMode, tone: document.getElementById("gbCustTone").value,
+          prompt: prompt.value.trim(), warmth: Number(document.getElementById("gbSlWarmth").value),
           detail: Number(document.getElementById("gbSlDetail").value),
           lists: Number(document.getElementById("gbSlLists").value),
           emoji: Number(document.getElementById("gbSlEmoji").value),
-          voice: document.getElementById("gbCustVoice").value,
-          speed: Number(spEl.value),
+          voice: document.getElementById("gbCustVoice").value, speed: Number(spEl.value)
         };
-        localStorage.setItem("gb_style_v4", JSON.stringify(next));
+        const value = JSON.stringify(next);
+        let local = false;
         try {
-          const pid = (auth && auth.profile_id) || localStorage.getItem("gokboru_profile_id") || "yunus";
-          const ruleSummary = next.prompt
-            ? `Kullanıcı stil tercihi (${next.mode}/${next.tone}): ${next.prompt}`
-            : `Kullanıcı stil tercihi: mod=${next.mode}, ton=${next.tone}, sıcaklık=${next.warmth}, detay=${next.detail}`;
-          await fetch("/api/lessons", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ rule_text: ruleSummary, source_note: "Özelleştir Ayarları", profile_id: pid }),
+          localStorage.setItem(styleKey, owner ? JSON.stringify({...next, pending: true}) : value);
+          local = true;
+        } catch {}
+        if (!owner) {
+          status.textContent = local ? "Misafir tercihleri yalnızca bu cihaza kaydedildi." : "Cihaza kaydedilemedi.";
+          return;
+        }
+        savingStyles.add(styleKey);
+        const controls = [...panel.querySelectorAll("button, input, select, textarea")].filter(el => !el.disabled);
+        controls.forEach(el => el.disabled = true);
+        status.textContent = "Profil kaydediliyor…";
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 15000);
+        try {
+          const response = await fetch("/api/profile", {
+            method: "PUT", signal: controller.signal, headers: {"Content-Type":"application/json"},
+            body: JSON.stringify({profile_id: owner, entries: {[STYLE_FIELD]: value}})
           });
-        } catch (_) {}
-        if (typeof window.showToast === "function") window.showToast("Özelleştirme kaydedildi.", "success");
-        renderSettingsV4("root");
+          if (!response.ok) throw new Error();
+          const data = await response.json();
+          if (data.profile_id !== owner || data.saved !== 1 || data.profile?.[STYLE_FIELD] !== value) throw new Error();
+          if (styleOwner() !== owner) return;
+          window.state.profile = data.profile;
+          window.state.profileOwner = owner;
+          try { localStorage.setItem(styleKey, value); local = true; } catch { local = false; }
+          status.textContent = local ? "Tercihler bu cihaza ve profilinize kaydedildi." : "Profil kaydedildi. Cihaz kaydı başarısız.";
+        } catch {
+          status.textContent = local ? "Cihaza kaydedildi. Profil kaydı doğrulanamadı. Tekrar deneyin." : "Kayıt doğrulanamadı. Tekrar deneyin.";
+        } finally {
+          clearTimeout(timeout);
+          savingStyles.delete(styleKey);
+          controls.forEach(el => el.disabled = false);
+        }
       };
+
       return;
     }
 
@@ -761,7 +837,7 @@
               applyThemeV4(parsed.theme);
             }
             if (parsed.style && typeof parsed.style === "object") {
-              localStorage.setItem("gb_style_v4", JSON.stringify(parsed.style));
+              localStorage.setItem(styleKey, JSON.stringify({...normalizeStyle(parsed.style), pending: !!owner}));
             }
             if (parsed.drafts && typeof parsed.drafts === "object") {
               localStorage.setItem("gb_drafts_by_chat", JSON.stringify(parsed.drafts));

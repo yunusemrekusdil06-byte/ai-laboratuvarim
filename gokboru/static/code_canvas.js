@@ -74,35 +74,7 @@
 
   function copyCode(code) {
     const text = String(code || '');
-    if (typeof window.copyTextFallback === 'function') {
-      window.copyTextFallback(text, 'Kod panoya kopyalandı.');
-      return;
-    }
-    if (typeof copyTextFallback === 'function') {
-      copyTextFallback(text, 'Kod panoya kopyalandı.');
-      return;
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(
-        () => notify('Kod panoya kopyalandı.', 'success'),
-        () => notify('Kopyalama başarısız oldu.', 'error')
-      );
-      return;
-    }
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try {
-      document.execCommand('copy');
-      notify('Kod panoya kopyalandı.', 'success');
-    } catch (_err) {
-      notify('Kopyalama başarısız oldu.', 'error');
-    } finally {
-      ta.remove();
-    }
+    return window.copyTextFallback(text, 'Kod panoya kopyalandı.');
   }
 
   function downloadCode(code, lang, filename) {
@@ -117,14 +89,14 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    notify(`${outName} indirildi.`, 'success');
+    notify('İndirme başlatıldı.', 'info');
   }
 
   function ensureModalDom() {
     let modal = document.getElementById(MODAL_ID);
     if (modal) return modal;
 
-    modal = document.createElement('div');
+    modal = document.createElement('dialog');
     modal.id = MODAL_ID;
     modal.className = 'hidden fixed inset-0 flex items-center justify-center p-2 sm:p-5 gb-code-canvas-modal';
     modal.style.zIndex = '9998';
@@ -148,6 +120,7 @@
             <button type="button" id="gbCodeCanvasCloseBtn" class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-red-500/20 border border-white/10 text-xs text-zinc-300 hover:text-red-200 transition-colors" title="Kapat (Esc)">✕</button>
           </div>
         </div>
+        <div id="gbCodeCanvasFeedback" role="status"></div>
         <div id="gbCodeCanvasBody" style="background:#06090f;" class="flex-1 overflow-auto font-mono text-xs leading-6 flex">
           <div id="gbCodeCanvasGutter" style="background:#0a0e17;" class="select-none text-right pr-3 pl-3 py-4 text-zinc-600 border-r border-white/[0.07] shrink-0"></div>
           <pre id="gbCodeCanvasPre" class="flex-1 m-0 p-4 text-zinc-100 whitespace-pre overflow-x-auto"><code id="gbCodeCanvasCode"></code></pre>
@@ -161,13 +134,18 @@
       if (ev.target === modal) closeModal();
     });
     document.getElementById('gbCodeCanvasCloseBtn').addEventListener('click', closeModal);
-    document.getElementById('gbCodeCanvasCopyBtn').addEventListener('click', () => {
-      copyCode(modalState.code);
-      const btn = document.getElementById('gbCodeCanvasCopyBtn');
-      if (btn) {
-        const prev = btn.textContent;
-        btn.textContent = 'Kopyalandı ✓';
-        setTimeout(() => { btn.textContent = prev; }, 1400);
+    const copy = document.getElementById('gbCodeCanvasCopyBtn');
+    copy.addEventListener('click', async () => {
+      if (copy.disabled) return;
+      copy.disabled = true;
+      const code = modalState.code;
+      try {
+        const ok = await copyCode(code);
+        if (modal.open && modalState.code === code) {
+          document.getElementById('gbCodeCanvasFeedback').textContent = ok ? 'Kod kopyalandı.' : 'Kopyalanamadı. Metni seçerek kopyalayın.';
+        }
+      } finally {
+        copy.disabled = false;
       }
     });
     document.getElementById('gbCodeCanvasDownloadBtn').addEventListener('click', () => {
@@ -177,8 +155,10 @@
       modalState.wordWrap = !modalState.wordWrap;
       applyWrapState();
     });
-    document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape' && !modal.classList.contains('hidden')) {
+    modal.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        ev.stopPropagation();
+        ev.preventDefault();
         closeModal();
       }
     });
@@ -230,12 +210,15 @@
     if (codeEl) codeEl.textContent = code;
 
     applyWrapState();
+    document.getElementById('gbCodeCanvasFeedback').textContent = '';
     modal.classList.remove('hidden');
+    if (!modal.open) modal.showModal();
+    document.getElementById('gbCodeCanvasCloseBtn').focus();
   }
 
   function closeModal() {
     const modal = document.getElementById(MODAL_ID);
-    if (modal) modal.classList.add('hidden');
+    if (modal) { modal.close(); modal.classList.add('hidden'); }
   }
 
   function enhanceCodeBlock(pre) {

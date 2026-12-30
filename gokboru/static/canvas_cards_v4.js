@@ -31,7 +31,9 @@
   }
 
   function toast(msg, type) {
-    if (typeof window.showToast === "function") {
+    if (document.getElementById("gbCanvasViewerV4")?.open) {
+      document.getElementById("gbCanvasSub").textContent = msg;
+    } else if (typeof window.showToast === "function") {
       window.showToast(msg, type || "info");
     }
   }
@@ -40,7 +42,8 @@
   function ensureCanvasOverlay() {
     let ov = document.getElementById("gbCanvasViewerV4");
     if (ov) return ov;
-    ov = document.createElement("div");
+    ov = document.createElement("dialog");
+    ov.setAttribute("aria-labelledby", "gbCanvasTitle");
     ov.id = "gbCanvasViewerV4";
     ov.className = "gb-canvas-overlay-v4";
     ov.setAttribute("role", "dialog");
@@ -54,7 +57,7 @@
             </button>
             <div class="gb-canvas-title-wrap">
               <div id="gbCanvasTitle" class="gb-canvas-title">Belge</div>
-              <div id="gbCanvasSub" class="gb-canvas-sub">GÖKBÖRÜ Canvas</div>
+              <div role="status" id="gbCanvasSub" class="gb-canvas-sub">GÖKBÖRÜ Canvas</div>
             </div>
           </div>
           <div class="gb-canvas-head-right" style="position:relative;">
@@ -86,6 +89,18 @@
     document.getElementById("gbCanvasCloseBtn").onclick = closeCanvasViewer;
     const menuBtn = document.getElementById("gbCanvasMenuBtn");
     const menuDrop = document.getElementById("gbCanvasMenuDrop");
+    menuBtn.setAttribute("aria-controls", menuDrop.id);
+    ov.addEventListener("cancel", event => {
+      event.preventDefault();
+      if (menuDrop.hidden) closeCanvasViewer();
+      else {
+        setCanvasMenu(false);
+        menuBtn.focus();
+      }
+    });
+    ov.addEventListener("keydown", event => {
+      if (event.key === "Escape") event.stopPropagation();
+    });
     menuBtn.onclick = (e) => {
       e.stopPropagation();
       for (const button of menuDrop.querySelectorAll("[data-canvas-act]")) {
@@ -93,26 +108,50 @@
         const act = button.dataset.canvasAct;
         button.style.display = ((act === "copy" && pdf) || (["docs","drive"].includes(act) && !pdf)) ? "none" : "";
       }
-      menuDrop.hidden = !menuDrop.hidden;
+      setCanvasMenu(menuDrop.hidden);
     };
     document.addEventListener("click", (e) => {
       if (!menuDrop.hidden && !menuDrop.contains(e.target) && e.target !== menuBtn) {
-        menuDrop.hidden = true;
+        setCanvasMenu(false);
       }
     });
 
     menuDrop.querySelectorAll("[data-canvas-act]").forEach((btn) => {
       btn.onclick = () => {
-        menuDrop.hidden = true;
+        setCanvasMenu(false);
         handleCanvasExportAction(btn.getAttribute("data-canvas-act"));
       };
     });
     return ov;
   }
 
+  function setCanvasMenu(open) {
+    document.getElementById("gbCanvasMenuDrop").hidden = !open;
+    document.getElementById("gbCanvasMenuBtn").setAttribute("aria-expanded", String(open));
+  }
+
+  function releaseCanvas() {
+    const active = stateV4.activeCanvas;
+    stateV4.activeCanvas = null;
+    active?.controller?.abort();
+    if (active?.downloadUrl?.startsWith("blob:")) URL.revokeObjectURL(active.downloadUrl);
+  }
+
+  function showCanvas(ov) {
+    setCanvasMenu(false);
+    ov.classList.add("open");
+    if (!ov.open) ov.showModal();
+    document.getElementById("gbCanvasCloseBtn").focus();
+  }
+
   function closeCanvasViewer() {
     const ov = document.getElementById("gbCanvasViewerV4");
-    if (ov) ov.classList.remove("open");
+    if (!ov) return;
+    releaseCanvas();
+    setCanvasMenu(false);
+    ov.classList.remove("open");
+    ov.close();
+    document.getElementById("gbCanvasBody").replaceChildren();
   }
 
   async function handleCanvasExportAction(action) {
@@ -173,7 +212,7 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
-      toast("Dosya indirildi.", "success");
+      toast("İndirme başlatıldı.", "info");
       return;
     }
 
@@ -226,54 +265,85 @@
   async function openPdfCanvas(opts) {
     const o = opts || {};
     const title = String(o.title || "GÖKBÖRÜ AI Raporu").trim();
-    const subtitle = String(o.subtitle || "Modern PDF Canvas Belgesi").trim();
+    const subtitle = String(o.subtitle || "PDF Canvas").trim();
     const contentMd = String(o.contentMd || "").trim();
     const ov = ensureCanvasOverlay();
-    const titleEl = document.getElementById("gbCanvasTitle");
-    const subEl = document.getElementById("gbCanvasSub");
-    const bodyEl = document.getElementById("gbCanvasBody");
-
-    titleEl.textContent = title;
-    subEl.textContent = "PDF Belgesi · Hazırlanıyor...";
-    bodyEl.innerHTML = renderEditorialPreviewHtml(title, subtitle, contentMd);
-    stateV4.activeCanvas = {
-      kind: "pdf",
-      title,
-      subtitle,
-      rawText: contentMd,
-      docId: o.docId || null,
-      downloadUrl: o.downloadUrl || null,
+    releaseCanvas();
+    const active = stateV4.activeCanvas = {
+      kind: "pdf", title, subtitle, rawText: contentMd, controller: new AbortController()
     };
-    ov.classList.add("open");
-
-    const active = stateV4.activeCanvas;
-    if (active.downloadUrl) {
-      subEl.textContent = "PDF · Belge önizlemesi";
-    } else if (!o.docId && contentMd) {
-      try {
-        const res = await fetch("/api/canvas/pdf", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title, subtitle, content_md: contentMd }),
+    const sub = document.getElementById("gbCanvasSub");
+    const body = document.getElementById("gbCanvasBody");
+    const menu = document.getElementById("gbCanvasMenuBtn");
+    document.getElementById("gbCanvasTitle").textContent = title;
+    sub.textContent = "PDF hazırlanıyor…";
+    body.innerHTML = renderEditorialPreviewHtml(title, subtitle, contentMd);
+    menu.disabled = true;
+    showCanvas(ov);
+    const signal = active.controller.signal;
+    const timer = setTimeout(() => active.controller.abort(), 30000);
+    try {
+      let url = o.downloadUrl;
+      let id = o.docId;
+      if (!url && !id) {
+        if (!contentMd) throw new Error();
+        const response = await fetch("/api/canvas/pdf", {
+          method: "POST", signal, headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({title, subtitle, content_md: contentMd})
         });
-        if (active !== stateV4.activeCanvas) return;
-        if (res.ok) {
-          const data = await res.json();
-          if (active !== stateV4.activeCanvas) return;
-          active.docId = data.id || data.doc_id;
-          stateV4.activeCanvas.downloadUrl = data.download_url;
-          subEl.textContent = `PDF Hazır · ${Math.max(1, Math.round((data.size_bytes || 1024) / 1024))} KB`;
-        } else {
-          subEl.textContent = "PDF Önizleme";
-        }
-      } catch (_) {
-        if (active !== stateV4.activeCanvas) return;
-        subEl.textContent = "PDF Önizleme";
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        id = data.id || data.doc_id;
+        if (!id) throw new Error();
       }
-    } else if (o.docId) {
-      subEl.textContent = "PDF Hazır";
+      if (!url) {
+        if (!/^pdf_[a-f0-9]{12}$/.test(id)) throw new Error();
+        url = "/api/canvas/pdf/" + id;
+      }
+      if (stateV4.activeCanvas !== active) return;
+      const response = await fetch(url, {signal});
+      if (!response.ok || !/^application\/pdf\b/i.test(response.headers.get("Content-Type") || "")) throw new Error();
+      const file = await response.blob();
+      if (await file.slice(0, 5).text() !== "%PDF-" || !(await file.slice(-1024).text()).includes("%%EOF")) throw new Error();
+      if (stateV4.activeCanvas !== active) return;
+      active.downloadUrl = URL.createObjectURL(file);
+      menu.disabled = false;
+      sub.textContent = "PDF hazır · " + Math.ceil(file.size / 1024) + " KB";
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "gb-canvas-open-btn";
+      const text = body.firstElementChild;
+      const frame = document.createElement("iframe");
+      frame.title = "PDF ön izleme";
+      frame.className = "gb-pdf-frame";
+      let shown = false;
+      function switchView() {
+        shown = !shown;
+        if (shown && !frame.src) frame.src = active.downloadUrl;
+        text.hidden = shown;
+        frame.hidden = !shown;
+        toggle.textContent = shown ? "Metni göster" : "PDF’yi göster";
+      }
+      body.prepend(toggle);
+      body.append(frame);
+      frame.hidden = true;
+      toggle.textContent = "PDF’yi göster";
+      toggle.onclick = switchView;
+      if (navigator.pdfViewerEnabled) switchView();
+    } catch {
+      if (stateV4.activeCanvas !== active) return;
+      sub.textContent = "PDF alınamadı. Metin ön izlemesi açık.";
+      const retry = document.createElement("button");
+      retry.className = "gb-canvas-open-btn";
+      retry.type = "button";
+      retry.textContent = "Tekrar dene";
+      retry.onclick = () => openPdfCanvas(o);
+      body.prepend(retry);
+    } finally {
+      clearTimeout(timer);
     }
   }
+
 
   function openCodeCanvas(opts) {
     const o = opts || {};
@@ -281,6 +351,8 @@
     const lang = String(o.lang || "txt").trim();
     const code = String(o.code || "");
     const ov = ensureCanvasOverlay();
+    releaseCanvas();
+    document.getElementById("gbCanvasMenuBtn").disabled = false;
     document.getElementById("gbCanvasTitle").textContent = title;
     document.getElementById("gbCanvasSub").textContent = `Kod Canvas · ${lang.toUpperCase()}`;
     document.getElementById("gbCanvasBody").innerHTML = `
@@ -292,7 +364,7 @@
       ext: lang.toLowerCase().replace(/[^a-z0-9]/g, "") || "txt",
       rawText: code,
     };
-    ov.classList.add("open");
+    showCanvas(ov);
   }
 
   function createCanvasCardEl(opts) {
@@ -758,10 +830,11 @@
     window.exportMessageToPdf = function (idx) {
       const msg = window.state && Array.isArray(window.state.messages) ? window.state.messages[idx] : null;
       const content = msg ? String(msg.content || "") : "";
+      if (!content.trim()) return toast("Belge için mesaj bulunamadı.", "error");
       openPdfCanvas({
         title: "GÖKBÖRÜ AI Belgesi",
         subtitle: "Sohbet Çıktısı · Modern PDF",
-        contentMd: content || "Belge içeriği hazır.",
+        contentMd: content,
       });
     };
 

@@ -145,7 +145,7 @@
   <link rel="stylesheet" href="/static/design_tokens_v2.css?v=1" />
   <link rel="stylesheet" href="/static/flagship_ui_v2.css?v=1" />
   <link rel="stylesheet" href="/static/oled_corporate_v3.css?v=1" />
-  <link rel="stylesheet" href="/static/glass_v4.css?v=51" />
+  <link rel="stylesheet" href="/static/glass_v4.css?v=51.1" />
   <link rel="stylesheet" href="/static/design01_faz1.css?v=7" />
 </head>
 <body class="bg-obsidian text-zinc-100 font-sans antialiased h-[100dvh] w-full overflow-hidden selection:bg-sky-400/30 selection:text-sky-100">
@@ -1152,8 +1152,10 @@
           ta.select();
           if (!document.execCommand('copy')) throw new Error('Copy refused');
           showToast(msg, 'success');
+          return true;
         } catch {
           showToast('Kopyalanamadı. Metni seçerek kopyalayın.', 'error');
+          return false;
         } finally {
           ta.remove();
           if (opener?.isConnected) opener.focus({preventScroll: true});
@@ -1161,10 +1163,10 @@
       };
       try {
         if (navigator.clipboard?.writeText) {
-          return navigator.clipboard.writeText(text).then(() => showToast(msg, 'success'), legacyCopy);
+          return navigator.clipboard.writeText(text).then(() => { showToast(msg, 'success'); return true; }, legacyCopy);
         }
       } catch { /* Fall back to the browser copy command. */ }
-      legacyCopy();
+      return legacyCopy();
     }
 
     function sendTelemetrySignal(signalType, summary = '', details = {}) {
@@ -2582,8 +2584,11 @@
       state.notebookDocs = d.documents || [];
     }
     async function loadProfile() {
-      const d = await apiFetch(`/api/profile?profile_id=${encodeURIComponent(state.activeProfileId)}`);
+      const profileId = state.activeProfileId;
+      const d = await apiFetch(`/api/profile?profile_id=${encodeURIComponent(profileId)}`);
+      if (state.activeProfileId !== profileId || d.profile_id !== profileId) return;
       state.profile = d.profile || {};
+      state.profileOwner = profileId;
     }
     async function loadMemories() {
       const status = document.getElementById('memoryStatusFilter')?.value || 'active';
@@ -4249,7 +4254,7 @@
   </script>
   <script src="/static/gb_utils.js?v=1"></script>
   <script src="/static/ui_polish.js?v=2"></script>
-  <script src="/static/code_canvas.js?v=2"></script>
+  <script src="/static/code_canvas.js?v=2.1"></script>
   <script src="/static/mention_plugins.js?v=2"></script>
   <script src="/static/google_auth_ui.js?v=45"></script>
   <script src="/static/pdf_studio.js?v=14"></script>
@@ -4277,8 +4282,8 @@
   <script src="/static/dual_panel_v3.js?v=2"></script>
   <script src="/static/settings_customize_v3.js?v=2"></script>
   <script src="/static/studio.js?v=1"></script>
-  <script src="/static/glass_ui_v4.js?v=50"></script>
-  <script src="/static/canvas_cards_v4.js?v=46"></script>
+  <script src="/static/glass_ui_v4.js?v=50.1"></script>
+  <script src="/static/canvas_cards_v4.js?v=46.1"></script>
   <script src="/static/design01_faz1.js?v=3.1"></script>
 
   <!-- Dalga 3 (H3.4): Gerçek getUserMedia Yarım Ekran Kamera Modalı -->

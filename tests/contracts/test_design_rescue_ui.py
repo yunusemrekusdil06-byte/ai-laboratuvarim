@@ -693,6 +693,128 @@ def verify_composer_notices(page, prefix):
     print(f"{prefix}: microphone denied, stacked notices and stream stop OK", flush=True)
 
 
+def verify_settings_and_canvas(page, prefix):
+    from io import BytesIO
+    from playwright.sync_api import expect
+    from reportlab.pdfgen.canvas import Canvas
+
+    status = page.locator("#gbCustStatus")
+    save = page.locator("#gbCustSaveBtn")
+    field = page.locator("#gbCustPrompt")
+    endpoint = "http://gokboru.test/api/profile"
+    writes = []
+
+    def hold(route):
+        writes.append(route)
+
+    def customize():
+        page.evaluate("openSettingsModal()")
+        page.locator('[data-sv="customize"]').click()
+
+    page.route(endpoint, hold)
+    customize()
+    field.fill("Yerel tercih")
+    page.locator("#gbModeSegTeknik").click()
+    expect(field).to_have_value("Yerel tercih")
+    save.click()
+    expect(status).to_contain_text("yalnızca bu cihaza")
+    assert not writes
+    page.evaluate("window.__gbAuthMe={authenticated:true,profile_id:'probe'}")
+    customize()
+    expect(field).to_have_value("")
+    field.fill("İktisat ve büyüme")
+    page.select_option("#gbCustVoice", "tr-TR-Ahmet")
+    for result in ("offline", "wrong-profile", "ok"):
+        with page.expect_request(endpoint):
+            save.click()
+        expect(save).to_be_disabled()
+        save.evaluate("el=>el.click()")
+        assert len(writes) == 1
+        route = writes.pop()
+        data = route.request.post_data_json
+        assert route.request.method == "PUT" and data["profile_id"] == "probe"
+        if result == "offline":
+            route.fulfill(status=503, json={})
+        else:
+            route.fulfill(json={"saved": 1, "profile_id": "probe" if result == "ok" else "other",
+                                "profile": data["entries"]})
+        expect(save).to_be_enabled()
+        expect(status).to_contain_text("profilinize kaydedildi" if result == "ok" else "doğrulanamadı")
+        if result == "offline":
+            customize()
+            expect(status).to_contain_text("bekleyen")
+            expect(field).to_have_value("İktisat ve büyüme")
+    page.evaluate("localStorage.removeItem('gb_style_v4:probe')")
+    customize()
+    expect(field).to_have_value("İktisat ve büyüme")
+    expect(page.locator("#gbCustVoice")).to_have_value("tr-TR-Ahmet")
+    page.click("#gbSetBackRoot")
+    page.click("#gbSetCloseBtn")
+    page.unroute(endpoint, hold)
+    page.evaluate("window.__gbAuthMe={authenticated:false}")
+    code = "print('İstanbul')\n" * 8
+    page.evaluate(r"""code => {
+      state.activeChatId=1;
+      state.messages=[{role:"assistant", content:'```python\n'+code+'```',
+        meta:{pdf_report:{title:"Üç sayfa", filename:"test.pdf", page_count:3}}}];
+      renderWelcomeOrMessages();
+    }""", code)
+    page.locator("[data-gb-code-open]").first.click()
+    modal = page.locator("#gokboruCodeCanvasModal")
+    assert modal.evaluate("el=>el.matches(':modal')")
+    expect(page.locator("#gbCodeCanvasCode")).to_have_text(code)
+    page.evaluate("""() => {
+      Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error()}}});
+      document.execCommand=()=>false;
+    }""")
+    page.click("#gbCodeCanvasCopyBtn")
+    expect(page.locator("#gbCodeCanvasFeedback")).to_contain_text("Kopyalanamadı")
+    page.evaluate("navigator.clipboard.writeText=async text=>{window.gotCode=text}")
+    page.click("#gbCodeCanvasCopyBtn")
+    expect(page.locator("#gbCodeCanvasFeedback")).to_contain_text("Kod kopyalandı")
+    assert page.evaluate("window.gotCode") == code
+    with page.expect_download() as dl:
+        page.click("#gbCodeCanvasDownloadBtn")
+    assert dl.value.suggested_filename.endswith(".py")
+    assert dl.value.path().read_bytes() == code.encode()
+    page.keyboard.press("Escape")
+    expect(modal).to_be_hidden()
+    page.locator("[data-gb-code-open]").first.click()
+    page.click("#gbCodeCanvasCloseBtn")
+    output = BytesIO()
+    doc = Canvas(output)
+    for i in range(3):
+        doc.drawString(30, 700, "Sayfa " + str(i+1))
+        doc.showPage()
+    doc.save()
+    pdf = output.getvalue()
+    url = "**/api/reports/download/test.pdf"
+    page.route(url, lambda r: r.fulfill(body=pdf, content_type="application/pdf"))
+    page.route(url, lambda r: r.fulfill(body=b"not a PDF", content_type="application/pdf"), times=1)
+    page.click(".gb-canvas-open-btn")
+    expect(page.locator("#gbCanvasSub")).to_contain_text("alınamadı")
+    menu = page.locator("#gbCanvasMenuBtn")
+    expect(menu).to_be_disabled()
+    page.locator("#gbCanvasBody > button").click()
+    expect(menu).to_be_enabled()
+    expect(page.locator("#gbCanvasSub")).to_contain_text("PDF hazır")
+    menu.click()
+    with page.expect_download() as dl:
+        page.click('[data-canvas-act="download"]')
+    assert dl.value.path().read_bytes() == pdf
+    menu.click()
+    page.keyboard.press("Escape")
+    expect(page.locator("#gbCanvasMenuDrop")).to_be_hidden()
+    page.keyboard.press("Escape")
+    expect(page.locator("#gbCanvasViewerV4")).to_be_hidden()
+    page.click(".gb-canvas-open-btn")
+    expect(menu).to_be_enabled()
+    page.click("#gbCanvasCloseBtn")
+    page.evaluate("startNewChat()")
+    print(f"{prefix}: profile acknowledgement, code and PDF downloads OK", flush=True)
+
+
+
 def verify_real_page(browser, engine, width, height, theme, outdir):
     from playwright.sync_api import expect
 
@@ -970,6 +1092,7 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
         if not desktop and hammer.get_attribute("aria-expanded") == "true":
             hammer.click()
             page.wait_for_timeout(300)
+        verify_settings_and_canvas(page, prefix)
         verify_new_chat_draft(page, prefix)
         verify_composer_notices(page, prefix)
         assert not errors, errors
