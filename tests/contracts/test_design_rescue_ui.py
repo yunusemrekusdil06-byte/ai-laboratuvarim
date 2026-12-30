@@ -104,6 +104,17 @@ def test_f09_confirm_dialog_consumes_action_once():
     assert "confirmDialog.addEventListener('cancel'" in html
 
 
+def test_f09_pin_control_tracks_pending_and_acknowledgement():
+    html = (STATIC / "index.html").read_text()
+    assert "const pendingChatPins = new Set();" in html
+    assert "if (pendingChatPins.has(key)) return;" in html
+    assert "pendingChatPins.delete(key);" in html
+    assert 'data-chat-pin aria-label=' in html
+    assert 'aria-busy="${pinPending}"' in html
+    assert "result?.updated !== true || Number(result.id) !== id" in html
+    assert "seq !== chatListLoadSeq || profileId !== state.activeProfileId" in html
+
+
 def assert_flat_light_surfaces(page, selectors):
     values = page.evaluate("""ss => ss.map(s => {
       const el=document.querySelector(s), c=getComputedStyle(el);
@@ -347,6 +358,102 @@ def verify_confirm_controls(page, width, height, theme, prefix):
     print(f"{prefix}: confirm cancel, focus, one DELETE, error and success OK", flush=True)
 
 
+def verify_pin_controls(page, width, prefix):
+    from playwright.sync_api import expect
+    import re
+
+    desktop = width >= 1024
+    hammer = page.locator("#gbHamburgerBtn")
+    row = page.locator('[data-chat-row="2"]')
+    star = row.locator("[data-chat-pin]")
+    pending, sent = [], []
+    pinned = False
+    fail_list = False
+
+    def on_patch(route):
+        sent.append(route.request.post_data_json)
+        pending.append(route)
+
+    def on_list(route):
+        if fail_list:
+            route.fulfill(status=503, content_type="application/json",
+                          body=json.dumps({"detail": "Deneme liste hatası"}))
+        else:
+            chats = [dict(c, is_pinned=pinned if c["id"] == 2 else False) for c in CHATS]
+            chats.sort(key=lambda c: not c["is_pinned"])
+            route.fulfill(status=200, content_type="application/json",
+                          body=json.dumps({"chats": chats}))
+
+    patch_pattern = re.compile(r"/api/chats/2$")
+    list_pattern = re.compile(r"/api/chats\?profile_id=")
+    page.route(patch_pattern, on_patch)
+    page.route(list_pattern, on_list)
+    try:
+        if not desktop and hammer.get_attribute("aria-expanded") != "true":
+            hammer.click()
+            expect(hammer).to_have_attribute("aria-expanded", "true")
+        if desktop:
+            row.hover()
+        star.focus()
+        expect(star).to_have_attribute("aria-pressed", "false")
+        previous_chat = page.evaluate("state.activeChatId")
+        with page.expect_request(patch_pattern):
+            star.press("Enter")
+        expect(star).to_be_disabled()
+        expect(star).to_have_attribute("aria-busy", "true")
+        # Retry from another caller and rerender while a request is pending.
+        page.evaluate("void togglePinChat(2,true); renderChats()")
+        expect(star).to_be_disabled()
+        page.wait_for_timeout(100)
+        assert len(pending) == 1 and len(sent) == 1
+        assert sent[0] == {"is_pinned": True, "profile_id": "probe"}
+        pending.pop(0).fulfill(status=503, content_type="application/json",
+                              body=json.dumps({"detail": "Deneme hatası"}))
+        expect(star).to_be_enabled()
+        expect(star).to_have_attribute("aria-pressed", "false")
+        expect(star).to_have_attribute("aria-busy", "false")
+        expect(page.locator("#toastContainer")).to_contain_text("Sabitleme doğrulanamadı")
+        assert page.evaluate("state.activeChatId") == previous_chat
+        if desktop:
+            row.hover()
+        star.focus()
+        with page.expect_request(patch_pattern):
+            star.press("Space")
+        page.wait_for_timeout(100)
+        assert len(pending) == 1
+        pinned = True
+        pending.pop(0).fulfill(status=200, content_type="application/json",
+                              body=json.dumps({"updated": True, "id": 2}))
+        expect(star).to_have_attribute("aria-pressed", "true")
+        expect(star).to_be_enabled()
+        expect(star).to_have_attribute("aria-label", "Sabitlemeyi kaldır")
+        expect(star).to_be_focused()
+        expect(page.locator("#chatList [data-chat-row]").first).to_have_attribute("data-chat-row", "2")
+        expect(page.locator("#toastContainer")).to_contain_text("Sohbet sabitlendi")
+        # Acknowledged mutation but failed refresh: don't claim the list refreshed.
+        fail_list = True
+        with page.expect_request(patch_pattern):
+            star.click()
+        page.wait_for_timeout(100)
+        assert len(pending) == 1 and sent[-1]["is_pinned"] is False
+        pinned = False
+        pending.pop(0).fulfill(status=200, content_type="application/json",
+                              body=json.dumps({"updated": True, "id": 2}))
+        expect(star).to_have_attribute("aria-pressed", "false")
+        expect(star).to_be_enabled()
+        expect(page.locator("#toastContainer")).to_contain_text("sohbet listesi yenilenemedi")
+        assert len(sent) == 3 and page.evaluate("state.activeChatId") == previous_chat
+    finally:
+        for route in pending:
+            route.abort()
+        page.unroute(patch_pattern, on_patch)
+        page.unroute(list_pattern, on_list)
+        page.evaluate("loadChats()")
+        if not desktop and hammer.get_attribute("aria-expanded") == "true":
+            hammer.click()
+    print(f"{prefix}: pin pending, single PATCH, error, acknowledgement and refresh OK", flush=True)
+
+
 def verify_real_page(browser, engine, width, height, theme, outdir):
     from playwright.sync_api import expect
 
@@ -573,6 +680,7 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
         print(f"{prefix}: tier keyboard, selection, fixture lock and menu isolation OK", flush=True)
         verify_feedback_controls(page, width, height, theme, prefix)
         verify_confirm_controls(page, width, height, theme, prefix)
+        verify_pin_controls(page, width, prefix)
         # Drawer uses a single V4 state machine. Open/close and search actual chat rows.
         hammer.click()
         expect(hammer).to_have_attribute("aria-expanded", str(not desktop).lower())

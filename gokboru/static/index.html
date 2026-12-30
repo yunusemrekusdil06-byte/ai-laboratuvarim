@@ -71,6 +71,7 @@
     :is(#feedbackModal,#confirmModal) :is(button,select,textarea):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
     html[data-theme="light"] :is(#feedbackModal,#confirmModal) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
     html[data-theme="light"] :is(#feedbackModal,#confirmModal) > div { box-shadow: none !important; }
+    #chatList [data-chat-pin]:disabled { cursor: wait; opacity: .6 !important; }
     /* On narrow screens anchor the tier popup to the composer controls, not the second button. */
     @media (max-width: 360px) {
       body.d01-active .d01-composer-left { position: relative; }
@@ -2541,11 +2542,18 @@
       const d = await apiFetch(`/api/notebooks?profile_id=${encodeURIComponent(state.activeProfileId)}`);
       state.notebooks = d.notebooks || []; renderNotebooks();
     }
+    let chatListLoadSeq = 0;
     async function loadChats() {
-      const p = new URLSearchParams({ profile_id: state.activeProfileId });
-      if (state.activeNotebookId !== null) p.set('notebook_id', String(state.activeNotebookId));
+      const profileId = state.activeProfileId;
+      const notebookId = state.activeNotebookId;
+      const seq = ++chatListLoadSeq;
+      const p = new URLSearchParams({ profile_id: profileId });
+      if (notebookId !== null) p.set('notebook_id', String(notebookId));
       const d = await apiFetch(`/api/chats?${p.toString()}`);
+      if (seq !== chatListLoadSeq || profileId !== state.activeProfileId ||
+          notebookId !== state.activeNotebookId) return false;
       state.chats = d.chats || []; renderChats();
+      return true;
     }
     async function loadNotebookPermanentDocs() {
       if (state.activeNotebookId === null) { state.notebookDocs = []; return; }
@@ -2611,6 +2619,15 @@
       if (state.workspaceOpen && state.workspaceTab === 'notes') renderWorkspaceTab();
     }
 
+    const pendingChatPins = new Set();
+    function chatPinKey(profileId, chatId) {
+      return JSON.stringify([profileId, Number(chatId)]);
+    }
+
+    function chatPinButton(chatId) {
+      return document.querySelector(`#chatList [data-chat-row="${Number(chatId)}"] [data-chat-pin]`);
+    }
+
     function renderChats() {
       const list = document.getElementById('chatList');
       if (!list) return;
@@ -2623,6 +2640,7 @@
       list.innerHTML = filtered.map(c => {
         const busy = state.activeStreams.has(c.id);
         const isActive = state.activeChatId === c.id;
+        const pinPending = pendingChatPins.has(chatPinKey(state.activeProfileId, c.id));
         return `
           <div role="button" tabindex="0" data-chat-row="${c.id}" onclick="openChat(${c.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openChat(${c.id});}" class="gb-chat-row group flex items-center gap-1 rounded-xl px-2.5 py-1.5 ${isActive ? 'gb-chat-row-active text-zinc-100' : 'text-zinc-400 hover:bg-surface'}">
             <svg class="d01-chat-glyph" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 11.5a8 8 0 0 1-8.5 8A9 9 0 0 1 8 18l-4 2 1.6-4A8 8 0 1 1 20 11.5Z"/></svg>
@@ -2632,7 +2650,7 @@
               <span class="truncate">${escapeHtml(c.title)}</span>
               ${hasChatDraft(c.id) ? '<span class="ml-auto shrink-0 text-[11px] text-amber-400/90" title="Gönderilmemiş taslak">✎</span>' : ''}
             </span>
-            <button type="button" class="gb-row-action" aria-label="${c.is_pinned ? 'Sabitlemeyi kaldır' : 'Sohbeti sabitle'}" aria-pressed="${!!c.is_pinned}" onkeydown="event.stopPropagation()" onclick="event.stopPropagation(); togglePinChat(${c.id}, ${!c.is_pinned})">${c.is_pinned ? '★' : '☆'}</button>
+            <button type="button" class="gb-row-action" data-chat-pin aria-label="${c.is_pinned ? 'Sabitlemeyi kaldır' : 'Sohbeti sabitle'}" aria-pressed="${!!c.is_pinned}" aria-busy="${pinPending}" ${pinPending ? 'disabled' : ''} onkeydown="event.stopPropagation()" onclick="event.stopPropagation(); togglePinChat(${c.id}, ${!c.is_pinned})">${c.is_pinned ? '★' : '☆'}</button>
             <button type="button" class="gb-row-action" aria-label="Sohbeti sil" onkeydown="event.stopPropagation()" onclick="event.stopPropagation(); confirmDeleteChat(${c.id})">×</button>
           </div>`;
       }).join('');
@@ -2711,8 +2729,70 @@
     }
 
     async function togglePinChat(chatId, newPinned) {
-      await apiFetch(`/api/chats/${chatId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ is_pinned: newPinned, profile_id: state.activeProfileId }) });
-      await loadChats();
+      const id = Number(chatId);
+      if (!Number.isSafeInteger(id) || id <= 0) return;
+      const chat = state.chats.find(c => Number(c.id) === id);
+      if (!chat) return;
+      const desired = typeof newPinned === 'boolean' ? newPinned : !chat.is_pinned;
+      if (desired === !!chat.is_pinned) return;
+      const profileId = state.activeProfileId;
+      const notebookId = state.activeNotebookId;
+      const sameScope = () => profileId === state.activeProfileId &&
+        notebookId === state.activeNotebookId;
+      const key = chatPinKey(profileId, id);
+      if (pendingChatPins.has(key)) return;
+      const opener = chatPinButton(id);
+      const restoreFocus = document.activeElement === opener;
+      pendingChatPins.add(key);
+      if (opener) {
+        opener.disabled = true;
+        opener.setAttribute('aria-busy', 'true');
+      }
+      let acknowledged = false;
+      let refreshed = false;
+      try {
+        const result = await apiFetch(`/api/chats/${id}`, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ is_pinned: desired, profile_id: profileId }),
+        });
+        if (result?.updated !== true || Number(result.id) !== id) {
+          throw new Error('Sunucu işlemi doğrulamadı.');
+        }
+        acknowledged = true;
+        if (!sameScope()) return;
+        // The PATCH acknowledges this explicit state. Keep it if list refresh fails.
+        const current = state.chats.find(c => Number(c.id) === id);
+        if (current) current.is_pinned = desired;
+        refreshed = await loadChats();
+        if (refreshed && sameScope()) {
+          showToast(desired ? 'Sohbet sabitlendi.' : 'Sohbet sabitlemesi kaldırıldı.', 'success');
+        }
+      } catch (err) {
+        if (sameScope()) showToast(acknowledged
+          ? 'Sabitleme kaydedildi, sohbet listesi yenilenemedi.'
+          : 'Sabitleme doğrulanamadı. Listeyi kontrol edin.', 'error');
+      } finally {
+        pendingChatPins.delete(key);
+        // A profile/notebook change must not restore focus or rewrite that list.
+        if (sameScope()) {
+          const shouldRestore = restoreFocus && (document.activeElement === document.body ||
+            document.activeElement === opener || document.activeElement === chatPinButton(id));
+          if (acknowledged && !refreshed) renderChats();
+          const button = chatPinButton(id);
+          if (button) {
+            button.disabled = false;
+            button.setAttribute('aria-busy', 'false');
+            if (shouldRestore && !button.closest('[inert]')) button.focus();
+          }
+        } else if (profileId === state.activeProfileId) {
+          // The same chat can be visible in a different notebook filter.
+          const button = chatPinButton(id);
+          if (button) {
+            button.disabled = false;
+            button.setAttribute('aria-busy', 'false');
+          }
+        }
+      }
     }
 
     function confirmDeleteChat(chatId) {
