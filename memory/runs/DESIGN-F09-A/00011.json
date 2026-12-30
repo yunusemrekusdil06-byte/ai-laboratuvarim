@@ -1,0 +1,14 @@
+{
+  "failed": 0,
+  "js": 37,
+  "passed": 239,
+  "sha": "f5c444cb6b749f0579e52d12facd354aa675b247",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest contracts"
+  ],
+  "task": "DESIGN-F09-A",
+  "warnings": 11
+}
