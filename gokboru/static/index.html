@@ -2650,8 +2650,8 @@
               <span class="truncate">${escapeHtml(c.title)}</span>
               ${hasChatDraft(c.id) ? '<span class="ml-auto shrink-0 text-[11px] text-amber-400/90" title="Gönderilmemiş taslak">✎</span>' : ''}
             </span>
-            <button type="button" class="gb-row-action" data-chat-pin aria-label="${c.is_pinned ? 'Sabitlemeyi kaldır' : 'Sohbeti sabitle'}" aria-pressed="${!!c.is_pinned}" aria-busy="${pinPending}" ${pinPending ? 'disabled' : ''} onkeydown="event.stopPropagation()" onclick="event.stopPropagation(); togglePinChat(${c.id}, ${!c.is_pinned})">${c.is_pinned ? '★' : '☆'}</button>
-            <button type="button" class="gb-row-action" aria-label="Sohbeti sil" onkeydown="event.stopPropagation()" onclick="event.stopPropagation(); confirmDeleteChat(${c.id})">×</button>
+            <button type="button" class="gb-row-action" data-chat-id="${c.id}" data-chat-pin aria-label="${c.is_pinned ? 'Sabitlemeyi kaldır' : 'Sohbeti sabitle'}" aria-pressed="${!!c.is_pinned}" aria-busy="${pinPending}" ${pinPending ? 'disabled' : ''} onkeydown="event.stopPropagation()" onclick="event.stopPropagation(); togglePinChat(${c.id}, ${!c.is_pinned})">${c.is_pinned ? '★' : '☆'}</button>
+            <button type="button" class="gb-row-action" data-chat-id="${c.id}" aria-label="Sohbeti sil" onkeydown="event.stopPropagation()" onclick="event.stopPropagation(); confirmDeleteChat(${c.id})">×</button>
           </div>`;
       }).join('');
     }
@@ -2733,7 +2733,8 @@
       if (!Number.isSafeInteger(id) || id <= 0) return;
       const chat = state.chats.find(c => Number(c.id) === id);
       if (!chat) return;
-      const desired = typeof newPinned === 'boolean' ? newPinned : !chat.is_pinned;
+      // The context menu always says Sabitle. Only the star requests unpin explicitly.
+      const desired = typeof newPinned === 'boolean' ? newPinned : true;
       if (desired === !!chat.is_pinned) return;
       const profileId = state.activeProfileId;
       const notebookId = state.activeNotebookId;

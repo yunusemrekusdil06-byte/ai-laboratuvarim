@@ -101,3 +101,9 @@ Taban `5307109a0b90837a4198bf440fb975156c5c6016`, ortak hafıza `8be166e5898d465
 Taban 577fbbb4d821f974f8139880ec701469b04692eb, merkez f9973dedd859ced236b2e0560a83ac0be41b4fe0. Önceki izole Chromium deneyinde aynı sohbete iki PATCH, etkin kalan düğme, iki yakalanmamış hata ve boş bildirim görüldü. Profil ve sohbet bazında bekleyen istek korunuyor. Tek parametreli çağrıda hedef durum kayıtlı sohbetten türetiliyor. Liste yanıtı sıra, profil ve defter denetiminden geçiyor.
 
 Hedefli 8 test geçti. Chromium 1536×864, 768×1024, 390×844, 320×640 × açık/koyu 8/8 sabitleme kontrolü. Enter ve Space, yeniden çizim sırasında tek istek, 503 sonrası yıldızın değişmemesi, onay sonrası sıralama ve odak, sabitlemeyi kaldırırken liste yenileme hatasında kaydın korunması ve ayrı uyarı. Önceki dört kontrol grubu ve sohbet/menü adımları da günlükte 8/8. Sentetik HTTP, gerçek servis veya fiziksel cihaz kabulü yok. F09-A açık. Mikrofon, gönder/durdur ve ayrı ekranların işlevsel kabulü bu paket kapsamında tamamlanmadı.
+
+### Paket 5 ek kontrol — sohbet işlem menüsü, 30 Aralık 2026
+
+c7d3c425 sürümünde yıldızın sağ tık menüsündeki Sabitle, sıfır PATCH ve değişmeyen yıldızla başarı mesajı veriyordu. Menü iki satır düğmesinde de data-chat-id arıyor. Her iki düğme artık kimliği iletiyor. Tek argümanlı Sabitle açıkça sabitleme ister, zaten sabitse istek göndermez. Kaldırma yıldızın açık false çağrısıyla yapılır. Önceki tek parametreli davranışın yerini bu kural aldı.
+
+Gerçek izole Chromium, önceki dört ekran boyutu ve iki tema, 8/8. Masaüstünde sağ tık, dar ekranlarda sentetik touchstart/touchend, menüden doğru sohbet için tek PATCH, yinelenen Sabitle ile yıldız korunumu ve önceki etkileşimler geçti. Gerçek dokunmatik donanım ve servis sınanmadı. glass_ui_v4.js kapsam dışında. Menüde paylaşma ve yeniden adlandırma yolları statik incelemede yalnız bildirim üretiyor, silme yolu window.deleteChat bekliyor. Bunlar ayrı işlem gerektiriyor.

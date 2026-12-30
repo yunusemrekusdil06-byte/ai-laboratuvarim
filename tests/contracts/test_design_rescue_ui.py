@@ -443,6 +443,34 @@ def verify_pin_controls(page, width, prefix):
         expect(star).to_be_enabled()
         expect(page.locator("#toastContainer")).to_contain_text("sohbet listesi yenilenemedi")
         assert len(sent) == 3 and page.evaluate("state.activeChatId") == previous_chat
+        # Both row buttons can open the shared menu. Its Sabitle action needs a chat ID.
+        fail_list = False
+        menu_pin = page.locator('#gbChatActionSheet [data-act="pin"]')
+        for trigger in (star, row.locator('[aria-label="Sohbeti sil"]')):
+            if desktop:
+                row.hover()
+                trigger.click(button="right")
+            else:
+                trigger.dispatch_event("touchstart")
+                expect(menu_pin).to_be_visible()
+                trigger.dispatch_event("touchend")
+            expect(menu_pin).to_be_visible()
+            if not pinned:
+                with page.expect_request(patch_pattern):
+                    menu_pin.click()
+                expect(star).to_be_disabled()
+                assert len(pending) == 1 and sent[-1] == {"is_pinned": True, "profile_id": "probe"}
+                pinned = True
+                pending.pop().fulfill(status=200, content_type="application/json",
+                                      body=json.dumps({"updated": True, "id": 2}))
+                expect(star).to_have_attribute("aria-pressed", "true")
+                expect(star).to_be_enabled()
+            else:
+                menu_pin.click()
+                expect(menu_pin).to_be_hidden()
+                assert not pending and len(sent) == 4
+                expect(star).to_have_attribute("aria-pressed", "true")
+        print(f"{prefix}: context menu pin and repeated pin OK", flush=True)
     finally:
         for route in pending:
             route.abort()
