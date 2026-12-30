@@ -21,8 +21,8 @@
     "gokboru/engineering_ledger/events.jsonl"
   ],
   "remote": "f5c444cb6b749f0579e52d12facd354aa675b247",
-  "rev": 11,
+  "rev": 12,
   "reviewer": null,
-  "state": "IN_PROGRESS",
+  "state": "INTERRUPTED",
   "title": "D12 F09-A: dosya ekleme menüsü klavye/odak ve açık-kapalı durum sözleşmesi; görünür kontrol denetimi ilk paket"
 }
