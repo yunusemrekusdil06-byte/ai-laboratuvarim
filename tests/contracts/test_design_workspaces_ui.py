@@ -37,9 +37,13 @@ def test_workspace_light_theme_flat_surface_contract():
         assert f"{token}: {value};" in light
     assert "gradient(" not in light
     for name in ("not_defteri","eklentiler","veri_ekonomi"):
-        assert "design01_workspaces.css?v=3" in (STATIC/(name+".html")).read_text()
+        assert "design01_workspaces.css?v=4" in (STATIC/(name+".html")).read_text()
 
 def verify_note_selection(page,w,theme,out,engine):
+    if w == 1536:
+        page.locator("#noteChatInput").fill("Bu nottaki bütçe risklerini analiz eder misin?")
+        page.locator("#noteChatForm button").click()
+        page.wait_for_function("document.querySelector('#noteChatFeed').innerText.includes('Kural tabanlı yanıt') && !document.querySelector('#noteChatFeed').innerText.includes('Yanıt hazırlanıyor')")
     editor=page.locator("#noteBodyInput")
     body=editor.input_value()
     selected=body.split("\n\n")[-1]
@@ -262,7 +266,10 @@ def run(out):
                             assert surfaces.evaluate_all("xs=>xs.every(e=>{const s=getComputedStyle(e);return s.backgroundImage==='none'&&s.boxShadow==='none'&&s.backdropFilter==='none'})"),(engine,w,path)
                         if w==1536:
                             boxes=page.locator(".ws-panel").evaluate_all("xs=>xs.map(e=>{const b=e.getBoundingClientRect();return [b.x,b.y,b.width,b.height]})")
-                            assert abs(boxes[0][0]-48)<2 and abs(boxes[0][1]-126)<2 and abs(boxes[0][2]-270)<10,boxes
+                            targets = [(48,126,271,690), (339,126,756,690), (1115,126,373,690)]
+                            assert len(boxes) == len(targets)
+                            for box, target in zip(boxes, targets):
+                                assert all(abs(a-b) < 3 for a,b in zip(box, target)), boxes
                         if engine=="chromium" and w in (1536,390):
                             page.screenshot(path=str(out/f"{path}-{w}-{theme}.png"),full_page=True)
                         if path=="not-defteri":

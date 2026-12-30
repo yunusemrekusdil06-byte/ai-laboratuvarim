@@ -1,4 +1,4 @@
-"""Faz 14 — Modern Publication-Grade PDF Engine V4 (WeasyPrint + ReportLab fallback).
+"""Faz 14 — Modern Publication-Grade PDF Engine V4 (WeasyPrint + PyMuPDF fallback).
 
 Replaces legacy plain-text PDF dumps with clean, Swiss-editorial typography,
 100% native Turkish UTF-8 support (ğ, ü, ş, ı, İ, ö, ç), structured tables,
@@ -135,6 +135,7 @@ def _build_pdf_html_document(title: str, content_md: str, subtitle: str = "") ->
     }}
   }}
   body {{
+    overflow-wrap: anywhere;
     font-family: "DejaVu Sans", "Helvetica Neue", Arial, sans-serif;
     font-size: 10.5pt;
     line-height: 1.65;
@@ -221,36 +222,78 @@ def _build_pdf_html_document(title: str, content_md: str, subtitle: str = "") ->
 </html>"""
 
 
+def _canvas_lines(text: str, font, size: float, width: float):
+    """Wrap at spaces when possible, splitting oversized tokens by glyph width."""
+    widths = {}
+    for line in text.expandtabs(4).splitlines():
+        start = 0
+        while start < len(line):
+            used = 0.0
+            end = start
+            boundary = start
+            while end < len(line):
+                char = line[end]
+                if char not in widths:
+                    widths[char] = font.text_length(char, fontsize=size)
+                used += widths[char]
+                if used > width and end > start:
+                    break
+                end += 1
+                if char.isspace():
+                    boundary = end
+            if end < len(line) and boundary > start:
+                end = boundary
+            yield line[start:end]
+            start = end
+        if not line:
+            yield ""
+
+
+def _render_canvas_fallback(title: str, content_md: str, subtitle: str) -> bytes:
+    """Render with the project's packaged Unicode fonts and PDF dependencies."""
+    import pymupdf
+    from matplotlib import get_data_path
+
+    fonts = Path(get_data_path()) / "fonts" / "ttf"
+    regular = pymupdf.Font(fontfile=str(fonts / "DejaVuSans.ttf"))
+    bold = pymupdf.Font(fontfile=str(fonts / "DejaVuSans-Bold.ttf"))
+    paper = pymupdf.paper_rect("a4")
+    margin = 50
+    heading = title or "GÖKBÖRÜ AI"
+    with pymupdf.open() as document:
+        document.set_metadata({"title": heading})
+        writer = pymupdf.TextWriter(paper)
+        y = margin
+        for text, font, size, leading in (
+            (heading, bold, 16, 23),
+            (subtitle, regular, 11, 17),
+            (content_md or "", regular, 10.5, 16),
+        ):
+            if not text:
+                continue
+            for line in _canvas_lines(text, font, size, paper.width - 2 * margin):
+                if y + leading > paper.height - margin:
+                    writer.write_text(document.new_page(width=paper.width, height=paper.height))
+                    writer = pymupdf.TextWriter(paper)
+                    y = margin
+                if line:
+                    writer.append((margin, y + size), line, font=font, fontsize=size)
+                y += leading
+            y += 8
+        writer.write_text(document.new_page(width=paper.width, height=paper.height))
+        document.subset_fonts()
+        return document.tobytes(garbage=4, deflate=True)
+
+
 def render_pdf_bytes_v4(title: str, content_md: str, subtitle: str = "") -> bytes:
-    """Render modern editorial PDF bytes using WeasyPrint (ReportLab fallback)."""
-    html_doc = _build_pdf_html_document(title, content_md, subtitle)
+    """Prefer editorial HTML when WeasyPrint is available."""
     try:
         from weasyprint import HTML  # type: ignore
 
+        html_doc = _build_pdf_html_document(title, content_md, subtitle)
         return bytes(HTML(string=html_doc).write_pdf())
     except Exception:
-        # Clean ReportLab fallback
-        import io
-        from reportlab.lib.pagesizes import A4
-        from reportlab.pdfgen import canvas
-
-        buf = io.BytesIO()
-        c = canvas.Canvas(buf, pagesize=A4)
-        c.setTitle(title or "GÖKBÖRÜ AI")
-        y = 790
-        c.setFont("Helvetica-Bold", 15)
-        c.drawString(50, y, (title or "GOKBORU AI")[:85])
-        y -= 28
-        c.setFont("Helvetica", 10.5)
-        for ln in (content_md or "").splitlines():
-            if y < 60:
-                c.showPage()
-                y = 790
-                c.setFont("Helvetica", 10.5)
-            c.drawString(50, y, ln[:96])
-            y -= 15
-        c.save()
-        return buf.getvalue()
+        return _render_canvas_fallback(title, content_md, subtitle)
 
 
 def create_canvas_pdf_artifact(title: str, content_md: str, subtitle: str = "") -> Dict[str, Any]:

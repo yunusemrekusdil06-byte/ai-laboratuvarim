@@ -6,19 +6,19 @@
 :root {
   --ws-bg: #050607;
   color-scheme: dark;
-  --ws-panel: linear-gradient(145deg,#121418ef,#1b2026f0 65%,#222a30e8);
-  --ws-card: #ffffff07;
-  --ws-card-hover: #ffffff0e;
-  --ws-page-surface: radial-gradient(ellipse at 95% 3%, #26313b70, transparent 42%), radial-gradient(ellipse at 8% 98%, #29394270, transparent 40%), var(--ws-bg);
+  --ws-panel: linear-gradient(140deg,#17191ed9,#101216c7 70%,#17191ec7);
+  --ws-card: #ffffff0a;
+  --ws-card-hover: #ffffff14;
+  --ws-page-surface: radial-gradient(ellipse at 95% 3%, #394652, transparent 45%), radial-gradient(ellipse at 8% 98%, #35434e, transparent 45%), var(--ws-bg);
   --ws-card-surface: linear-gradient(130deg,var(--ws-card),var(--ws-card-hover));
   --ws-panel-shadow: inset 0 1px 0 #ffffff08;
-  --ws-selected-shadow: inset 0 0 14px #c3d1de20;
+  --ws-selected-shadow: 0 0 0 1px #cbd3ddaa, 0 0 22px #c3d1de29, inset 0 0 14px #c3d1de20;
   --ws-selected-border: #b6c3ce;
   --ws-topbar-filter: blur(18px);
-  --ws-border: rgba(215,225,235,.19);
+  --ws-border: rgba(215,225,235,.25);
   --ws-border-strong: rgba(215,225,235,.32);
   --ws-text: #f4f4f5;
-  --ws-muted: #9ca3af;
+  --ws-muted: #adb3bd;
   --ws-dim: #a0a4ab;
   --ws-accent: #60a5fa;
   --ws-green: #34d399;
@@ -762,6 +762,13 @@ body { background: var(--ws-page-surface); }
 .ws-status-pill { white-space:normal; }
 .ws-topbar > .ws-status-pill { margin-inline:auto; max-width:34%; }
 .ws-panel { box-shadow:var(--ws-panel-shadow); }
+@media (min-width: 1201px) {
+  .ws-app .ws-sec-label, .ws-app .ws-status-pill { font-size:14px; }
+  .ws-app .ws-btn, .ws-app .ws-bubble { font-size:15px; }
+  .ws-app .ws-nav-item { font-size:16px; }
+  .ws-app .ws-bubble.is-user { max-width:80%; }
+  .ws-app .ws-box-title { font-size:16px; }
+}
 .ws-search { margin-bottom:28px; }
 .ws-search input { font-size:15px; }
 .ws-sec-label { font-weight:400; letter-spacing:0; }

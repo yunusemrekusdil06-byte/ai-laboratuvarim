@@ -147,3 +147,31 @@ Taban f5c444cb, merkez f7d29332. Ayarlar daha önce sunucu hatasını başarı g
 Canvas boş yanıtta yanlış 1 KB başarı bildiriyor, Escape ile kapanmıyor ve kod kopyası reddedilse de başarı gösteriyordu. Artık PDF yanıtı, içerik türü ve dosya başlangıç/bitişi kontrol ediliyor. Tek belge indirme ve destekleyen tarayıcıda PDF görünümü için kullanılıyor. Metin görünümü, hata sonrası tekrar, kapatma, tekrar açma ve kod kopyalama/indirme sınandı.
 
 Chromium 1536×864, 768×1024, 390×844, 320×640 × açık/koyu 8/8. Kontrollü pano ve HTTP yanıtları, gerçek tarayıcı indirmeleri. Python kodu ve üç sayfalık örnek PDF kaynak baytlarıyla aynı. Ayrı doğrulamada geçici SQLite, FastAPI create_app ve uygulamanın V4 yönlendiricisi, iki temiz tarayıcı oturumu ile doğru profil GET/PUT/GET ve kalıcı metin/mod. PDF POST ve GET 200, indirilen dosya sunucudaki dosyayla aynı. Gerçek ReportLab yedek motorunda Türkçe harf ve uzun satır kaybı tekrarlandı. Ayrı motor düzeltmesi gerekli. Google aktarımı, ses motoru ve fiziksel cihaz sınanmadı.
+
+## D12 / DESIGN-F09-C — Paket 12-B ve 13 (30 Aralık 2026)
+
+Kod tabanı e17bd06, önceki ortak kayıt 6fd8817. Ayarlar ve Canvas için önceki kanıt korundu.
+
+### 12-B · PDF içeriği
+
+Eski yedek üretici Helvetica ile bazı Türkçe harfleri kutu olarak basıyordu. Başlık 85, gövde satırı 96 karakterde kesiliyor ve alt başlık atlanıyordu. WeasyPrint önceliği korunuyor. Bu ortamda çalışan yedek üretici, projenin PyMuPDF ve Matplotlib bağımlılıklarıyla DejaVu Sans yazı tiplerini gömüyor. Sözcük ve gerekirse karakter genişliğine göre satır kırıyor. Yedek yol düz metin üretir. WeasyPrint düzeni burada çalıştırılmadı.
+
+- tests/contracts/test_canvas_pdf_unicode.py içinde uzun başlık, alt başlık, 145 satır, 410 bitişik W ve bitiş işareti pypdf ile geri okundu. Boşluklar dışındaki metin kaynakla aynı. PyMuPDF metin kutuları sayfa sınırları içinde. FastAPI ön izleme ve indirme baytları saklanan dosyayla aynı.
+- Ayrı Chromium denemesinde Canvas → FastAPI TestClient → geçici dosya → tarayıcı indirmesi. 6.250 karakterlik girdi, 4 sayfa ve 69.345 bayt. İndirilen dosya birebir eşleşti, metin geri okundu.
+- Üst sınır denemesinde 250.000 karakterlik bitişik Türkçe metin 70 sayfaya bölündü. Satır geçişleri kaldırılınca başlık ve metnin tamamı eşleşti.
+
+### 13 · Beş ekranın karşılaştırması
+
+1536 × 864 Chromium kayıtları konuşmadaki beş referansla görsel olarak karşılaştırıldı. Orijinaller ve ekran görüntüleri depoya eklenmedi. Piksel eşitliği ölçülmedi. Kurucu kabulü açık.
+
+| Görünüm | Doğrulama ve kalan fark |
+| --- | --- |
+| V01 | Alaz seçiliyken artı menüsünde beş seçenek doğru sırada. Menü ve mesaj kutusu birlikte görünüyor. Sistem dosya seçimi ile Google bağlantısı ayrıca sınanmalı. |
+| V02 | 74 px üst çubuk, 286 px yan menü, 760 px yazma alanı, koyu temada 42 px başlık ve metalik G. Alaz alevi eklendi, Yalın seçilince gizleniyor. Ek panel düğmesi, üst marka çizimi ve denetim boyutlarında fark var. |
+| V03 | Not başlığı, görevler, seçili metin araçları ve soru birlikte görünüyor. Sağdaki yanıt kural tabanlı. Not sabitleme ve görev düzenleme kontrolleri korundu. |
+| V04 | Üç gösterge, grafik, haber ve yorum alanları denetlendi. Örnek veri etiketi, eksen ve örnek seri şekli referanstan farklı. Haberler panel içinde kayıyor. |
+| V05 | Altı kart, seçili kart vurgusu, ayrıntı ve bağlantı denetimi. Yerel etkinleştirme ile doğrulanmış bağlantı ayrı gösteriliyor. |
+
+Üç çalışma alanında koyu panel renkleri, kenar ayrımı ve masaüstü yazı boyutları güncellendi. Açık temada gölge ve gradyan kontrolleri geçti. Üç panelin x/y/genişlik/yüksekliği 1536 × 864 hedeflerinden 3 px altında sapmayla sınandı. Ortak üst çubukta referanstaki profil simgesi yok.
+
+Chromium üzerinde ana ekran 1536×864, 768×1024, 390×844, 320×640 boyutlarında açık ve koyu temada 8/8 geçti. Not Defteri, Ekonomi ve Eklentiler 1536×864, 1280×800, 800×1000, 390×844 boyutlarında iki temada 24/24 geçti. tests/contracts/test_design_rescue_ui.py ve test_design_workspaces_ui.py ile yalıtılmış deneme verisi kullanıldı. Çalışma alanlarının ayrı soğuk başlangıç senaryosu bu sayılara dahil değil. Canlı model, ücretli API, fiziksel cihaz, Firefox ve üretim testi yapılmadı.
