@@ -317,6 +317,7 @@
     document.body.classList.add("d01-active");
     setupCleanHeader();
     setupCleanSidebar();
+    global.setupChatActions();
     setupComposerAndTier();
     setupFiveRowPlusMenu();
     installToastDedupe();
@@ -349,7 +350,7 @@
   }
 
   global.GokboruDesign01Faz1 = {
-    version: "3.0.0",
+    version: "3.1.0",
     init: initDesign01Faz1,
     setupFiveRowPlusMenu: setupFiveRowPlusMenu
   };

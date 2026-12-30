@@ -71,6 +71,12 @@
     :is(#feedbackModal,#confirmModal) :is(button,select,textarea):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
     html[data-theme="light"] :is(#feedbackModal,#confirmModal) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
     html[data-theme="light"] :is(#feedbackModal,#confirmModal) > div { box-shadow: none !important; }
+    #gbChatActionSheet { margin: auto auto 0; width: min(460px, 100%); max-width: 100%; max-height: 90dvh; overflow: auto; background: var(--gb-glass-strong); color: var(--gb-text); border: 1px solid var(--gb-border-strong); border-radius: 24px 24px 0 0; padding: 16px; }
+    #gbChatActionSheet::backdrop { background: rgb(0 0 0 / .55); }
+    #gbChatActionSheet :disabled { opacity: .55; cursor: not-allowed; }
+    #gbChatActionSheet [hidden], #gbChatActionSheet:not([open]) { display: none; }
+    #chatUnavailable { margin: 4px 14px; font-size: 13px; }
+    #chatNewTitle { display: block; width: 100%; margin: 12px 0; padding: 10px; background: transparent; border: 1px solid currentColor; border-radius: 10px; }
     #chatList [data-chat-pin]:disabled { cursor: wait; opacity: .6 !important; }
     /* On narrow screens anchor the tier popup to the composer controls, not the second button. */
     @media (max-width: 360px) {
@@ -804,6 +810,38 @@
   </div>
 
   <!-- Onay Modalı -->
+  <dialog id="gbChatActionSheet" aria-label="Sohbet işlemleri">
+    <div id="chatActions">
+        <button type="button" class="gb-v4-bs-item" data-act="share" disabled aria-describedby="chatUnavailable">
+          <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+          <span>Sohbeti paylaşın</span>
+        </button>
+        <button type="button" class="gb-v4-bs-item" data-act="pin">
+          <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 17v5M8 4h8l-1 6 3 3H6l3-3-1-6z"/></svg>
+          <span>Sabitle</span>
+        </button>
+        <button type="button" class="gb-v4-bs-item" data-act="rename">
+          <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L7.5 19.2 3 21l1.8-4.5L16.862 4.487z"/></svg>
+          <span>Yeniden adlandır</span>
+        </button>
+        <button type="button" class="gb-v4-bs-item" data-act="notebook" disabled aria-describedby="chatUnavailable">
+          <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 4h11a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2zm3 0v16"/></svg>
+          <span>Not defterine ekle</span>
+        </button>
+        <button type="button" class="gb-v4-bs-item danger" data-act="delete">
+          <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 13a2 2 0 002 2h6a2 2 0 002-2l1-13M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3"/></svg>
+          <span>Sil</span>
+        </button>
+        <p id="chatUnavailable">Paylaşım ve deftere aktarım bu sürümde kullanılamıyor.</p>
+    </div>
+    <form id="chatRename" hidden>
+      <label for="chatNewTitle">Yeni sohbet adı</label>
+      <input id="chatNewTitle" pattern=".*\S.*" title="Bir sohbet adı yazın" maxlength="120" required autocomplete="off">
+      <button type="submit" class="gb-v4-bs-item">Kaydet</button>
+    </form>
+    <button type="button" class="gb-v4-bs-item" data-act="cancel">Vazgeç</button>
+  </dialog>
+
   <dialog id="confirmModal" aria-labelledby="confirmTitle" aria-describedby="confirmMessage" class="fixed inset-0 z-50 items-center justify-center bg-black/75 backdrop-blur-sm p-4">
     <div class="bg-sidebar border border-white/[0.1] rounded-3xl w-full max-w-sm max-h-[90dvh] overflow-y-auto p-5 space-y-4 shadow-2xl">
       <h3 id="confirmTitle" class="text-base font-semibold text-zinc-100">Onay</h3>
@@ -2796,9 +2834,110 @@
       }
     }
 
+    // Own chat-row gestures before the legacy V4 fallback can report a fictitious success.
+    function setupChatActions() {
+      const list = document.getElementById('chatList');
+      const sheet = document.getElementById('gbChatActionSheet');
+      const actions = document.getElementById('chatActions');
+      const form = document.getElementById('chatRename');
+      const input = document.getElementById('chatNewTitle');
+      const pending = new Set();
+      let target, timer;
+      const sameScope = t => t.profile === state.activeProfileId && t.notebook === state.activeNotebookId;
+      const findChat = t => sameScope(t) && state.chats.find(c => Number(c.id) === t.id);
+      function open(row) {
+        if (!row.isConnected || sheet.open) return;
+        target = {id: Number(row.dataset.chatRow), profile: state.activeProfileId, notebook: state.activeNotebookId};
+        const chat = findChat(target);
+        if (!chat) return;
+        actions.hidden = false;
+        form.hidden = true;
+        input.value = chat.title;
+        row.focus({preventScroll: true});
+        sheet.showModal();
+      }
+      const clear = () => clearTimeout(timer);
+      list.addEventListener('contextmenu', event => {
+        const row = event.target.closest('[data-chat-row]');
+        if (!row) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        clear();
+        open(row);
+      }, true);
+      list.addEventListener('touchstart', event => {
+        clear();
+        const row = event.target.closest('[data-chat-row]');
+        if (!row) return;
+        event.stopImmediatePropagation();
+        if (!event.touches || event.touches.length < 2) timer = setTimeout(() => open(row), 480);
+      }, {capture: true, passive: true});
+      for (const name of ['touchmove', 'touchend', 'touchcancel']) {
+        list.addEventListener(name, clear, {capture: true, passive: true});
+      }
+      sheet.addEventListener('keydown', event => {
+        if (event.key === 'Escape') event.stopPropagation();
+      });
+      sheet.addEventListener('click', event => {
+        const button = event.target.closest('[data-act]');
+        if (!sheet.open || !button || button.disabled) return;
+        const act = button.dataset.act;
+        if (act === 'cancel' || !findChat(target)) return sheet.close();
+        if (act === 'rename') {
+          actions.hidden = true;
+          form.hidden = false;
+          input.focus();
+          input.select();
+          return;
+        }
+        sheet.close();
+        if (act === 'delete') confirmDeleteChat(target.id);
+        if (act === 'pin') togglePinChat(target.id);
+      });
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!sheet.open || form.hidden) return;
+        const t = target;
+        const chat = findChat(t);
+        const title = input.value.trim();
+        if (!chat || title === chat.title) return sheet.close();
+        if (!title || title.length > 120) return input.focus();
+        const key = chatPinKey(t.profile, t.id);
+        sheet.close();
+        if (pending.has(key)) return showToast('Ad değişikliği sürüyor.', 'info');
+        pending.add(key);
+        let saved = false;
+        try {
+          const result = await apiFetch('/api/chats/' + t.id, {
+            method: 'PATCH', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({title, profile_id: t.profile}),
+          });
+          if (result?.updated !== true || Number(result.id) !== t.id) throw new Error('Onay alınamadı');
+          saved = true;
+          const current = findChat(t);
+          if (!current) return;
+          current.title = title;
+          renderChats();
+          if (await loadChats() && sameScope(t)) {
+            if (findChat(t)?.title === title) showToast('Sohbet adı güncellendi.', 'success');
+            else showToast('Sohbet adını listeden kontrol edin.', 'info');
+          }
+        } catch {
+          if (sameScope(t)) showToast(saved ? 'Ad kaydedildi, sohbet listesi yenilenemedi.'
+            : 'Ad değişikliği doğrulanamadı. Listeyi kontrol edin.', 'error');
+        } finally {
+          pending.delete(key);
+        }
+      });
+    }
+
     function confirmDeleteChat(chatId) {
+      const profileId = state.activeProfileId;
+      const notebookId = state.activeNotebookId;
       openConfirmModal('Sohbeti Sil', 'Bu sohbet kalıcı olarak silinecek.', async () => {
-        await apiFetch(`/api/chats/${chatId}?profile_id=${encodeURIComponent(state.activeProfileId)}`, { method: 'DELETE' });
+        if (profileId !== state.activeProfileId || notebookId !== state.activeNotebookId) throw new Error('Sohbet listesi değişti.');
+        await apiFetch(`/api/chats/${chatId}?profile_id=${encodeURIComponent(profileId)}`, { method: 'DELETE' });
+        if (profileId !== state.activeProfileId || notebookId !== state.activeNotebookId) return;
         if (state.activeChatId === chatId) startNewChat();
         await loadChats();
       });
@@ -4126,7 +4265,7 @@
   <script src="/static/studio.js?v=1"></script>
   <script src="/static/glass_ui_v4.js?v=50"></script>
   <script src="/static/canvas_cards_v4.js?v=46"></script>
-  <script src="/static/design01_faz1.js?v=3"></script>
+  <script src="/static/design01_faz1.js?v=3.1"></script>
 
   <!-- Dalga 3 (H3.4): Gerçek getUserMedia Yarım Ekran Kamera Modalı -->
   <div id="gbCameraSheet" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end justify-center p-2 sm:p-4 gb-no-select">

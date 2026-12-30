@@ -367,6 +367,7 @@ def verify_pin_controls(page, width, prefix):
     row = page.locator('[data-chat-row="2"]')
     star = row.locator("[data-chat-pin]")
     pending, sent = [], []
+    title = CHATS[1]["title"]
     pinned = False
     fail_list = False
 
@@ -379,7 +380,7 @@ def verify_pin_controls(page, width, prefix):
             route.fulfill(status=503, content_type="application/json",
                           body=json.dumps({"detail": "Deneme liste hatası"}))
         else:
-            chats = [dict(c, is_pinned=pinned if c["id"] == 2 else False) for c in CHATS]
+            chats = [dict(c, title=title if c["id"] == 2 else c["title"], is_pinned=pinned if c["id"] == 2 else False) for c in CHATS]
             chats.sort(key=lambda c: not c["is_pinned"])
             route.fulfill(status=200, content_type="application/json",
                           body=json.dumps({"chats": chats}))
@@ -471,6 +472,46 @@ def verify_pin_controls(page, width, prefix):
                 assert not pending and len(sent) == 4
                 expect(star).to_have_attribute("aria-pressed", "true")
         print(f"{prefix}: context menu pin and repeated pin OK", flush=True)
+        sheet = page.locator("#gbChatActionSheet")
+        field = sheet.locator("#chatNewTitle")
+
+        def menu(action):
+            row.dispatch_event("contextmenu")
+            expect(sheet).to_be_visible()
+            assert sheet.evaluate("el => el.matches(':modal')")
+            sheet.locator(f'[data-act="{action}"]').click()
+
+        menu("delete")
+        expect(page.locator("#confirmModal")).to_be_visible()
+        page.locator("#confirmCancelBtn").click()
+        expect(row).to_be_visible()
+        row.dispatch_event("contextmenu")
+        for act in ("share", "notebook"):
+            expect(sheet.locator(f'[data-act="{act}"]')).to_be_disabled()
+        page.keyboard.press("Escape")
+        expect(sheet).to_be_hidden()
+        menu("rename")
+        expect(field).to_have_value(title)
+        field.fill("   ")
+        field.press("Enter")
+        expect(field).to_be_focused()
+        page.keyboard.press("Escape")
+        assert len(sent) == 4
+        for status in (503, 200):
+            menu("rename")
+            field.fill("  Yeni başlık  ")
+            with page.expect_request(patch_pattern):
+                field.press("Enter")
+            assert len(pending) == 1 and sent[-1] == {"title": "Yeni başlık", "profile_id": "probe"}
+            if status == 200:
+                title = "Yeni başlık"
+            pending.pop().fulfill(status=status, content_type="application/json",
+                                  body=json.dumps({"updated": True, "id": 2}))
+            expect(page.locator("#toastContainer")).to_contain_text(
+                "Ad değişikliği doğrulanamadı" if status == 503 else "Sohbet adı güncellendi")
+            expect(row).to_contain_text(title)
+        assert len(sent) == 6 and page.evaluate("state.activeChatId") == previous_chat
+        print(f"{prefix}: menu delete cancel, unavailable actions and rename OK", flush=True)
     finally:
         for route in pending:
             route.abort()
