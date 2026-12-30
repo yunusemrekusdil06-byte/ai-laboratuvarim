@@ -437,10 +437,13 @@ class BaseProvider:
 
     @staticmethod
     def _check_reported_model(expected, reported, effort):
-        if not reported or effort != "high":
+        if not reported:
             return
-        # Fail closed for deep calls. Allow provider namespaces and dated revisions.
-        actual = _model_identity(str(reported))
+        # Validate every reported identity, regardless of the reasoning budget.
+        try:
+            actual = _model_identity(str(reported))
+        except ValueError as exc:
+            raise ProviderError("Geçersiz model kimliği.", 502) from exc
         requested = _model_identity(expected)
         if actual != requested and not re.fullmatch(re.escape(requested) + r"-[0-9-]+", actual):
             raise ProviderError("Sağlayıcı beklenen modeli doğrulamadı.", 502)
@@ -714,19 +717,21 @@ class GeminiProvider(BaseProvider):
                         except Exception:
                             pass
                         if not emitted_any_token and exc.code == 400 and "thinking" in err_body.lower() and t_mode != "none":
+                            # The mode loop can have just one entry. Keep the rejection.
+                            last_err = ProviderError("Gemini HTTP 400", exc.code)
                             continue
                         if exc.code in (401, 403, 404) and u_idx + 1 < len(cand_urls) and not emitted_any_token:
-                            last_err = ProviderError(f"Gemini HTTP {exc.code}: {err_body}", exc.code)
+                            last_err = ProviderError(f"Gemini HTTP {exc.code}", exc.code)
                             switch_url = True
                             break
                         cat = classify_http_error(exc.code)
                         is_quota = exc.code in (429, 503) or "RESOURCE_EXHAUSTED" in err_body
                         if is_quota:
                             self.key_pool.mark_rate_limited(api_key)
-                            last_err = ProviderError(f"Gemini HTTP {exc.code} ({cat}): {err_body}", exc.code, retryable_key=True)
+                            last_err = ProviderError(f"Gemini HTTP {exc.code} ({cat})", exc.code, retryable_key=True)
                             if not emitted_any_token:
                                 break
-                        raise ProviderError(f"Gemini HTTP {exc.code} ({cat}): {err_body}", exc.code) from exc
+                        raise ProviderError(f"Gemini HTTP {exc.code} ({cat})", exc.code) from exc
                     except Exception as exc:
                         last_err = exc
                         if emitted_any_token:
@@ -881,7 +886,7 @@ class OpenAICompatibleProvider(BaseProvider):
                             if not data_str:
                                 continue
                             if data_str == "[DONE]":
-                                finished = True
+                                # A transport terminator does not certify a full answer.
                                 break
                             try:
                                 chunk = json.loads(data_str)
@@ -951,22 +956,18 @@ class OpenAICompatibleProvider(BaseProvider):
                         return
                     raise ProviderError(f"{self.display_name} ({model}) boş yanıt döndürdü.", status_code=204)
                 except urllib.error.HTTPError as exc:
-                    err_body = ""
-                    try:
-                        err_body = exc.read().decode("utf-8", errors="ignore")[:300]
-                    except Exception:
-                        pass
                     if exc.code in (400, 422) and extra_opts and not strip_extras and not emitted_any_token:
+                        last_err = ProviderError(f"{self.display_name} HTTP {exc.code}", exc.code)
                         continue
                     is_quota = exc.code in (401, 402, 403, 429, 503)
                     if is_quota and api_key:
                         self.key_pool.mark_rate_limited(api_key)
                         last_err = ProviderError(
-                            f"{self.display_name} HTTP {exc.code}: {err_body}", exc.code, retryable_key=True
+                            f"{self.display_name} HTTP {exc.code}", exc.code, retryable_key=True
                         )
                         if not emitted_any_token:
                             break
-                    raise ProviderError(f"{self.display_name} HTTP {exc.code}: {err_body}", exc.code) from exc
+                    raise ProviderError(f"{self.display_name} HTTP {exc.code}", exc.code) from exc
                 except Exception as exc:
                     last_err = exc
                     if emitted_any_token:

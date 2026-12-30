@@ -149,6 +149,7 @@ def test_split_private_tags_and_usage_trailer(router, monkeypatch):
     def fake(url, **kwargs):
         yield [_answer("groq", fragment) for fragment in
                ("<thi", "nk>PRI", "VATE</thin", "k>Son", "uç", "<think>x</think>!")] + [
+                 _answer("groq", "", "stop"),
                  _frame({"choices": [], "usage": {"prompt_tokens": 9, "completion_tokens": 11}}),
                  b"data: [DONE]"]
 
@@ -365,3 +366,121 @@ def test_probe_refuses_missing_key_and_ineligible_tier(router, monkeypatch):
         probe.run(live=True)
     with pytest.raises(SystemExit, match="onaylı değil"):
         probe.run(provider="groq", tier="kun")
+
+
+@pytest.mark.parametrize("case", ["403", "429", "503", "timeout", "disconnect",
+                                 "switched", "done_only", "length", "valid"])
+def test_probe_httpx_evidence(case, monkeypatch, capsys, caplog):
+    import httpx
+    from app import http_client
+    from scripts import verify_engine14 as probe
+
+    monkeypatch.setattr(P, "GLOBAL_QUOTA_GUARD", DualAxisQuotaGuard())
+    monkeypatch.setattr(P, "GLOBAL_CIRCUIT_BREAKER", ProviderCircuitBreaker())
+    monkeypatch.setenv("GOKBORU_TEST_NVIDIA_API_KEY", "fixture")
+    expected = probe.TARGETS["nvidia"]["yalin"]
+    calls = []
+
+    def respond(request):
+        calls.append(request.method)
+        if case.isdecimal():
+            return httpx.Response(int(case), text="PRIVATE")
+        if case == "timeout":
+            raise httpx.ReadTimeout("PRIVATE")
+        if case == "disconnect":
+            raise httpx.ReadError("PRIVATE")
+        first = "PRIVATE" if case == "switched" else expected
+        frames = [_frame({"model": first, "choices": []}), _answer("nvidia", "ok"),
+                  _frame({"model": expected, "choices": []})]
+        if case != "done_only":
+            frames.append(_answer("nvidia", "", "length" if case == "length" else "stop"))
+        return httpx.Response(200, content=b"\n".join(frames + [b"data: [DONE]"]))
+
+    original = P.open_pooled_stream
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        monkeypatch.setattr(http_client, "get_sync_http_client", lambda: client)
+        if case == "valid":
+            probe.run(True, "nvidia", "yalin")
+            row = json.loads(capsys.readouterr().out)
+            assert row["answer"] == "ok" and row["diagnostic"]["http"] == 200
+        else:
+            with pytest.raises(SystemExit) as failure:
+                probe.run(True, "nvidia", "yalin")
+            assert "PRIVATE" not in str(failure.value) + caplog.text
+            assert not capsys.readouterr().out
+            detail = json.loads(str(failure.value).split("durduruldu. ")[1])
+            if case.isdecimal():
+                assert detail["http"] == int(case)
+            elif case in ("timeout", "disconnect"):
+                assert detail["transport"] == ("timeout" if case == "timeout" else "connection")
+            else:
+                assert detail["http"] == 200
+                if case == "switched":
+                    assert detail["identity"] == "mismatch"
+                else:
+                    assert detail["finish"] == ("limit" if case == "length" else "done")
+    assert calls == ["POST"]
+    assert P.open_pooled_stream is original
+
+
+@pytest.mark.parametrize("tier", ["yalin", "alaz", "kun"])
+@pytest.mark.parametrize("pid", ["gemini", "nvidia"])
+@pytest.mark.parametrize("fault", ["wrong_first", "wrong_late", "missing_stop"])
+def test_engine_rejects_unverified_stream(router, monkeypatch, tier, pid, fault):
+    """Exercise the real router without the diagnostic wrapper."""
+    from scripts.verify_engine14 import TARGETS
+
+    model = TARGETS[pid][tier]
+    expected = P.GeminiProvider.wire_model(model) if pid == "gemini" else model
+    field = "modelVersion" if pid == "gemini" else "model"
+    adapter = router.providers[pid]
+    adapter.single_attempt = True
+    router.providers = {pid: adapter}
+    router.config["tiers"][tier]["task_chains"]["econ"] = [[pid, model]]
+    calls = []
+
+    @contextmanager
+    def stream(url, **kwargs):
+        calls.append(1)
+        frames = [_frame({field: expected}), _answer(pid, "partial")]
+        if fault == "wrong_first":
+            frames.insert(0, _frame({field: "wrong-model"}))
+        if fault == "wrong_late":
+            frames.extend([_frame({field: "wrong-model"}), _frame({field: expected})])
+        if fault != "missing_stop":
+            frames.append(_answer(pid, "", "STOP" if pid == "gemini" else "stop"))
+        yield frames + [b"data: [DONE]"]
+
+    monkeypatch.setattr(P, "open_pooled_stream", stream)
+    events = []
+    with pytest.raises(P.ProviderError):
+        for event in router.stream_smart(MESSAGES, tier=tier, task_type="econ"):
+            events.append(event)
+    assert calls == [1]
+    assert not any(kind in ("route_meta", "usage", "fallback") for kind, _ in events)
+    if fault == "wrong_first":
+        assert not any(kind == "token" for kind, _ in events)
+
+
+@pytest.mark.parametrize("pid,status", [("gemini", 400), ("nvidia", 400), ("nvidia", 422)])
+@pytest.mark.parametrize("single,thinking", [(True, False), (False, True)])
+def test_no_retry_keeps_http_status(router, monkeypatch, pid, status, single, thinking):
+    import io
+    from scripts.verify_engine14 import TARGETS
+
+    adapter = router.providers[pid]
+    adapter.single_attempt = single
+    calls = []
+
+    @contextmanager
+    def reject(url, **kwargs):
+        calls.append(1)
+        raise urllib.error.HTTPError(url, status, "invalid", {}, io.BytesIO(b"thinking PRIVATE"))
+        yield []
+
+    monkeypatch.setattr(P, "open_pooled_stream", reject)
+    with pytest.raises(P.ProviderError) as failed:
+        list(adapter.stream_chat(MESSAGES, TARGETS[pid]["kun"], enable_thinking=thinking))
+    assert calls == [1]
+    assert failed.value.status_code == status
+    assert "PRIVATE" not in str(failed.value)

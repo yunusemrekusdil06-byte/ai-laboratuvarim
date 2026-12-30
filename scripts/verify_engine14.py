@@ -1,6 +1,9 @@
 """Opt-in isolated response smoke test. No app DB, local dotenv or customer prompts."""
 from pathlib import Path
 import argparse
+from contextlib import contextmanager
+from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 import json
 import os
 import sys
@@ -8,6 +11,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "gokboru"))
 from app.engine_progress import analysis_instruction
+from app import providers
 from app.providers import ModelRouter
 
 QUESTION = (
@@ -29,6 +33,62 @@ TARGETS = {
                    "kun": "nvidia/nemotron-3-ultra-550b-a55b:free"},
     "groq": {"yalin": "qwen/qwen3.8-27b", "alaz": "openai/gpt-oss-120b"},
 }
+
+
+def observed_stream(messages, name, wire, adapter, router, diagnostic):
+    """CLI-only transport observation. Never retain payloads or exception messages."""
+    original = providers.open_pooled_stream
+
+    def frames(response):
+        for raw in response:
+            if raw.startswith(b"data:"):
+                data = raw[5:].strip()
+                if data == b"[DONE]":
+                    diagnostic.setdefault("finish", "done")
+                elif data:
+                    try:
+                        chunk = json.loads(data)
+                        model = chunk.get("modelVersion") or chunk.get("model")
+                        if model:
+                            try:
+                                adapter._check_reported_model(wire, model, "high")
+                            except providers.ProviderError:
+                                diagnostic["identity"] = "mismatch"
+                            else:
+                                diagnostic.setdefault("identity", "matched")
+                        choices = chunk.get("candidates") or chunk.get("choices")
+                        if choices:
+                            reason = choices[0].get("finishReason") or choices[0].get("finish_reason")
+                            if reason:
+                                diagnostic["finish"] = { "STOP": "stop", "stop": "stop",
+                                    "MAX_TOKENS": "limit", "length": "limit" }.get(reason, "other")
+                        if chunk.get("error"):
+                            diagnostic["stream_error"] = True
+                    except (ValueError, TypeError, AttributeError, KeyError, IndexError):
+                        diagnostic["invalid_frame"] = True
+            yield raw
+
+    @contextmanager
+    def observe(*args, **kwargs):
+        try:
+            with original(*args, **kwargs) as response:
+                status = getattr(response, "status", None)
+                if type(status) is int:
+                    diagnostic["http"] = status
+                yield frames(response)
+        except HTTPError as exc:
+            if type(exc.code) is int:
+                diagnostic["http"] = exc.code
+            raise
+        except TimeoutError:
+            diagnostic["transport"] = "timeout"
+            raise
+        except URLError:
+            diagnostic["transport"] = "connection"
+            raise
+
+    with patch.object(providers, "open_pooled_stream", observe):
+        yield from router.stream_smart(messages, tier=name, task_type="econ")
 
 
 def run(live=False, provider="gemini", tier=None):
@@ -67,8 +127,9 @@ def run(live=False, provider="gemini", tier=None):
             start = time.monotonic()
             answer = []
             meta = {}
+            diagnostic = {}
             try:
-                for kind, value in router.stream_smart(messages, tier=name, task_type="econ"):
+                for kind, value in observed_stream(messages, name, wire, adapter, router, diagnostic):
                     if kind == "token":
                         if not answer:
                             row["first_token_seconds"] = round(time.monotonic() - start, 3)
@@ -84,9 +145,18 @@ def run(live=False, provider="gemini", tier=None):
                 if not reported:
                     raise ValueError("model identity unavailable")
                 adapter._check_reported_model(wire, reported, "high")
-                row.update(usage=meta["usage"], routed_tier=name, answer="".join(answer))
+                # A transport terminator alone cannot prove a complete answer.
+                if (diagnostic.get("identity") != "matched"
+                        or diagnostic.get("finish") != "stop"
+                        or diagnostic.get("invalid_frame") or diagnostic.get("stream_error")):
+                    raise ValueError("unverified stream")
+                row.update(usage=meta["usage"], routed_tier=name, answer="".join(answer),
+                           diagnostic=diagnostic)
             except Exception:
-                raise SystemExit(f"{name} doğrulanamadı. Kalan çağrılar durduruldu.") from None
+                diagnostic["received_text"] = bool(answer)
+                diagnostic["seconds"] = round(time.monotonic() - start, 3)
+                detail = json.dumps(diagnostic, sort_keys=True)
+                raise SystemExit(f"{name} doğrulanamadı. Kalan çağrılar durduruldu. {detail}") from None
         print(json.dumps(row, ensure_ascii=False), flush=True)
 
 
