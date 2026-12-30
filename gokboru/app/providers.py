@@ -1422,6 +1422,10 @@ class ModelRouter:
 
         return chain
 
+    def _pool_ready(self, provider_id: str) -> bool:
+        pool = self.providers[provider_id].key_pool
+        return not pool.enabled or pool.healthy_count() > 0
+
     def stream_smart(
         self,
         messages: Sequence[Dict[str, str]],
@@ -1484,13 +1488,29 @@ class ModelRouter:
                  if not resolve_effective_tier(resolved_tier, pair[1])[1]]
         if not chain:
             raise ProviderError(FRIENDLY_BUSY_MESSAGE, status_code=503)
-        chain = chain[:{"yalin": 2, "alaz": 3, "kun": 3}[resolved_tier]]
+        if resolved_tier == "yalin":
+            # Preserve the chosen primary. Spend the single backup slot on a
+            # different eligible service when possible, retaining ranked order.
+            if not model_override or model_override.strip().lower() == "auto":
+                chain = [pair for pair in chain if self._pool_ready(pair[0])]
+                if not chain:
+                    raise ProviderError(FRIENDLY_BUSY_MESSAGE, status_code=503)
+            primary = chain[0]
+            available = [pair for pair in chain[1:] if self._pool_ready(pair[0])]
+            independent = [pair for pair in available if pair[0] != primary[0]]
+            chain = [primary] + (independent or available)[:1]
+        else:
+            chain = chain[:3]
         primary_pair = f"{chain[0][0]}/{chain[0][1]}"
         skipped_snapshot = list(self.last_skipped_candidates) + list(welfare_skipped)
         errors: List[str] = []
+        failure_codes = []
         for idx, (pid, model_name) in enumerate(chain):
             prov = self.providers[pid]
             fallback_used = idx > 0
+            if fallback_used and resolved_tier == "yalin" and not self._pool_ready(pid):
+                # The primary may just have put this shared pool on cooldown.
+                break
             if fallback_used:
                 yield ("fallback", "Aynı katmanda yedek model deneniyor.")
             yield ("model", f"{pid}/{model_name}")
@@ -1559,13 +1579,16 @@ class ModelRouter:
                 if st_code in (401, 403, 404):
                     # Hard 401/403/404 -> anında OPEN devre kesici (ikinci çağrıda 0ms atla)
                     GLOBAL_CIRCUIT_BREAKER.record_failure(cb_key, f"hard_http_{st_code}")
+                failure_codes.append(st_code)
                 errors.append(f"{pid}/{model_name}: HTTP {st_code}")
                 if emitted_token:
                     raise ProviderError("Yanıt akışı kesildi.", status_code=503) from exc
                 continue
 
         _LOG.error("All LLM providers failed for tier=%s: %s", resolved_tier, " | ".join(errors[:6]))
-        raise ProviderError(FRIENDLY_BUSY_MESSAGE, status_code=503)
+        # A mixed failure is not evidence that every route is rate limited.
+        exhausted = failure_codes and all(code == 429 for code in failure_codes)
+        raise ProviderError(FRIENDLY_BUSY_MESSAGE, status_code=429 if exhausted else 503)
 
     def _aux(self, pid, model, **kwargs):
         key = f"{pid}/{model}"

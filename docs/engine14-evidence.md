@@ -100,3 +100,11 @@ Referans hesap (1,10 / 1,20 − 1) × 100 = −%8,33. Basit fark −10 yüzde pu
 Sırasıyla 8,33 ve 1,85 büyüklükleri, kayıp, kazanç, basit fark ve oran kalıpları arandı. 1 eşleşmedir. İşaretler sayılarla yönleri ilişkilendirmez. Başka yazım biçimleri gözden kaçabilir. Tamamlanan 6 yanıttan 5'inde iki sayı da bulundu. İçeriğin bütünü ve kararlılık için kabul verilmedi.
 
 Test izolasyonu ile 214c3db birlikte c82ca62aa9aeb085ef40e0dc2ee56c3a1173284d inceleme kaydında doğrulandı. Test dosyası görev kapsamı dışında olduğundan ayrı dalda tutuldu. Çalışma dalında dış HTTP aktarımı kapalı tutulmalıdır.
+
+## Paket 14 · Yalın yedek seçimi ve kota teşhisi
+
+321081a tabanında dış API kullanmadan ilk beş senaryo başarısız oldu. İki Gemini modeli art arda yer aldığında ilk modelden gelen 429 veya 503 sonrası aynı anahtar havuzuna bağlı ikinci model iki denemelik sınırı tüketebiliyordu. Tüm denemeler 429 döndürdüğünde son hata da 503 olarak aktarılıyordu.
+
+Yeni seçim yetkili ve uygun modeller arasından yapılır. Yalın için ilk seçim korunur. Otomatik seçimde tüm anahtarları beklemede olan havuzlar atlanır. İlk yedek için farklı, kullanılabilir bir sağlayıcı tercih edilir. Bu, ayrı bir kota garantisi değildir. İkinci denemeden önce havuz tekrar kontrol edilir. Kısmi metinden sonra model değiştirilmez. Bütün girişimler 429 ise yönlendirici 429 bildirir. Karışık başarısızlıklar 503 olarak kalır.
+
+Sekiz çevrimdışı senaryo geçti. 429 ve 503, beklemede olan veya kullanılabilir yedek, ortak havuzun beklemeye geçmesi, iki kota reddi, karışık hata ve yarım yanıt sınandı. Önceki tekil canlı ölçümün 503 kodu doğrudan HTTP katmanından alındı. EconChess ile kota ortaklığı ve o hatanın nedeni bu deneyle doğrulanamaz. Yeni sağlayıcı çağrısı yapılmadı.
