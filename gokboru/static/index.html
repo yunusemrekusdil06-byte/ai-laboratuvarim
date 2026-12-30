@@ -3332,9 +3332,10 @@
         return;
       }
 
+      const originalInput = input.value;
+      const originalQuote = state.quotedText;
       if (overrideText === null && state.quotedText) {
         rawText = `> "${state.quotedText}"\n\n${rawText}`;
-        clearQuoteText();
       }
 
       // 3 saniye içinde aynı sohbete birebir aynı mesajı ikinci kez yollamayı istemcide de engelle
@@ -3354,12 +3355,9 @@
       const activeProfileId = state.activeProfileId;
       const activeNotebookId = state.activeNotebookId;
 
-      if (overrideText === null) {
-        clearChatDraft(state.activeChatId);
-        input.value = '';
-        onComposerInput(input);
-      }
-
+      const startedNew = state.activeChatId === null;
+      const stillHere = () => activeProfileId === state.activeProfileId &&
+        activeNotebookId === state.activeNotebookId && state.activeChatId === null;
       let chatId = state.activeChatId;
       if (chatId === null) {
         try {
@@ -3368,18 +3366,39 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ title: 'Yeni Sohbet', notebook_id: activeNotebookId, profile_id: activeProfileId }),
           });
+          if (!Number.isSafeInteger(created?.id) || created.id <= 0) throw new Error('Sohbet onayı alınamadı.');
           chatId = created.id;
-          state.activeChatId = chatId;
-          saveChatTier(chatId, activeTier);
+          if (!stillHere()) throw new Error('Sohbet değişti.');
           await loadChats();
+          if (!stillHere()) throw new Error('Sohbet değişti.');
         } catch (err) {
           state.isSubmittingMessage = false;
+          state.lastSubmittedHash = '';
           updateSendButtonUI();
-          showToast(`Sohbet açılamadı: ${err.message}`, 'error');
+          if (stillHere()) {
+            if (chatId !== null) {
+              state.activeChatId = chatId;
+              saveChatTier(chatId, activeTier);
+              if (overrideText === null) {
+                saveChatDraft(chatId, input.value);
+                clearChatDraft(null);
+              }
+              showToast('Sohbet açıldı, liste yenilenemedi. Mesaj gönderilmedi.', 'error');
+            } else {
+              showToast('Sohbet açılamadı. Mesaj gönderilmedi. Listeyi kontrol edin.', 'error');
+            }
+          }
           return;
         }
-      } else {
-        saveChatTier(chatId, activeTier);
+        state.activeChatId = chatId;
+      }
+      saveChatTier(chatId, activeTier);
+      if (overrideText === null) {
+        // Keep the draft until creation succeeds. Preserve edits made during the request.
+        if (startedNew) clearChatDraft(null);
+        if (input.value === originalInput) input.value = '';
+        if (originalQuote && state.quotedText === originalQuote) clearQuoteText();
+        onComposerInput(input);
       }
 
       const abortController = new AbortController();

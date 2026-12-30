@@ -523,6 +523,46 @@ def verify_pin_controls(page, width, prefix):
     print(f"{prefix}: pin pending, single PATCH, error, acknowledgement and refresh OK", flush=True)
 
 
+def verify_new_chat_draft(page, prefix):
+    from playwright.sync_api import expect
+
+    endpoint = "http://gokboru.test/api/chats"
+    pending = []
+    def hold(route):
+        pending.append(route)
+
+    page.route(endpoint, hold)
+    field = page.locator("#messageInput")
+    send = page.locator("#sendBtn")
+    try:
+        assert page.evaluate("state.activeChatId === null")
+        field.fill("Taslak denemesi")
+        page.evaluate("setQuoteText('Alıntı')")
+        with page.expect_request(endpoint):
+            send.click()
+        expect(send).to_be_disabled()
+        pending.pop().fulfill(status=503, json={"detail": "Deneme"})
+        expect(send).to_be_enabled()
+        expect(field).to_have_value("Taslak denemesi")
+        assert page.evaluate("getDraftsMap().__new__ === messageInput.value && state.quotedText === 'Alıntı'")
+        # An explicit immediate retry must work. A newer edit must survive a list failure.
+        page.route("**/api/chats?*", lambda r: r.fulfill(status=503, json={"detail": "Liste"}), times=1)
+        with page.expect_request(endpoint):
+            send.click()
+        field.fill("Düzenlenen metin")
+        pending.pop().fulfill(status=200, json={"id": 91})
+        expect(send).to_be_enabled()
+        expect(field).to_have_value("Düzenlenen metin")
+        assert page.evaluate("state.activeChatId === 91 && getDraftsMap()['91'] === messageInput.value && !hasChatDraft(null)")
+        assert not pending
+        page.evaluate("clearChatDraft(91); clearQuoteText(); messageInput.value=''; startNewChat()")
+        print(f"{prefix}: new chat failure, draft, quote, retry and edited text OK", flush=True)
+    finally:
+        for route in pending:
+            route.abort()
+        page.unroute(endpoint, hold)
+
+
 def verify_composer_notices(page, prefix):
     from playwright.sync_api import expect
 
@@ -832,6 +872,7 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
         if not desktop and hammer.get_attribute("aria-expanded") == "true":
             hammer.click()
             page.wait_for_timeout(300)
+        verify_new_chat_draft(page, prefix)
         verify_composer_notices(page, prefix)
         assert not errors, errors
         return {"engine": engine, "viewport": [width, height], "theme": theme,
