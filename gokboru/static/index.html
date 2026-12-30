@@ -1141,11 +1141,30 @@
     }
 
     function copyTextFallback(text, msg = 'Panoya kopyalandı.') {
-      const ta = document.createElement('textarea');
-      ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
-      document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); showToast(msg, 'success'); } catch (_) { showToast('Kopyalanamadı.', 'error'); }
-      ta.remove();
+      const legacyCopy = () => {
+        const opener = document.activeElement;
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        try {
+          ta.select();
+          if (!document.execCommand('copy')) throw new Error('Copy refused');
+          showToast(msg, 'success');
+        } catch {
+          showToast('Kopyalanamadı. Metni seçerek kopyalayın.', 'error');
+        } finally {
+          ta.remove();
+          if (opener?.isConnected) opener.focus({preventScroll: true});
+        }
+      };
+      try {
+        if (navigator.clipboard?.writeText) {
+          return navigator.clipboard.writeText(text).then(() => showToast(msg, 'success'), legacyCopy);
+        }
+      } catch { /* Fall back to the browser copy command. */ }
+      legacyCopy();
     }
 
     function sendTelemetrySignal(signalType, summary = '', details = {}) {
@@ -2024,59 +2043,19 @@
       const ta = document.getElementById(`editMsgTextarea_${idx}`);
       const newText = (ta?.value || '').trim();
       if (!newText) return showToast('Mesaj boş olamaz.', 'error');
-      const targetMsg = state.messages[idx];
-      const origText = String(targetMsg?.content || '').trim();
-      state.editingMessageIdx = null;
-      sendTelemetrySignal('message_edited', 'Kullanıcı mesajı düzenleyip yeniden üretti', { chat_id: state.activeChatId });
-      try {
-        if (state.activeChatId) {
-          let delId = targetMsg?.id;
-          if (!delId && origText) {
-            const fresh = await apiFetch(`/api/chats/${state.activeChatId}/messages?profile_id=${encodeURIComponent(state.activeProfileId)}`);
-            const match = [...(fresh.messages || [])].reverse().find(x => x.role === 'user' && String(x.content || '').trim() === origText);
-            if (match) delId = match.id;
-          }
-          if (delId) {
-            await apiFetch(`/api/chats/${state.activeChatId}/messages/from/${delId}?profile_id=${encodeURIComponent(state.activeProfileId)}`, { method: 'DELETE' });
-          }
-        }
-        state.messages = state.messages.slice(0, idx);
-        renderWelcomeOrMessages();
-        await sendMessage(newText);
-      } catch (err) {
-        showToast(`Düzenleme hatası: ${err.message}`, 'error');
-        if (state.activeChatId) await openChat(state.activeChatId);
-      }
+      if (state.editingMessageIdx !== idx || state.messages[idx]?.role !== 'user') return;
+      // Append a revised question. Never truncate history before a network request.
+      await sendMessage(newText, 'edit:' + idx);
     }
 
     async function retryAssistantMessage(assistantIdx) {
-      if (isCurrentChatStreaming() || state.isSubmittingMessage) return showToast('Bu sohbette zaten yanıt akıyor.', 'info');
+      if (state.messages[assistantIdx]?.role !== 'assistant') return;
+      if (state.editingMessageIdx !== null) return showToast('Önce düzenlemeyi tamamlayın.', 'info');
       let userIdx = assistantIdx - 1;
       while (userIdx >= 0 && state.messages[userIdx]?.role !== 'user') userIdx--;
-      if (userIdx < 0) return showToast('Yeniden gönderilecek soru bulunamadı.', 'error');
-
-      const userMsg = state.messages[userIdx];
-      const promptText = String(userMsg.content || '').trim();
-      if (!promptText) return;
-
-      try {
-        if (state.activeChatId) {
-          let delId = userMsg.id;
-          if (!delId) {
-            const fresh = await apiFetch(`/api/chats/${state.activeChatId}/messages?profile_id=${encodeURIComponent(state.activeProfileId)}`);
-            const match = [...(fresh.messages || [])].reverse().find(x => x.role === 'user' && String(x.content || '').trim() === promptText);
-            if (match) delId = match.id;
-          }
-          if (delId) {
-            await apiFetch(`/api/chats/${state.activeChatId}/messages/from/${delId}?profile_id=${encodeURIComponent(state.activeProfileId)}`, { method: 'DELETE' });
-          }
-        }
-        state.messages = state.messages.slice(0, userIdx);
-        renderWelcomeOrMessages();
-        await sendMessage(promptText);
-      } catch (err) {
-        showToast(`Tekrar deneme hatası: ${err.message}`, 'error');
-      }
+      const promptText = String(state.messages[userIdx]?.content || '').trim();
+      if (!promptText) return showToast('Yeniden gönderilecek soru bulunamadı.', 'error');
+      await sendMessage(promptText, 'retry:' + assistantIdx);
     }
 
     // -------------------------------------------------------------------------
@@ -3250,7 +3229,7 @@
                     class="w-full bg-obsidian/90 border border-white/[0.08] focus:border-sky-400/50 rounded-2xl p-3 text-sm text-zinc-100 focus:outline-none leading-relaxed">${escapeHtml(m.content)}</textarea>
                   <div class="flex justify-end gap-2 gb-no-select select-none">
                     <button type="button" onclick="cancelEditMessage()" class="px-3.5 py-1.5 rounded-xl bg-surfaceHover text-xs text-zinc-300">İptal</button>
-                    <button type="button" onclick="saveEditedMessage(${idx})" class="px-4 py-1.5 rounded-xl bg-sky-400 text-obsidian text-xs font-semibold">Kaydet &amp; Yeniden Gönder</button>
+                    <button type="button" onclick="saveEditedMessage(${idx})" class="px-4 py-1.5 rounded-xl bg-sky-400 text-obsidian text-xs font-semibold">Yeni mesaj olarak gönder</button>
                   </div>
                 </div>
               </div>`;
@@ -3260,8 +3239,8 @@
               <div class="max-w-[88%] sm:max-w-[80%] bg-surface border border-white/[0.09] rounded-3xl rounded-br-lg px-4 py-3 text-sm text-zinc-100 whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(m.content)}</div>
               <div class="flex items-center gap-1.5 text-[11px] text-zinc-500 opacity-75 lg:opacity-0 group-hover:opacity-100 transition-opacity pr-1 gb-no-select select-none">
                 <button type="button" onclick="startEditMessage(${idx})" class="px-2 py-0.5 rounded-lg hover:bg-surface hover:text-sky-300">✎ Düzenle</button>
-                <button type="button" onclick="setQuoteText(decodeURIComponent('${enc}'))" class="px-2 py-0.5 rounded-lg hover:bg-surface hover:text-sky-300">↪ Alıntıla</button>
-                <button type="button" onclick="copyTextFallback(decodeURIComponent('${enc}'))" class="px-2 py-0.5 rounded-lg hover:bg-surface hover:text-zinc-200">Kopyala</button>
+                <button type="button" onclick="setQuoteText(decodeURIComponent(this.closest('[data-swipe-quote]').dataset.swipeQuote))" class="px-2 py-0.5 rounded-lg hover:bg-surface hover:text-sky-300">↪ Alıntıla</button>
+                <button type="button" onclick="copyTextFallback(decodeURIComponent(this.closest('[data-swipe-quote]').dataset.swipeQuote))" class="px-2 py-0.5 rounded-lg hover:bg-surface hover:text-zinc-200">Kopyala</button>
               </div>
             </div>`;
         }
@@ -3286,10 +3265,10 @@
               ${renderPythonCodeAccordionHtml(meta.python_code)}
               <div class="gb-no-select select-none">${renderToolBadgesHtml([], meta.sources)}</div>
               <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 gb-no-select select-none">
-                <button type="button" onclick="retryAssistantMessage(${idx})" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-emerald-300 font-medium">↻ Tekrar Dene</button>
-                <button type="button" onclick="speakMessage(decodeURIComponent('${enc}'))" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-sky-300">Dinle</button>
+                <button type="button" title="Soruyu bu sohbete yeni mesaj olarak gönder" onclick="retryAssistantMessage(${idx})" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-emerald-300 font-medium">↻ Tekrar sor</button>
+                <button type="button" onclick="speakMessage(decodeURIComponent(this.closest('[data-swipe-quote]').dataset.swipeQuote))" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-sky-300">Dinle</button>
                 <button type="button" onclick="stopSpeaking()" class="gb-tts-stop-btn hidden px-2 py-1 rounded-lg hover:bg-surface hover:text-rose-300">Durdur</button>
-                <button type="button" onclick="copyTextFallback(decodeURIComponent('${enc}'))" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-zinc-200">Kopyala</button>
+                <button type="button" onclick="copyTextFallback(decodeURIComponent(this.closest('[data-swipe-quote]').dataset.swipeQuote))" class="px-2 py-1 rounded-lg hover:bg-surface hover:text-zinc-200">Kopyala</button>
               </div>
               ${modelFooterHtml}
             </div>
@@ -3320,13 +3299,14 @@
       bar.classList.remove('hidden');
     }
 
-    async function sendMessage(overrideText = null) {
+    async function sendMessage(overrideText = null, origin = 'composer') {
       // Anlık senkron kilit: yeni sohbet açılırken çift tıklama / mobil Enter tekrarını %100 engeller
       if (state.isSubmittingMessage || isCurrentChatStreaming()) return;
 
       const input = document.getElementById('messageInput');
       let rawText = overrideText !== null ? String(overrideText).trim() : input.value.trim();
-      if (!rawText || !state.backendOnline) return;
+      if (!rawText) return;
+      if (!state.backendOnline) return showToast('Bağlantı yok. Mesaj gönderilmedi.', 'error');
       if (window.__gbAuthMe?.authenticated === false && (state.tier !== 'yalin' || getEffectiveMode() === 'council')) {
         showToast('Alaz ve Kün için giriş yapın veya Yalın seçin.', 'info');
         return;
@@ -3338,11 +3318,12 @@
         rawText = `> "${state.quotedText}"\n\n${rawText}`;
       }
 
-      // 3 saniye içinde aynı sohbete birebir aynı mesajı ikinci kez yollamayı istemcide de engelle
+      // Distinguish deliberate retries from duplicate clicks and compare the entire message.
       const nowMs = Date.now();
-      const submitHash = `${state.activeChatId || 'new'}::${rawText.slice(0, 300)}`;
+      const submissionKey = id => JSON.stringify([state.activeProfileId, id, origin, rawText]);
+      const submitHash = submissionKey(state.activeChatId);
       if (submitHash === state.lastSubmittedHash && (nowMs - state.lastSubmittedAt) < 3500) {
-        return;
+        return showToast('Bu mesaj az önce gönderildi.', 'info');
       }
 
       state.isSubmittingMessage = true;
@@ -3402,6 +3383,9 @@
       }
 
       const abortController = new AbortController();
+      const acceptedKey = submissionKey(chatId);
+      state.lastSubmittedHash = acceptedKey;
+      if (origin.startsWith('edit:')) state.editingMessageIdx = null;
       const userMsgObj = { id: null, role: 'user', content: rawText, meta: { tier: activeTier } };
       const ctx = {
         chatId,
@@ -3517,7 +3501,7 @@
           if (done) break;
           ctx.lastSignalAt = performance.now();
           buf += decoder.decode(value, { stream: true });
-          const parts = buf.split('\n\n');
+          const parts = buf.split(/\r?\n\r?\n/);
           buf = parts.pop() || '';
           for (const ev of parts) {
             const ln = ev.split('\n').find(x => x.startsWith('data:'));
@@ -3607,8 +3591,16 @@
         } else {
           state.unreadChats.add(chatId); renderChats();
         }
-        await loadChats();
+        // A list refresh failure must not append a second, interrupted answer.
+        try {
+          await loadChats();
+        } catch {
+          if (state.activeProfileId === activeProfileId && state.activeChatId === chatId) {
+            showToast('Yanıt alındı, sohbet listesi yenilenemedi.', 'error');
+          }
+        }
       } catch (err) {
+        if (state.lastSubmittedHash === acceptedKey) state.lastSubmittedHash = '';
         finishLiveStream();
         if (err && err.name === 'AbortError') {
           sendTelemetrySignal('stream_aborted', 'Kullanıcı yanıt akışını durdurdu', { chat_id: chatId });
@@ -3639,7 +3631,7 @@
         }
       } finally {
         finishLiveStream();
-        state.isSubmittingMessage = false;
+        // A different chat may now own the new-chat submission lock.
         renderChats();
         updateSendButtonUI();
         if (state.activeChatId === chatId) input?.focus();

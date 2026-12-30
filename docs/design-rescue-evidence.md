@@ -125,3 +125,17 @@ Kod 60787089, merkez 3e3552f9. 1536×864 izole Chromium'da mikrofon izin reddi v
 Kod 04242276, merkez 47ea7b2a. Önceki sürümde yeni sohbet POST 503 sonucunda yazı alanı ve __new__ taslağı siliniyordu. 1536×864 izole Chromium'da tek istekle tekrarlandı. Artık yeni sohbet açılana kadar metin ve alıntı korunur. Açma hatasından sonra kullanıcı beklemeden tekrar deneyebilir. Otomatik tekrar yapılmaz. Kimlik alındıktan sonra liste yenilenemezse gönderilmemiş metin yeni sohbete bağlanır ve kullanıcıya bilgi verilir.
 
 İzole Chromium 1536×864, 768×1024, 390×844, 320×640 açık ve koyu 8/8. 503, alıntı, hemen yeniden deneme, beklerken düzenleme, sohbet açılıp liste yenilenemediğinde metnin yeni kimlikte korunması ve önceki kontroller geçti. Ayrı masaüstü denemesinde başarılı oluşturma ve tek akış isteği ile metnin iletildiği ve taslağın temizlendiği gözlendi. HTTP yanıtları sentetik. Sunucunun kaydı oluşturduktan sonra yanıtın kaybolduğu durumda ikinci boş sohbet olasılığı sürer. Yanıt akışı başladıktan sonraki kopmalar ve gerçek motorlar ayrıca sınanmalı. F09-A açık.
+
+## D12 / DESIGN-F09-A — Paket 9 ve 10 (30 Aralık 2026)
+
+Kod tabanı 89963c8d, ortak hafıza e50e7bfe. Tek kontrol noktası, iki ayrı bulgu grubu.
+
+### Paket 9 — yanıt akışı ve tekrar
+Önceki sürümde tamamlanma olayından sonra liste GET 503 döndüğünde Chromium'da aynı yanıt ikinci defa “Yanıt kesildi” ekiyle gösterildi. Liste hatası artık ayrı uyarı verir. Kesilen akışta gelen metin korunur. LF ve CRLF ayraçları okunur. Önceki tekrar ve düzenleme kodları gönderimden önce hedef mesajdan itibaren geçmişi siliyordu. Artık kullanıcı açıkça tekrar sorduğunda veya yeni metin gönderdiğinde aynı sohbetin sonuna eklenir. Önceki içerik model bağlamında kalabilir. Otomatik tekrar yok. Aynı tıklamanın tekrarı ile ayrı kullanıcı eylemi ayrılır. İlk 300 karakteri ortak iki uzun metin ayrıştırılır. İstemci koruması sunucuda tek işlem garantisi vermez.
+
+### Paket 10 — mesaj düğmeleri
+Düzenleme gönderimi eski metni ve ayrı taslağı korur. Mesaj düğmeleri metni satırdaki veriden okur. Kesme işareti içeren metinle kopyalama ve sağa kaydırarak alıntılama denendi. Önceki sürümde tarayıcı kopyalama komutu false döndüğünde başarı bildiriyordu. Şimdi pano yazma ve yedek komutun sonucuna göre bildirim verilir. Sesli okuma motoru sınanmadı.
+
+### Birleşik doğrulama
+İzole Chromium 1536×864, 768×1024, 390×844, 320×640 açık/koyu 8/8. Eksik akış, tekrar sırasında ikinci çağrı, liste hatası, eski mesajlar, düzenleme, alıntı, pano onayı/reddi, iki uzun soru, aynı sorunun hızlı tekrarı ve önceki kontroller geçti. HTTP, dokunma ve pano davranışı taklit edildi.
+Ek masaüstü deneyinde Chromium istekleri FastAPI TestClient ve geçici SQLite üzerinden işlendi. Deneme ajanı ve kota nesnesi ile 2 başlangıç mesajı, tekrar ve düzenleme sonrası 6 mesaj. Yeniden açılan ekran ve veritabanı birebir eşleşti. İki akış POST, sıfır DELETE. Gerçek model, gerçek kota, fiziksel cihaz ve üretim kullanılmadı. F09-A açık. Ayarlar, Canvas, ses, paylaşım, deftere aktarım ve bağımsız görsel kabul bekliyor.

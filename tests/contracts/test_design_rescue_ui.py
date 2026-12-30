@@ -523,6 +523,103 @@ def verify_pin_controls(page, width, prefix):
     print(f"{prefix}: pin pending, single PATCH, error, acknowledgement and refresh OK", flush=True)
 
 
+def verify_message_actions(page, prefix):
+    from playwright.sync_api import expect
+
+    endpoint = "http://gokboru.test/api/chats/1/stream"
+    sent, pending, deletes = [], [], []
+
+    def hold(route):
+        sent.append(route.request.post_data_json["message"])
+        pending.append(route)
+
+    def observe(request):
+        if request.method == "DELETE":
+            deletes.append(request.url)
+
+    def finish(kind, payload):
+        event = json.dumps({"type": kind, "payload": payload})
+        pending.pop().fulfill(status=200, content_type="text/event-stream",
+                              body="data: " + event + "\r\n\r\n")
+        page.wait_for_function("!state.activeStreams.size")
+
+    field = page.locator("#messageInput")
+    send = page.locator("#sendBtn")
+    toast = page.locator("#toastContainer")
+    page.route(endpoint, hold)
+    page.on("request", observe)
+    try:
+        original = page.evaluate("state.messages.map(m => m.content)")
+        question = "Türkiye'nin ekonomisi"
+        field.fill(question)
+        with page.expect_request(endpoint):
+            send.click()
+        finish("token", "İlk parça")
+        assert "Yanıt kesildi" in page.evaluate("state.messages.at(-1).content")
+        page.route("**/api/chats?*", lambda r: r.fulfill(status=503, json={"detail": "Liste"}), times=1)
+        retry = page.locator('button[onclick^="retryAssistantMessage"]').last
+        with page.expect_request(endpoint):
+            retry.click()
+        page.evaluate("retryAssistantMessage(3)")
+        assert sent == [question, question]
+        finish("done", {"message_id": 6, "final_content": "İzmir'de büyüme"})
+        expect(toast).to_contain_text("sohbet listesi yenilenemedi")
+        history = page.evaluate("state.messages.map(m => m.content)")
+        assert history[:2] == original and len(history) == 6
+        assert history[-1] == "İzmir'de büyüme" and "İlk parça" in history[3]
+        page.evaluate("""() => {
+          Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{
+            writeText: async value => {window.copiedText = value;}
+          }});
+        }""")
+        copy = page.locator('button[onclick^="copyTextFallback"]').last
+        copy.click()
+        expect(toast).to_contain_text("Panoya kopyalandı.")
+        assert page.evaluate("window.copiedText") == history[-1]
+        page.evaluate("""() => {
+          navigator.clipboard.writeText = async () => {throw new Error('Denied')};
+          document.execCommand = () => false;
+        }""")
+        copy.click()
+        expect(toast).to_contain_text("Kopyalanamadı.")
+        # V4 keeps two footer buttons. Quote is the right-swipe gesture.
+        card = page.locator('[data-swipe-quote]').nth(4)
+        card.dispatch_event("touchstart", {"touches": [{"identifier": 1, "clientX": 100, "clientY": 100}]})
+        card.dispatch_event("touchend", {"changedTouches": [{"identifier": 1, "clientX": 190, "clientY": 100}]})
+        assert page.evaluate("state.quotedText") == question
+        page.evaluate("clearQuoteText()")
+        field.fill("Gönderilmemiş taslak")
+        page.locator('button[onclick^="startEditMessage"]').first.click()
+        editor = page.locator("#editMsgTextarea_0")
+        editor.fill("Düzeltilmiş soru")
+        with page.expect_request(endpoint):
+            page.locator('button[onclick^="saveEditedMessage"]').click()
+        finish("done", {"final_content": "Son yanıt"})
+        assert page.evaluate("state.messages.slice(0,6).map(m=>m.content)") == history
+        assert sent[-1] == "Düzeltilmiş soru" and not deletes
+        expect(field).to_have_value("Gönderilmemiş taslak")
+        # Two long prompts with the same introduction are distinct submissions.
+        for suffix in ("A", "B"):
+            prompt = "x" * 301 + suffix
+            field.fill(prompt)
+            with page.expect_request(endpoint):
+                send.click()
+            finish("done", {"final_content": suffix})
+            assert sent[-1] == prompt
+        field.fill(prompt)
+        send.click()
+        expect(toast).to_contain_text("Bu mesaj az önce gönderildi.")
+        assert len(sent) == 5 and not pending and not deletes
+        field.fill("")
+        print(f"{prefix}: partial stream, retry, history, edit, copy and quote OK", flush=True)
+    finally:
+        for route in pending:
+            route.abort()
+        page.unroute(endpoint, hold)
+        page.remove_listener("request", observe)
+
+
+
 def verify_new_chat_draft(page, prefix):
     from playwright.sync_api import expect
 
@@ -839,6 +936,7 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
         expect(page.locator("#chatList [data-chat-row]")).to_have_count(3)
         page.locator("#chatList [data-chat-row='1']").click()
         expect(page.locator("#messagesInner")).to_contain_text("Güvenli metin")
+        verify_message_actions(page, prefix)
         expect(page.locator("#welcomeGreeting")).to_have_count(0)
         expect(hammer).to_have_attribute("aria-expanded", str(desktop).lower())
         expect(page.locator("#gbMainFooterV4")).to_have_count(1)
