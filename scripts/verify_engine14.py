@@ -288,11 +288,63 @@ def score_general_cases(form, answer):
     return {"status": "pass" if all(checks.values()) else "wrong", "checks": checks}
 
 
+OPEN_CASES = {
+    "reasoning": (
+        "Bir üniversitede burs alan herkes kütüphaneye kayıtlıdır. Ece kütüphaneye kayıtlı. "
+        "Ece'nin burs durumunu bu bilgilerle belirleyebilir miyiz? Bir örnekle gerekçelendir. "
+        "Ayrıca gönüllü ankette kütüphaneyi sık kullananların notu daha yüksek çıktı. "
+        "Dekan bu bulgudan zorunlu ziyaretlerin notu artıracağı sonucuna varıyor. "
+        "Bu çıkarımı değerlendir ve bir alternatif açıklama ver. Sade Türkçeyle en fazla dört cümle yaz."
+    ),
+    "code": (
+        "Bir sinemada bilet fiyatı p, yetişkin sayısı a, çocuk sayısı c. Çocuk bileti tam fiyatın "
+        "yarısıdır. Her siparişe yalnız bir kez 7 TL eklenir. Toplam ücreti hesaplayan tek bir "
+        "Python ifadesi yaz. Yalnız p, a, c, sayılar, parantez ve + - * / kullan. Kod çiti, "
+        "atama ve açıklama ekleme. Tek sayılı fiyatlarda da kuruşu koru."
+    ),
+}
+
+
+def score_expression(answer):
+    """Interpret a small arithmetic grammar. Never execute generated Python."""
+    import ast
+    import operator
+
+    operators = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+                 ast.Div: operator.truediv}
+
+    def calculate(node, inputs):
+        if isinstance(node, ast.Name) and node.id in inputs:
+            return inputs[node.id]
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            return node.value
+        if isinstance(node, ast.BinOp) and type(node.op) in operators:
+            return operators[type(node.op)](calculate(node.left, inputs), calculate(node.right, inputs))
+        raise ValueError("unsupported")
+
+    if len(answer) > 160 or not re.fullmatch(r"[pac0-9.()+*/ \t\r\n-]+", answer):
+        return {"status": "format"}
+    try:
+        tree = ast.parse(answer.strip(), mode="eval")
+        checks = []
+        for p in (1, 19, 40, 99.5):
+            for a, c in ((1, 0), (0, 1), (2, 3), (5, 2), (0, 4)):
+                actual = calculate(tree.body, dict(p=p, a=a, c=c))
+                checks.append(actual == 7 + p * (2 * a + c) / 2)
+    except (SyntaxError, ValueError, ArithmeticError, RecursionError):
+        return {"status": "format"}
+    return {"status": "pass" if all(checks) else "wrong", "passed": sum(checks), "total": len(checks)}
+
+
 def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=False,
-        econ_case=None, general_form=None):
+        econ_case=None, general_form=None, open_case=None):
+    if open_case is not None and (open_case not in OPEN_CASES or not tier or econ_case or general_form):
+        raise SystemExit("Tek açık uçlu vaka ve katman seçin.")
     if general_form is not None and (general_form not in GENERAL_FORMS or not tier or econ_case is not None):
         raise SystemExit("Tek katman ve tek genel form seçin.")
-    task = "general" if general_form else "econ"
+    task = "general" if general_form or open_case else "econ"
+    if open_case == "code":
+        task = "code"
     if econ_case is not None and (econ_case not in ECON_CASES or not tier):
         raise SystemExit("Sayısal deneme için geçerli bir vaka ve tek katman seçin.")
     if extended and (provider, tier) != ("nvidia", "alaz"):
@@ -322,6 +374,8 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
         question = econ_question(econ_case) if econ_case else QUESTION
         if general_form:
             question = general_question(general_form)
+        if open_case:
+            question = OPEN_CASES[open_case]
         instruction = providers.response_instruction(question, analysis_instruction(name))
         messages = [{"role": "system", "content": instruction},
                     {"role": "user", "content": question}]
@@ -344,6 +398,8 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
             row["protocol"] = "structured-v2"
         if general_form:
             row.update(protocol="general-v1", form=general_form)
+        if open_case:
+            row.update(protocol="open-v1", case=open_case)
         if live:
             start = time.monotonic()
             answer = []
@@ -377,6 +433,12 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
                     row["economics"] = score_economics(econ_case, result)
                 elif general_form:
                     row["general"] = score_general_cases(general_form, result)
+                elif open_case == "code":
+                    row["expression"] = score_expression(result)
+                elif open_case == "reasoning":
+                    row.update(status="needs_review", characters=len(result))
+                    if not metrics_only:
+                        row["answer"] = result
                 elif metrics_only:
                     row.update(characters=len(result), markers=numeric_evidence(result),
                                signs=signed_evidence(result))
@@ -388,6 +450,8 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
                 detail = json.dumps(diagnostic, sort_keys=True)
                 raise SystemExit(f"{name} doğrulanamadı. Kalan çağrılar durduruldu. {detail}") from None
         print(json.dumps(row, ensure_ascii=False), flush=True)
+        if live and open_case == "code" and row["expression"]["status"] != "pass":
+            raise SystemExit(2)
         if live and general_form and row["general"]["status"] != "pass":
             raise SystemExit(2)
         if live and econ_case and row["economics"]["status"] != "pass":
@@ -406,9 +470,10 @@ if __name__ == "__main__":
                         help="Single-tier calculation check. Only scores and metadata are emitted.")
     parser.add_argument("--yalin-fallback", action="store_true", help="Gemini first, automatic Groq backup")
     parser.add_argument("--general-form", choices=GENERAL_FORMS)
+    parser.add_argument("--open-case", choices=OPEN_CASES)
     args = vars(parser.parse_args())
     if args.pop("yalin_fallback"):
-        if args["general_form"] or args["tier"] != "yalin" or args["provider"] != "gemini" or args["extended"]:
+        if args["open_case"] or args["general_form"] or args["tier"] != "yalin" or args["provider"] != "gemini" or args["extended"]:
             parser.error("Use --tier yalin --provider gemini with --yalin-fallback")
         report = probe_yalin_fallback(args["econ_case"], args["live"])
         print(json.dumps(report))

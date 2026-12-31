@@ -206,3 +206,14 @@ formlarında mantık, Türkçe yazım, Python çıktısı ve araştırma yorumu 
 puanlanır. Yanıt dört harften oluşan bir JSON dizisidir. Biçim reddi ayrı
 kaydedilir, ham metin yazılmaz. Her alanda iki çoktan seçmeli madde vardır.
 Bu tarama serbest metin, program üretimi veya genel akademik yeterlilik ölçmez.
+
+### Rev 14 — Açık uçlu görevler
+--open-case reasoning genel görev zincirini kullanır. Değerlendirmede burs
+durumunun belirlenememesi, kayıtlı bir burssuz öğrenci örneği, anketten
+nedensellik çıkarılamaması, alternatif açıklama ve dört cümle sınırı ayrı
+incelenir. --metrics-only yanıtı gizler. Serbest metne otomatik geçer puan verilmez.
+--open-case code kod zincirinde tek aritmetik ifade ister. İfade çalıştırılmadan
+sınırlı sözdizimi ağacıyla 20 bilet hesabı kontrol edilir. Bu test genel programlama
+becerisini kanıtlamaz. Her deneme tek katman ve tek sağlayıcı kullanır.
+Entegrasyonda Yalın'ın serbest metin talimatına karşı örnek kontrolü eklendi.
+Önceki JSON seçmeli formuyla doğrudan öncesi ve sonrası karşılaştırması yapılamaz.
