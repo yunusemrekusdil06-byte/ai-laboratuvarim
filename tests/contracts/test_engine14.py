@@ -898,3 +898,39 @@ def test_general_probe_preflight():
         run(live=True, general_form="a")
     with pytest.raises(SystemExit):
         run(live=True, tier="yalin", general_form="b", econ_case="student")
+
+
+@pytest.mark.parametrize("answer,status", [
+    ("p*a + c*p/2 + 7", "pass"), ("(a+c*0.5)*p+7", "pass"),
+    ("p*(a+c)+7", "wrong"), ("p*a + p*c/2 + 7*(a+c)", "wrong"),
+    ("p//2", "format"), ("p**a", "format"), ("p()", "format"),
+    ("a/0", "format"), ("p.__class__", "format"), ("1" * 161, "format"),
+])
+def test_open_expression(answer, status):
+    from scripts.verify_engine14 import score_expression
+    result = score_expression(answer)
+    assert result["status"] == status
+    if status == "pass":
+        assert result["passed"] == result["total"] == 20
+
+
+@pytest.mark.parametrize("case", ["code", "reasoning"])
+def test_open_case_isolation(router, monkeypatch, capsys, case):
+    from scripts import verify_engine14 as probe
+    monkeypatch.setenv("GOKBORU_TEST_GROQ_API_KEY", "fixture")
+    calls = []
+
+    @contextmanager
+    def fake(url, **kwargs):
+        calls.append(1)
+        assert json.loads(kwargs["data"])["messages"][-1]["content"] == probe.OPEN_CASES[case]
+        yield [_frame({"model": probe.TARGETS["groq"]["yalin"]}),
+               _answer("groq", "a*p+c*p/2+7" if case == "code" else "PRIVATE", "stop")]
+
+    monkeypatch.setattr(P, "open_pooled_stream", fake)
+    with pytest.raises(SystemExit):
+        probe.run(live=True, tier="yalin", open_case=case, general_form="a")
+    probe.run(live=True, tier="yalin", provider="groq", open_case=case, metrics_only=True)
+    line = capsys.readouterr().out
+    assert "PRIVATE" not in line and "answer" not in json.loads(line) and calls == [1]
+    assert ("needs_review" if case == "reasoning" else "pass") in line

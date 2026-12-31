@@ -41,7 +41,7 @@ def progress_topic(message):
 
 def analysis_instruction(tier):
     return {
-        "yalin": "Önce doğrudan sonucu ver. Gereken en kısa açıklamayla destekle.",
+        "yalin": "Önce doğrudan sonucu ver. Gereken en kısa açıklamayla destekle. Koşullu çıkarımlarda öncülleri sağlayan bir karşı örnek olup olmadığını kontrol et. Kanıt yetersizse kesin hüküm verme.",
         "alaz": "Sonucu ve gerekçesini ver. İlgili varsayımları belirt, önemli bir alternatifi karşılaştır ve sayıları kontrol et.",
         "kun": ("Karmaşık soruda kullanıcının hedefini ve kısıtlarını ayır. Varsayımları açıkla. "
                 "Uygun olduğunda alternatif senaryoları karşılaştır, hesapları ve birimleri kontrol et, "
