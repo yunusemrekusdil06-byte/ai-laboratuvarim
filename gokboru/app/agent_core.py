@@ -1981,7 +1981,7 @@ class GokboruAgent:
             now=now,
         )
 
-        system_prompt += "\n\n" + response_instruction(clean_msg, analysis_instruction(active_tier))
+        system_prompt += "\n\n" + response_instruction(clean_msg, analysis_instruction(active_tier), tier=active_tier)
         history_msgs = _trim_history_for_budget(prev_msgs, max_tokens=token_budget)
         yield _mk_step("context", f"{tier_short} · {topic} için bağlam hazır")
         llm_messages: List[Dict[str, str]] = (

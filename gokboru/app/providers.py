@@ -1834,9 +1834,21 @@ def real_income_reply(message: str) -> str | None:
     return "\n\n".join(lines)
 
 
-def response_instruction(message: str, default: str) -> str:
+def response_instruction(message: str, default: str, *, tier: str = "") -> str:
     """Replace prose preferences only for an explicit JSON-only output request."""
     if not re.search(r"\b(?:yalnızca|sadece|yalnız|only)\s+(?:(?:bir|tek|geçerli|valid)\s+){0,2}json\b|\bjson[- ]only\b", message, re.I):
+        if (tier == "kun"
+                and re.search(r"\b(?:anket\w*|gözlemsel|korelasyon\w*|kesitsel|rastgele atama\w*)\b", message, re.I)
+                and re.search(r"\b(?:çıkarım\w*|nedensel\w*|etki(?!n)\w*|kanıt\w*|sonucuna)\b", message, re.I)):
+            return (
+                "Sorunun her bölümünü yanıtla. Mantıksal yönü kontrol et ve istenen örnekleri ver. "
+                "Araştırma yorumunda önce ölçülen farkı, sonra olası açıklamayı belirt. "
+                "Son cümlede yalnızca araştırma tasarımının desteklediği sonucu yaz. "
+                "Gözlenen ilişki tek başına müdahale etkisini belirlemiyorsa hem artış hem azalış "
+                "hem de sıfır etki mümkün kalır. Bu durumda yön seçmeden belirsizliği belirt ve dur. "
+                "Geçerli rastgele atamada grup farkını deney kapsamındaki etki tahmini olarak yorumla. "
+                "Verilmeyen sayı veya öneri ekleme."
+            )
         return default
     instruction = (
         "Yanıtı yalnızca istenen geçerli JSON olarak üret. Markdown, kod çiti veya ek açıklama yazma. "

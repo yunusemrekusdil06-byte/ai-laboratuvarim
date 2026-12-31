@@ -217,3 +217,16 @@ sınırlı sözdizimi ağacıyla 20 bilet hesabı kontrol edilir. Bu test genel 
 becerisini kanıtlamaz. Her deneme tek katman ve tek sağlayıcı kullanır.
 Entegrasyonda Yalın'ın serbest metin talimatına karşı örnek kontrolü eklendi.
 Önceki JSON seçmeli formuyla doğrudan öncesi ve sonrası karşılaştırması yapılamaz.
+
+### Rev 15 — Kün araştırma yorumu
+Önceki üç denemede gözlemsel bulgunun sınırlılığı açıklanıp son cümlede
+desteksiz bir hüküm kurulmuştu. Tanınan araştırma sorularında Kün'ün genel
+öneri talimatı yerine araştırma tasarımına göre sonuç kurma talimatı kullanılır.
+Yalın, Alaz ve açık JSON taleplerinin davranışı korunur.
+--tier kun --provider nvidia --open-case commute komutuna --baseline eklenince
+eski talimat kullanılır. Canlı çağrı ayrıca --live gerektirir. reasoning eski
+soru, commute ve tutoring yeni gözlemsel örnekler, trial rastgele atamalı
+kontroldür. Gözlemsel sorularda desteksiz yön veya sıfır etki iddiası,
+deneyde +6 puanlık tahminin atlanması veya kesinlik iddiası başarısızlıktır.
+İstenen örnek ve cümle sınırı ayrıca değerlendirilir. Tekrar sayısı bir olduğundan
+sonuçlar genel başarı oranı olarak kullanılamaz.
