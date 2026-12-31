@@ -1863,3 +1863,41 @@ def response_instruction(message: str, default: str, *, tier: str = "") -> str:
             "Ara işlemleri yuvarlama. İşaretli ondalık metin istendiğinde işareti tırnak içinde yaz."
         )
     return instruction
+
+
+def chat_history_window(history, max_tokens):
+    """Bound prior text with the agent's three-characters-per-token estimate."""
+    remaining = max_tokens * 3
+    marker = "\n…[kısaltıldı]…\n"
+    result = []
+    for item in reversed(history or []):
+        if remaining < 3:
+            break
+        role = item.get("role")
+        if role not in ("user", "assistant"):
+            continue
+        text = str(item.get("content") or "").strip()
+        meta = item.get("meta")
+        if role == "assistant" and isinstance(meta, dict):
+            if meta.get("interrupted") or meta.get("error") or meta.get("status") in (
+                "streaming", "interrupted", "failed", "draft"
+            ):
+                text = "[Önceki yanıt tamamlanamadı.]"
+        if not text:
+            continue
+        # Reserve room for the preceding user when the newest reply is huge.
+        limit = min(remaining, max(3, max_tokens * 3 // 2)) if role == "assistant" else remaining
+        clipped = len(text) > limit
+        if clipped:
+            if limit < len(marker) + 12:
+                break
+            head = (limit - len(marker)) // 2
+            tail = limit - len(marker) - head
+            text = text[:head] + marker + text[-tail:]
+        result.append({"role": role, "content": text})
+        remaining -= max(3, len(text))
+        if role == "user" and clipped:
+            break
+    while result and result[-1]["role"] != "user":
+        result.pop()
+    return result[::-1]
