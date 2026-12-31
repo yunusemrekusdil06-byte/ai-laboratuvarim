@@ -1,0 +1,23 @@
+{
+  "failed": 0,
+  "integration": {
+    "commit": "d8cf25c146d92dcff3670161e5f23c404b751eaa",
+    "live_calls": 0,
+    "local_income_fraction_checks": 90300,
+    "passed": 422,
+    "scope": "Automatic fast/deep chat without documents or notebook. Explicit rates only. Provider probes unchanged.",
+    "subtests": 30
+  },
+  "js": 37,
+  "passed": 419,
+  "sha": "55bcc4036a1a09f761f67efb151970eee349e4b4",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest contracts"
+  ],
+  "subtests": 30,
+  "task": "ENGINE-F08-14-D13",
+  "warnings": 11
+}
