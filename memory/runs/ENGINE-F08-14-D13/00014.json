@@ -1,0 +1,77 @@
+{
+  "failed": 0,
+  "integration": {
+    "commit": "09d528e337b4943784a2f736c9857b341b218712",
+    "passed": 479,
+    "subtests": 30
+  },
+  "js": 37,
+  "live_open": {
+    "baseline_review": {
+      "alaz": "Unnecessary hypothetical coefficient and unsupported ranking of alternative explanations.",
+      "kun": "Contradiction. Asserted no increase for a subgroup without evidence.",
+      "shared": "All three recognized the invalid converse, gave a counterexample, questioned causality and offered an alternative within four sentences.",
+      "yalin": "Correct conclusion. Overstated need for a controlled experiment."
+    },
+    "fields": [
+      "tier",
+      "provider",
+      "code_seconds",
+      "code_passed_of_20",
+      "baseline_seconds",
+      "append_seconds",
+      "replace_seconds"
+    ],
+    "integration": "09d528e337b4943784a2f736c9857b341b218712",
+    "next": "Check unsupported causal claims in final sentences on held-out examples. Keep package open.",
+    "protocol": "open-v1",
+    "provider_calls": 12,
+    "rows": [
+      [
+        "yalin",
+        "groq",
+        0.143,
+        20,
+        1.15,
+        0.574,
+        0.731
+      ],
+      [
+        "alaz",
+        "groq",
+        0.648,
+        20,
+        1.184,
+        1.483,
+        1.18
+      ],
+      [
+        "kun",
+        "nvidia",
+        1.185,
+        20,
+        2.036,
+        2.675,
+        2.962
+      ]
+    ],
+    "scope": "One synthetic task per type. Same question repeated with temporary instruction variants. No evidence of a causal improvement.",
+    "trials": {
+      "adopted": false,
+      "append": " Araştırma yorumunda verilmeyen sayı ekleme. Alternatif açıklamaları olasılık olarak sun. Kanıtın yetersiz olması, etkinin olmadığı anlamına gelmez. Son cümlende de bu ayrımı koru.",
+      "replace": "Her soruya doğrudan cevap ver. Öncüllerin tersini varsayma. Gözlemsel araştırmada bulguyu, olası alternatif açıklamayı ve veriden belirlenemeyen etkiyi ayır. Verilmeyen sayı ekleme. Bir müdahalenin etkisi belirlenemiyorsa artış, azalış veya etkisizlik iddiası kurma. Ek öneri sunmadan istenen uzunlukta bitir.",
+      "review": "Kün repeated unsupported non-increase and then no-effect claims. Alaz omitted explicit counterexample in replacement. Yalın kept the correct direction but wording varied."
+    }
+  },
+  "passed": 467,
+  "sha": "f81e02fd4d7239d911f4dd70ed7bbf9f3e974f9b",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest contracts"
+  ],
+  "subtests": 30,
+  "task": "ENGINE-F08-14-D13",
+  "warnings": 11
+}

@@ -25,7 +25,7 @@ Bir satır bir görevdir. Revizyon değişmişse önce yeniden oku.
 | [DESIGN-RESCUE-02](memory/tasks/DESIGN-RESCUE-02.json) | INTERRUPTED | dexter | 5 | [c2772939](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/c2772939cb58e90fb1bc92b33266b7435968b9b3) |
 | [DESIGN-SHELL-DARK-01](memory/tasks/DESIGN-SHELL-DARK-01.json) | INTERRUPTED | dexter | 3 | [dfe32c23](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/dfe32c2394b4f5d7db72943db839b6a196116af4) |
 | [DESIGN-SHELL-LIGHT-01](memory/tasks/DESIGN-SHELL-LIGHT-01.json) | INTERRUPTED | dexter | 4 | [c1bfdefb](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/c1bfdefb2d6871b7a4a8063f5081f09990a89b20) |
-| [ENGINE-F08-14-D13](memory/tasks/ENGINE-F08-14-D13.json) | IN_PROGRESS | dexter | 13 | [65884b96](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/65884b963bca93dcda559e3b88b9d93fc441105b) |
+| [ENGINE-F08-14-D13](memory/tasks/ENGINE-F08-14-D13.json) | IN_PROGRESS | dexter | 14 | [f81e02fd](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/f81e02fd4d7239d911f4dd70ed7bbf9f3e974f9b) |
 | [ENGINE-F08-14](memory/tasks/ENGINE-F08-14.json) | INTERRUPTED | dexter | 3 | [800bea9f](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/800bea9fee8d491ed80e5f1f2b97c1e839d4a9f4) |
 | [MEM-PILOT](memory/tasks/MEM-PILOT.json) | ACCEPTED | dexter | 5 | [d6de1685](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/d6de1685699dbdcc50fb4726e9427036f8578cb0) |
 | [RC4-CANDIDATE](memory/tasks/RC4-CANDIDATE.json) | ACCEPTED | antigravity | 9 | [d6a2ae0f](https://github.com/yunusemrekusdil06-byte/ai-laboratuvarim/commit/d6a2ae0f36efa80a584f28eb6612c218c4f3c2af) |
