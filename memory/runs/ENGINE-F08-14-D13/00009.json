@@ -1,0 +1,99 @@
+{
+  "failed": 0,
+  "js": 37,
+  "live_economics": {
+    "date": "2026-12-31",
+    "fields": [
+      "genel",
+      "kisisel",
+      "fark"
+    ],
+    "integration": "61b81c43d89ef30369b8d5857903c90f3804ef56",
+    "note": "Her hücre tek deneme. Biçim reddi matematiksel hata sayılmadı. Eşitlik vakasında kişisel sepet için doğru sonuç -%10,40. İki model bu alanı yanlış hesapladı. 429 nedeni bilinmiyor.",
+    "rows": [
+      {
+        "case": "student",
+        "checks": "111",
+        "provider": "gemini",
+        "seconds": 1.139,
+        "status": "pass",
+        "tier": "yalin"
+      },
+      {
+        "case": "student",
+        "checks": null,
+        "provider": "groq",
+        "seconds": 0.701,
+        "status": "format",
+        "tier": "alaz"
+      },
+      {
+        "case": "student",
+        "checks": "111",
+        "provider": "nvidia",
+        "seconds": 2.549,
+        "status": "pass",
+        "tier": "kun"
+      },
+      {
+        "case": "equal",
+        "checks": null,
+        "provider": "gemini",
+        "seconds": 1.02,
+        "status": "format",
+        "tier": "yalin"
+      },
+      {
+        "case": "equal",
+        "checks": "101",
+        "provider": "groq",
+        "seconds": 0.889,
+        "status": "wrong",
+        "tier": "alaz"
+      },
+      {
+        "case": "equal",
+        "checks": "101",
+        "provider": "nvidia",
+        "seconds": 4.147,
+        "status": "wrong",
+        "tier": "kun"
+      },
+      {
+        "case": "deflation",
+        "checks": null,
+        "provider": "gemini",
+        "seconds": 0.123,
+        "status": "http_429",
+        "tier": "yalin"
+      },
+      {
+        "case": "deflation",
+        "checks": null,
+        "provider": "groq",
+        "seconds": 1.637,
+        "status": "format",
+        "tier": "alaz"
+      },
+      {
+        "case": "deflation",
+        "checks": "111",
+        "provider": "nvidia",
+        "seconds": 4.069,
+        "status": "pass",
+        "tier": "kun"
+      }
+    ],
+    "script": "scripts/verify_engine14.py --live --econ-case"
+  },
+  "passed": 405,
+  "sha": "24aa19c534609983033c1c8f45776d77f9d71330",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest contracts"
+  ],
+  "task": "ENGINE-F08-14-D13",
+  "warnings": 11
+}

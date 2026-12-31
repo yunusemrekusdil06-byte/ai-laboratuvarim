@@ -9,7 +9,7 @@
     "RC4-CANDIDATE"
   ],
   "generation": 1,
-  "green": "163010803347a671f6cf0ee7420ce7d73054373d",
+  "green": "24aa19c534609983033c1c8f45776d77f9d71330",
   "id": "ENGINE-F08-14-D13",
   "next": "Paket 14 · ENGINE-F08-14 ile D13 6.2.0 uyumu ve sınırlı model doğrulaması",
   "owner": "dexter",
@@ -25,8 +25,8 @@
     "docs/engine14-evidence.md",
     "gokboru/engineering_ledger/events.jsonl"
   ],
-  "remote": "163010803347a671f6cf0ee7420ce7d73054373d",
-  "rev": 8,
+  "remote": "24aa19c534609983033c1c8f45776d77f9d71330",
+  "rev": 9,
   "reviewer": null,
   "state": "IN_PROGRESS",
   "title": "Paket 14 · ENGINE-F08-14 ile D13 6.2.0 uyumu ve sınırlı model doğrulaması"
