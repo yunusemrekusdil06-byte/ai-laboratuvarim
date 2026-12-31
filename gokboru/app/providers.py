@@ -1765,6 +1765,13 @@ def real_income_reply(message: str) -> str | None:
     from decimal import Decimal, ROUND_HALF_UP
 
     text = " ".join(message.split())
+    # A compact typed request has a fixed schema. Do not infer arbitrary JSON fields.
+    structured = re.fullmatch(
+        r"(?:yalnızca |sadece )?JSON\s*:\s*(.+)|(.+?)[.] (?:Yalnızca |Sadece )JSON(?: döndür| yaz)?[.]?",
+        text, re.I,
+    )
+    if structured:
+        text = structured.group(1) or structured.group(2)
     match = _REAL_INCOME.fullmatch(text) or _BASKET.fullmatch(text)
     if not match:
         return None
@@ -1772,15 +1779,26 @@ def real_income_reply(message: str) -> str | None:
         Decimal(value.replace(",", ".")) if value else None for value in match.groups()
     ]
     if income < -100 or general <= -100 or (personal is not None and personal <= -100):
+        if structured:
+            return json.dumps({"error": "invalid_rate"})
         return "Gelir değişimi −%100’ün altında olamaz. Her sepetin fiyat değişimi −%100’den büyük olmalı."
 
     def fmt(rate):
         rounded = rate.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         return format(rounded if rounded else abs(rounded), "+.2f").replace(".", ",")
 
+    def change(price):
+        return 100 * (income - price) / (100 + price)
+
+    if structured:
+        fields = {"genel": change(general), "fark": income - general}
+        if personal is not None:
+            fields["kisisel"] = change(personal)
+        return json.dumps({key: fmt(value).replace(",", ".") for key, value in fields.items()})
+
     def result(label, price):
         gap = income - price
-        real = 100 * gap / (100 + price)
+        real = change(price)
         return f"{label} için reel değişim %{fmt(real)}. Basit fark {fmt(gap)} yüzde puan."
 
     lines = [result("Genel sepet", general)]

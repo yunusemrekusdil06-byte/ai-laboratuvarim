@@ -157,3 +157,24 @@ structured-v2 açık JSON taleplerinde anlatım yönergesini değiştirir.
 İki sepetli reel gelir sorusunda formül verilir, referans sonuç verilmez.
 Vaka girdileri ve katı puanlama aynı kaldı. Önceki sürümle fark hem yönerge
 hem soru anlatımı içerir. Bu deney yardımsız model aritmetiğini ölçmez.
+
+### Rev 11 ek doğrulama — 31 Aralık 2026
+Canlı entegrasyon 1bb9319a9d35197f7b7133c18de88cc08c9cdcf9. Her hücre tek
+çağrı. Sıra eşitlik, öğrenci, deflasyon. 429 sonrasında Gemini durdu.
+Yedekler aynı katmanda ayrı çalıştırıldı, otomatik geçiş sınanmadı.
+
+| Katman | Sağlayıcı | Eşitlik | Öğrenci | Deflasyon |
+|---|---|---|---|---|
+| Yalın | Gemini | HTTP 429 | — | — |
+| Yalın | Groq | format | wrong 101 | format |
+| Yalın | NVIDIA | wrong 000 | wrong 000 | format |
+| Alaz | Groq | pass | pass | pass |
+| Kün | NVIDIA | pass | pass | pass |
+
+101 yalnız kişisel alan yanlış, 000 üç alan yanlış. Biçim reddinde aritmetik
+puanlanmadı. Tek tur genelleme için yeterli değil. Kota sebebi bilinmiyor.
+Ardından yerel hesap için sabit JSON seçeneği eklendi. Örnek istek
+“JSON: Reel alım gücünü hesapla: gelir %12, genel sepet %12, kişisel sepet %25”.
+genel ve kisisel reel yüzde, fark genel sepet için yüzde puan. Kişisel oran
+yoksa kisisel atlanır. Geçersiz endeksler invalid_rate hatası verir.
+Bu kısa komut çevrimdışı sınandı. Canlı deneme metni yerel hesaba yönlenmez.
