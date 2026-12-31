@@ -1,0 +1,30 @@
+from pathlib import Path
+import sys
+from unittest.mock import MagicMock
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "gokboru"))
+from app import agent_core as core
+
+
+@pytest.mark.parametrize("tier", ["yalin", "alaz", "kun"])
+def test_income_chat(monkeypatch, tier):
+    monkeypatch.setattr(core, "_register_or_reject_duplicate", lambda *a: True)
+    agent = MagicMock()
+    agent.db.get_chat.return_value = {"title": "Yeni Sohbet"}
+    agent.db.list_documents.return_value = []
+    agent.db.get_core_profile.return_value = ""
+    agent.db.list_memories.return_value = []
+    agent.db.list_lessons.return_value = []
+    agent.db.get_messages.return_value = []
+    agent.router.stream_smart.side_effect = AssertionError("unexpected inference")
+    question = "Reel alım gücünü hesapla: gelir %12, genel sepet %12, kişisel sepet %25"
+    events = list(core.GokboruAgent._stream_reply_locked(agent, 42, question, tier=tier))
+    done = dict(events)["done"]
+    assert "%-10,40" in done["final_content"]
+    assert done["final_content"] == agent.db.finalize_assistant_draft.call_args.args[1]
+    assert done["telemetry"]["model_calls"] == []
+    assert done["route_meta"]["attempts"] == 0
+    agent._plan_tools_with_llm.assert_not_called()
+    agent._generate_smart_title.assert_not_called()
+    agent._post_turn_cognition.assert_not_called()

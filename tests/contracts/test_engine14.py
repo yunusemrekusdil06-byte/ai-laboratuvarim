@@ -722,3 +722,37 @@ def test_econ_case_end_to_end(router, monkeypatch, capsys, answer, status):
     row = json.loads(output.out)
     assert len(calls) == 1 and row["economics"]["status"] == status
     assert "answer" not in row and "usage" not in row and "PRIVATE" not in output.out + output.err
+
+
+@pytest.mark.parametrize("rates, expected", [
+    ("gelir %12, genel sepet %12, kişisel sepet %25", ("%+0,00", "%-10,40")),
+    ("gelir %10, genel sepet %20, kişisel sepet %8", ("%-8,33", "%+1,85")),
+    ("gelir %-5, genel sepet %-10", ("%+5,56",)),
+    ("gelir %-100, genel sepet %2,5", ("%-100,00",)),
+    ("gelir %0.01, genel sepet %100", ("%-50,00",)),
+    ("gelir %0, genel sepet %-20", ("%+25,00",)),
+])
+def test_basket_rates(rates, expected):
+    lines = P.real_income_reply("Reel alım gücünü hesapla: " + rates).split("\n\n")
+    assert len(lines) == len(expected) + 1
+    for i, value in enumerate(expected):
+        assert lines[i].startswith(("Genel" if i == 0 else "Kişisel") + " sepet için reel değişim " + value + ".")
+
+
+@pytest.mark.parametrize("rates", ["gelir %5", "gelir %10, genel sepet %20 ve grafik çiz",
+                                    "gelir %1.000, genel sepet %10", "gelir %10, genel sepet %20 mi?"])
+def test_no_inferred_rates(rates):
+    assert P.real_income_reply("Reel alım gücünü hesapla: " + rates) is None
+
+
+@pytest.mark.parametrize("rates", ["gelir %-101, genel sepet %5", "gelir %10, genel sepet %-100",
+                                    "gelir %10, genel sepet %0, kişisel sepet %-101"])
+def test_invalid_indices(rates):
+    assert "büyük olmalı" in P.real_income_reply("Reel alım gücünü hesapla: " + rates)
+
+
+def test_natural_basket_question():
+    question = "Gelirim %10, fiyatlar %20 arttı. Reel alım gücüm nasıl değişti?"
+    assert "%-8,33" in P.real_income_reply(question)
+    assert "%+1,85" in P.real_income_reply(question + " Kendi sepetim %8 pahalanmış olsaydı sonuç nasıl değişirdi?")
+    assert P.real_income_reply(question + " Ayrıca geleceği tahmin et.") is None

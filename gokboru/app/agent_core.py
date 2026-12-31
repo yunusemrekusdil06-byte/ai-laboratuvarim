@@ -26,6 +26,7 @@ try:
     from app.manifest_builder import render_manifest_prompt
     from app.providers import (
         AttachmentPart,
+        real_income_reply,
         MODE_TO_DEFAULT_TIER,
         ModelRouter,
         TIER_DEFINITIONS,
@@ -67,6 +68,7 @@ except ImportError:
     from manifest_builder import render_manifest_prompt
     from providers import (
         AttachmentPart,
+        real_income_reply,
         MODE_TO_DEFAULT_TIER,
         ModelRouter,
         TIER_DEFINITIONS,
@@ -1567,18 +1569,21 @@ class GokboruAgent:
         existing_title = str(chat_row.get("title") or "").strip()
         raw_prefix = re.sub(r"\s+", " ", clean_msg).strip()[:28].lower()
         looks_like_raw_cut = bool(raw_prefix and existing_title.lower().startswith(raw_prefix[:18]))
-        if not prev_msgs and (should_auto_rename_chat(existing_title) or looks_like_raw_cut):
-            smart_title = self._generate_smart_title(clean_msg)
-            self.db.rename_chat(chat_id, smart_title, profile_id=profile_id)
-            yield ("chat_title", {"chat_id": chat_id, "title": smart_title})
-
         existing_docs = self.db.list_documents(chat_id=chat_id, notebook_id=active_nb_id, profile_id=profile_id)
         has_docs = bool(existing_docs)
         doc_filenames = [str(d.get("filename") or "") for d in existing_docs]
 
+        local_answer = None
+        if not (has_docs or forced or active_override or active_nb_id) and clean_mode in ("fast", "deep"):
+            local_answer = real_income_reply(clean_msg)
+        if not prev_msgs and (should_auto_rename_chat(existing_title) or looks_like_raw_cut):
+            smart_title = "Reel alım gücü" if local_answer else self._generate_smart_title(clean_msg)
+            self.db.rename_chat(chat_id, smart_title, profile_id=profile_id)
+            yield ("chat_title", {"chat_id": chat_id, "title": smart_title})
+
         if _draft_state is not None:
             _draft_state["planning"] = True
-        plan = self._plan_tools_with_llm(
+        plan = ToolPlan(task_type="econ", decision_source="local_math") if local_answer else self._plan_tools_with_llm(
             user_message=clean_msg,
             location_label=active_location,
             has_documents=has_docs,
@@ -2010,7 +2015,13 @@ class GokboruAgent:
             last_signal = elapsed
             return _mk_step("analysis", f"{tier_short} · {topic} için analiz sürüyor")
 
-        if clean_mode == "council":
+        if local_answer:
+            model_used = "Yerel reel gelir hesabı"
+            used_tools.append("real_income")
+            route_info = {"provider": "local", "model": "real_income", "attempts": 0}
+            full_reply_parts.append(local_answer)
+            yield ("token", local_answer)
+        elif clean_mode == "council":
             used_tools.append("council")
             yield ("status", {"tool": "council", "label": "Düşünüyor..."})
             yield _mk_step("council", "Birincil analiz hazırlanıyor")
@@ -2140,7 +2151,9 @@ class GokboruAgent:
         if not raw_full_reply:
             raise RuntimeError("Okunabilir yanıt alınamadı.")
         full_reply = polish_turkish_output(sanitize_assistant_output(raw_full_reply))
-        full_reply, bilge_refined = refine_with_bilge_translate(full_reply, self.router.keys)
+        bilge_refined = False
+        if not local_answer:
+            full_reply, bilge_refined = refine_with_bilge_translate(full_reply, self.router.keys)
         if bilge_refined:
             yield _mk_step("polish", "Türkçe anlatım düzenlendi")
         # Faz 2: Ham Python/Matplotlib kod ve KATMAN-1 SYMPY log sızıntılarını deterministik kes
@@ -2262,7 +2275,7 @@ class GokboruAgent:
         if _draft_state is not None:
             _draft_state["finalized"] = True
 
-        if auto_extract_memory and full_reply != "Yanıt üretilemedi." and not newly_saved_norm and not has_docs:
+        if auto_extract_memory and not local_answer and full_reply != "Yanıt üretilemedi." and not newly_saved_norm and not has_docs:
             try:
                 cog = self._post_turn_cognition(chat_id, active_nb_id, profile_id, user_message, full_reply)
                 if cog["memories"] or cog["lessons"] or cog["edges"] or cog["cards"] or cog["note_saved"]:
