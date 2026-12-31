@@ -1,0 +1,82 @@
+{
+  "failed": 0,
+  "integration": {
+    "commit": "645b0d03cd51844b7a0604b4516e6ed79539d884",
+    "local_movement_fraction_checks": 40200,
+    "passed": 458,
+    "subtests": 30
+  },
+  "js": 37,
+  "live_economics": {
+    "automatic_failover_tested": true,
+    "date": "2026-12-31",
+    "fields": [
+      "genel",
+      "kisisel",
+      "fark"
+    ],
+    "integration": "4339a5794962421c3051a92a730f7f57e509a448",
+    "primary_pinned": "yalin/gemini",
+    "protocol": "structured-v2",
+    "provider_calls": 6,
+    "rows": [
+      {
+        "case": "growth",
+        "checks": "001",
+        "fallback": true,
+        "primary_http": 429,
+        "provider": "groq",
+        "seconds": 0.466,
+        "status": "wrong",
+        "tier": "yalin"
+      },
+      {
+        "case": "growth",
+        "checks": "111",
+        "fallback": false,
+        "provider": "groq",
+        "seconds": 0.667,
+        "status": "pass",
+        "tier": "alaz"
+      },
+      {
+        "case": "contraction",
+        "checks": "111",
+        "fallback": false,
+        "provider": "groq",
+        "seconds": 0.668,
+        "status": "pass",
+        "tier": "alaz"
+      },
+      {
+        "case": "growth",
+        "checks": "111",
+        "fallback": false,
+        "provider": "nvidia",
+        "seconds": 4.32,
+        "status": "pass",
+        "tier": "kun"
+      },
+      {
+        "case": "contraction",
+        "checks": "111",
+        "fallback": false,
+        "provider": "nvidia",
+        "seconds": 4.032,
+        "status": "pass",
+        "tier": "kun"
+      }
+    ]
+  },
+  "passed": 446,
+  "sha": "a72f5832de1b1987f1479b9292bd45ff4a7ce5a2",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest contracts"
+  ],
+  "subtests": 30,
+  "task": "ENGINE-F08-14-D13",
+  "warnings": 11
+}
