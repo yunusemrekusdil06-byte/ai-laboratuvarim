@@ -774,3 +774,20 @@ def test_prose_policy_unchanged(prompt):
 def test_general_json_omits_economics():
     policy = P.response_instruction("Yalnızca JSON döndür", "normal")
     assert "JSON" in policy and "sepet" not in policy
+
+
+@pytest.mark.parametrize("case", ["student", "equal", "deflation"])
+def test_local_json_rates_independent_of_provider(case):
+    from scripts.verify_engine14 import ECON_CASES, econ_question, score_economics
+    g, p, q = ECON_CASES[case]
+    request = f"Reel alım gücünü hesapla: gelir %{g}, genel sepet %{p}, kişisel sepet %{q}"
+    for message in ("JSON: " + request, request + ". Yalnızca JSON döndür."):
+        assert score_economics(case, P.real_income_reply(message))["status"] == "pass"
+    assert P.real_income_reply(econ_question(case)) is None
+    assert P.real_income_reply("JSON: " + request + " ve tablo ekle") is None
+
+
+def test_local_json_invalid_and_optional_price():
+    prefix = "JSON: Reel alım gücünü hesapla: gelir %5, genel sepet %"
+    assert json.loads(P.real_income_reply(prefix + "-100")) == {"error": "invalid_rate"}
+    assert json.loads(P.real_income_reply(prefix + "5")) == {"genel": "+0.00", "fark": "+0.00"}
