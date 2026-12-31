@@ -660,3 +660,65 @@ def test_yalin_backup_never_splices_partial_response(router, monkeypatch):
 def test_signed_percentages_are_separate_from_magnitudes(text, loss, gain):
     from scripts.verify_engine14 import signed_evidence
     assert signed_evidence(text) == {"basket_20": loss, "basket_8": gain}
+
+
+@pytest.mark.parametrize("case,values,status", [
+    ("student", ("−8,33", "+1.85", "-10.00"), "pass"),
+    ("equal", ("+0.00", "-10.40", "+0.00"), "pass"),
+    ("deflation", ("+4.17", "-4.76", "+4.00"), "pass"),
+    ("student", ("+1.85", "-8.33", "-10.00"), "wrong"),
+    ("student", ("+8.33", "+1.85", "-10.00"), "wrong"),
+    ("student", ("-8.33", "+1.85", "-8.33"), "wrong"),
+    ("equal", ("-0.00", "-10.40", "+0.00"), "wrong"),
+    ("student", ("-8.33", "1.85", "-10.00"), "format"),
+    ("student", ("-8.333", "+1.85", "-10.00"), "format"),
+])
+def test_econ_case_reference(case, values, status):
+    from scripts.verify_engine14 import score_economics
+    data = dict(zip(("genel", "kisisel", "fark"), values))
+    assert score_economics(case, json.dumps(data))["status"] == status
+
+
+@pytest.mark.parametrize("answer", [
+    '{"genel":"-8.33","kisisel":"+1.85","fark":"-10.00","genel":"-8.33"}',
+    '{"genel":"-8.33","kisisel":"+1.85","fark":"-10.00","ek":"PRIVATE"}',
+    '{"genel":"-8.33","kisisel":"+1.85"}',
+    '{"genel":false,"kisisel":"+1.85","fark":"-10.00"}',
+    '[]', 'PRIVATE', 'x' * 1025,
+])
+def test_econ_case_rejects_ambiguous_output(answer):
+    from scripts.verify_engine14 import score_economics
+    assert score_economics("student", answer) == {"status": "format"}
+
+
+@pytest.mark.parametrize("answer,status", [
+    ('{"genel":"-8.33","kisisel":"+1.85","fark":"-10.00"}', "pass"),
+    ('{"genel":"+1.85","kisisel":"-8.33","fark":"-10.00"}', "wrong"),
+    ("PRIVATE", "format"),
+])
+def test_econ_case_end_to_end(router, monkeypatch, capsys, answer, status):
+    from scripts import verify_engine14 as probe
+    monkeypatch.setenv("GOKBORU_TEST_GEMINI_API_KEY", "fixture")
+    calls = []
+
+    @contextmanager
+    def fake(url, **kwargs):
+        calls.append(url)
+        assert probe.econ_question("student") in str(json.loads(kwargs["data"]))
+        yield [_frame({"modelVersion": probe.TARGETS["gemini"]["yalin"]}),
+               _answer("gemini", answer, "STOP")]
+
+    monkeypatch.setattr(P, "open_pooled_stream", fake)
+    with pytest.raises(SystemExit):
+        probe.run(live=True, econ_case="student")
+    assert not calls
+    if status == "pass":
+        probe.run(live=True, tier="yalin", econ_case="student")
+    else:
+        with pytest.raises(SystemExit) as caught:
+            probe.run(live=True, tier="yalin", econ_case="student")
+        assert caught.value.code == 2
+    output = capsys.readouterr()
+    row = json.loads(output.out)
+    assert len(calls) == 1 and row["economics"]["status"] == status
+    assert "answer" not in row and "usage" not in row and "PRIVATE" not in output.out + output.err
