@@ -1,0 +1,138 @@
+{
+  "failed": 0,
+  "integration": {
+    "commit": "c6b6b0da9b2215f57375b03ccd7649165c04d200",
+    "local_json_fraction_checks": 90300,
+    "passed": 436,
+    "subtests": 30
+  },
+  "js": 37,
+  "live_economics": {
+    "automatic_failover_tested": false,
+    "date": "2026-12-31",
+    "fields": [
+      "genel",
+      "kisisel",
+      "fark"
+    ],
+    "integration": "1bb9319a9d35197f7b7133c18de88cc08c9cdcf9",
+    "protocol": "structured-v2",
+    "rows": [
+      {
+        "case": "equal",
+        "checks": null,
+        "provider": "gemini",
+        "seconds": null,
+        "status": "http429",
+        "tier": "yalin"
+      },
+      {
+        "case": "equal",
+        "checks": "111",
+        "provider": "groq",
+        "seconds": 0.896,
+        "status": "pass",
+        "tier": "alaz"
+      },
+      {
+        "case": "student",
+        "checks": "111",
+        "provider": "groq",
+        "seconds": 0.861,
+        "status": "pass",
+        "tier": "alaz"
+      },
+      {
+        "case": "deflation",
+        "checks": "111",
+        "provider": "groq",
+        "seconds": 0.673,
+        "status": "pass",
+        "tier": "alaz"
+      },
+      {
+        "case": "equal",
+        "checks": "111",
+        "provider": "nvidia",
+        "seconds": 3.421,
+        "status": "pass",
+        "tier": "kun"
+      },
+      {
+        "case": "student",
+        "checks": "111",
+        "provider": "nvidia",
+        "seconds": 3.653,
+        "status": "pass",
+        "tier": "kun"
+      },
+      {
+        "case": "deflation",
+        "checks": "111",
+        "provider": "nvidia",
+        "seconds": 6.375,
+        "status": "pass",
+        "tier": "kun"
+      },
+      {
+        "case": "equal",
+        "checks": null,
+        "provider": "groq",
+        "seconds": 0.279,
+        "status": "format",
+        "tier": "yalin"
+      },
+      {
+        "case": "student",
+        "checks": "101",
+        "provider": "groq",
+        "seconds": 0.25,
+        "status": "wrong",
+        "tier": "yalin"
+      },
+      {
+        "case": "deflation",
+        "checks": null,
+        "provider": "groq",
+        "seconds": 0.389,
+        "status": "format",
+        "tier": "yalin"
+      },
+      {
+        "case": "equal",
+        "checks": "000",
+        "provider": "nvidia",
+        "seconds": 0.894,
+        "status": "wrong",
+        "tier": "yalin"
+      },
+      {
+        "case": "student",
+        "checks": "000",
+        "provider": "nvidia",
+        "seconds": 0.638,
+        "status": "wrong",
+        "tier": "yalin"
+      },
+      {
+        "case": "deflation",
+        "checks": null,
+        "provider": "nvidia",
+        "seconds": 1.65,
+        "status": "format",
+        "tier": "yalin"
+      }
+    ]
+  },
+  "passed": 430,
+  "sha": "1bb1f93e0e484dd160f43e808b630d55d0431278",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest contracts"
+  ],
+  "subtests": 30,
+  "task": "ENGINE-F08-14-D13",
+  "warnings": 11
+}
