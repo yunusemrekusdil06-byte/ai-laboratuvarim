@@ -756,3 +756,21 @@ def test_natural_basket_question():
     assert "%-8,33" in P.real_income_reply(question)
     assert "%+1,85" in P.real_income_reply(question + " Kendi sepetim %8 pahalanmış olsaydı sonuç nasıl değişirdi?")
     assert P.real_income_reply(question + " Ayrıca geleceği tahmin et.") is None
+
+
+@pytest.mark.parametrize("case", ["student", "equal", "deflation"])
+def test_structured_economics_instruction(case):
+    from scripts.verify_engine14 import econ_question
+    policy = P.response_instruction(econ_question(case), "prose")
+    assert "JSON" in policy and "100*(g-p)/(100+p)" in policy
+    assert "prose" not in policy and "10.40" not in policy
+
+
+@pytest.mark.parametrize("prompt", ["JSON nedir?", "Gelir değişimini açıkla.", "Sadece sonucu ver. JSON nedir?"])
+def test_prose_policy_unchanged(prompt):
+    assert P.response_instruction(prompt, "normal") == "normal"
+
+
+def test_general_json_omits_economics():
+    policy = P.response_instruction("Yalnızca JSON döndür", "normal")
+    assert "JSON" in policy and "sepet" not in policy
