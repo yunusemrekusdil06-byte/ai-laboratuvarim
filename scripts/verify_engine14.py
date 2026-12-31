@@ -41,7 +41,7 @@ TARGETS = {
 }
 
 
-def observed_stream(messages, name, wire, adapter, router, diagnostic, *, backup=None):
+def observed_stream(messages, name, wire, adapter, router, diagnostic, *, backup=None, task="econ"):
     """CLI-only transport observation. Never retain payloads or exception messages."""
     original = providers.open_pooled_stream
 
@@ -95,7 +95,7 @@ def observed_stream(messages, name, wire, adapter, router, diagnostic, *, backup
 
     with patch.object(providers, "open_pooled_stream", observe):
         options = {"model_override": "gemini"} if backup else {}
-        for event, value in router.stream_smart(messages, tier=name, task_type="econ", **options):
+        for event, value in router.stream_smart(messages, tier=name, task_type=task, **options):
             if backup and event == "fallback":
                 # Start a fresh transport record. Never let a primary finish or identity
                 # prove the backup succeeded.
@@ -250,8 +250,49 @@ def probe_yalin_fallback(case, live=False):
     return row
 
 
+DOMAINS = ("logic", "turkish", "python", "research")
+GENERAL_FORMS = {
+    "a": (
+        ("Tüm K'ler L'dir. Hiçbir L, M değildir. Bir K için hangisi kesin? A) M'dir B) M değildir C) Belirsiz",
+         "Hangisi doğru yazılmıştır? A) Ben de geldim. B) Bende geldim. C) Ben'de geldim.",
+         "Python 3 çıktısı nedir? x=[1,2]; y=x; y.append(3); print(len(x)) A) 1 B) 2 C) 3",
+         "Kesitsel ankette uyku ve not ilişkili. Yalnız bundan ne çıkar? A) Uyku notu artırır B) Birlikte değişim var C) Not uykuyu artırır"),
+        "BACB"),
+    "b": (
+        ("A ise B. B doğru. A hakkında hangisi kesin? A) Doğru B) Yanlış C) Belirlenemez",
+         "Hangisi doğru yazılmıştır? A) Evde ki kitap B) Evdeki kitap C) Ev deki kitap",
+         "Python 3 çıktısı nedir? x=[1,2,3,4]; print(sum(x[1:3])) A) 5 B) 6 C) 9",
+         "İki yönlü testte p=0,08 ve alfa=0,05. Karar? A) H0 kesin doğru B) H0 reddedilir C) H0 reddedilemez"),
+        "CBAC"),
+}
+
+
+def general_question(form):
+    questions, _ = GENERAL_FORMS[form]
+    return ("Yalnızca JSON dizisi yaz. Dört soruyu sırayla yanıtla. Her öğe A, B veya C harfinden "
+            "oluşan bir metin olsun. Açıklama ekleme.\n" + "\n".join(questions))
+
+
+def score_general_cases(form, answer):
+    invalid = {"status": "format"}
+    if len(answer) > 256:
+        return invalid
+    try:
+        values = json.loads(answer)
+    except ValueError:
+        return invalid
+    if (not isinstance(values, list) or len(values) != len(DOMAINS)
+            or any(value not in ("A", "B", "C") for value in values)):
+        return invalid
+    checks = dict(zip(DOMAINS, (a == b for a, b in zip(values, GENERAL_FORMS[form][1]))))
+    return {"status": "pass" if all(checks.values()) else "wrong", "checks": checks}
+
+
 def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=False,
-        econ_case=None):
+        econ_case=None, general_form=None):
+    if general_form is not None and (general_form not in GENERAL_FORMS or not tier or econ_case is not None):
+        raise SystemExit("Tek katman ve tek genel form seçin.")
+    task = "general" if general_form else "econ"
     if econ_case is not None and (econ_case not in ECON_CASES or not tier):
         raise SystemExit("Sayısal deneme için geçerli bir vaka ve tek katman seçin.")
     if extended and (provider, tier) != ("nvidia", "alaz"):
@@ -279,14 +320,16 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
         if tier and name != tier:
             continue
         question = econ_question(econ_case) if econ_case else QUESTION
+        if general_form:
+            question = general_question(general_form)
         instruction = providers.response_instruction(question, analysis_instruction(name))
         messages = [{"role": "system", "content": instruction},
                     {"role": "user", "content": question}]
-        pairs = router.plan_candidate_chain(messages, tier=name, task_type="econ")
+        pairs = router.plan_candidate_chain(messages, tier=name, task_type=task)
         if (provider, model) not in pairs:
             raise SystemExit(f"{name} için onaylı deneme modeli bulunamadı.")
         cfg = router.config["tiers"][name]
-        cfg["task_chains"]["econ"] = [[provider, model]]
+        cfg["task_chains"][task] = [[provider, model]]
         cfg["max_output_tokens"] = caps[name]
         if extended:
             cfg["max_thought_sec"] = 50
@@ -299,13 +342,15 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
         if econ_case:
             row["econ_case"] = econ_case
             row["protocol"] = "structured-v2"
+        if general_form:
+            row.update(protocol="general-v1", form=general_form)
         if live:
             start = time.monotonic()
             answer = []
             meta = {}
             diagnostic = {}
             try:
-                for kind, value in observed_stream(messages, name, wire, adapter, router, diagnostic):
+                for kind, value in observed_stream(messages, name, wire, adapter, router, diagnostic, task=task):
                     if kind == "token":
                         if not answer:
                             row["first_token_seconds"] = round(time.monotonic() - start, 3)
@@ -330,6 +375,8 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
                 result = "".join(answer)
                 if econ_case:
                     row["economics"] = score_economics(econ_case, result)
+                elif general_form:
+                    row["general"] = score_general_cases(general_form, result)
                 elif metrics_only:
                     row.update(characters=len(result), markers=numeric_evidence(result),
                                signs=signed_evidence(result))
@@ -341,6 +388,8 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
                 detail = json.dumps(diagnostic, sort_keys=True)
                 raise SystemExit(f"{name} doğrulanamadı. Kalan çağrılar durduruldu. {detail}") from None
         print(json.dumps(row, ensure_ascii=False), flush=True)
+        if live and general_form and row["general"]["status"] != "pass":
+            raise SystemExit(2)
         if live and econ_case and row["economics"]["status"] != "pass":
             raise SystemExit(2)
 
@@ -356,9 +405,10 @@ if __name__ == "__main__":
     parser.add_argument("--econ-case", choices=ECON_CASES,
                         help="Single-tier calculation check. Only scores and metadata are emitted.")
     parser.add_argument("--yalin-fallback", action="store_true", help="Gemini first, automatic Groq backup")
+    parser.add_argument("--general-form", choices=GENERAL_FORMS)
     args = vars(parser.parse_args())
     if args.pop("yalin_fallback"):
-        if args["tier"] != "yalin" or args["provider"] != "gemini" or args["extended"]:
+        if args["general_form"] or args["tier"] != "yalin" or args["provider"] != "gemini" or args["extended"]:
             parser.error("Use --tier yalin --provider gemini with --yalin-fallback")
         report = probe_yalin_fallback(args["econ_case"], args["live"])
         print(json.dumps(report))

@@ -198,3 +198,11 @@ Sonrasında doğal dilde her oranın yönünü ayrı okuyan yerel yol genişleti
 Örnek soru “Gelirim %10 düştü, fiyatlar %20 azaldı, kişisel sepetim değişmedi.
 Alım gücüm nasıl değişti?” Genel sonuç +%12,50, kişisel sonuç −%10,00.
 Bu yolun testi çevrimdışıdır. Serbest biçimli model doğruluğu ayrı tutulur.
+
+### Rev 13 — Genel görevlerde kısa tarama
+`python scripts/verify_engine14.py --general-form a --tier yalin --provider groq`
+ağsız ön kontrol yapar. --live tek sağlayıcıya tek istek gönderir. a ve b
+formlarında mantık, Türkçe yazım, Python çıktısı ve araştırma yorumu sırasıyla
+puanlanır. Yanıt dört harften oluşan bir JSON dizisidir. Biçim reddi ayrı
+kaydedilir, ham metin yazılmaz. Her alanda iki çoktan seçmeli madde vardır.
+Bu tarama serbest metin, program üretimi veya genel akademik yeterlilik ölçmez.
