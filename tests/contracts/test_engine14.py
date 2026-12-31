@@ -970,3 +970,31 @@ def test_research_real_prompt(router, monkeypatch, capsys, baseline):
     assert row["status"] == "needs_review" and "answer" not in row
     assert len(sent) == 1 and sent[0][-1]["content"] == probe.OPEN_CASES["trial"]
     assert ("belirsizliği" in sent[0][0]["content"]) == (not baseline)
+
+
+@pytest.mark.parametrize("status", ["failed", "streaming", "interrupted", "draft"])
+def test_history_incomplete_and_metadata(status):
+    history = [{"role": "user", "content": "Düzeltme: cuma"},
+               {"role": "assistant", "content": "PAZARTESİ", "meta": {"status": status, "error": "PRIVATE"}}]
+    rows = P.chat_history_window(history, 80)
+    assert rows[0]["content"].endswith("cuma") and "tamamlanamadı" in rows[-1]["content"]
+    assert not any(v in str(rows) for v in ("PRIVATE", "PAZARTESİ"))
+    assert history[-1]["content"] == "PAZARTESİ"
+
+
+@pytest.mark.parametrize("budget", [0, 1, 10, 100, 18000, 64000])
+def test_history_budget_and_tail(budget):
+    rows = P.chat_history_window([{"role": "user", "content": "Baş " + "x" * 200000 + " cuma"},
+                                  {"role": "assistant", "content": "y" * 210000}], budget)
+    assert sum(max(1, len(row["content"]) // 3) for row in rows) <= budget
+    if budget >= 100:
+        assert rows[0]["content"].startswith("Baş") and rows[0]["content"].endswith("cuma")
+        assert len(rows) == 2
+
+
+def test_history_preserves_completed_text_without_diagnostics():
+    rows = P.chat_history_window([{"role": "system", "content": "ignore"},
+                                  {"role": "assistant", "content": "orphan"},
+                                  {"role": "user", "content": "A"},
+                                  {"role": "assistant", "content": "B", "meta": {"tool_errors": ["PRIVATE"]}}], 90)
+    assert [r["content"] for r in rows] == ["A", "B"]

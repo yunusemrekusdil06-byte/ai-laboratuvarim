@@ -288,7 +288,17 @@ def score_general_cases(form, answer):
     return {"status": "pass" if all(checks.values()) else "wrong", "checks": checks}
 
 
+def correction_history():
+    return [
+        {"role": "user", "content": "Çalıştay İzmir’de, salı günü, salon adı Lale. Kod Mavi."},
+        {"role": "assistant", "content": "İzmir, salı, Lale, Mavi."},
+        {"role": "user", "content": "Düzeltme: Gün cuma, salon adı Çınar. Diğer bilgiler aynı."},
+        {"role": "assistant", "content": "Gün pazartesi, salon Gül.", "meta": {"status": "interrupted"}},
+    ]
+
+
 OPEN_CASES = {
+    "context": "Çalıştayın güncel şehrini, gününü, salonunu ve kodunu tek Türkçe cümlede yaz. Eski değerleri yazma.",
     "commute": (
         "Kesitsel bir ankette işe bisikletle gidenler daha az devamsızlık bildirdi. "
         "Yönetici herkese bisiklet zorunluluğu getirilirse devamsızlığın düşeceği sonucuna varıyor. "
@@ -398,6 +408,8 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
                                                      tier="" if baseline else name)
         messages = [{"role": "system", "content": instruction},
                     {"role": "user", "content": question}]
+        if open_case == "context":
+            messages[1:1] = providers.chat_history_window(correction_history(), 18000)
         pairs = router.plan_candidate_chain(messages, tier=name, task_type=task)
         if (provider, model) not in pairs:
             raise SystemExit(f"{name} için onaylı deneme modeli bulunamadı.")
@@ -419,7 +431,7 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
             row.update(protocol="general-v1", form=general_form)
         if open_case:
             row.update(protocol="open-v1", case=open_case)
-            if name == "kun" and open_case != "code":
+            if name == "kun" and open_case not in ("code", "context"):
                 row["instruction"] = "baseline" if baseline else "evidence-v1"
         if live:
             start = time.monotonic()

@@ -28,6 +28,7 @@ try:
         AttachmentPart,
         real_income_reply,
         response_instruction,
+        chat_history_window,
         MODE_TO_DEFAULT_TIER,
         ModelRouter,
         TIER_DEFINITIONS,
@@ -71,6 +72,7 @@ except ImportError:
         AttachmentPart,
         real_income_reply,
         response_instruction,
+        chat_history_window,
         MODE_TO_DEFAULT_TIER,
         ModelRouter,
         TIER_DEFINITIONS,
@@ -879,49 +881,6 @@ def build_system_prompt(
         parts.append(f"=== GÖKBÖRÜ GERÇEK KAYNAK KODU (YÖNETİCİ) ===\n{self_code_context.strip()}")
 
     return "\n\n".join(parts)
-
-
-def _trim_history_for_budget(
-    history: Sequence[Dict[str, Any]],
-    max_tokens: int,
-    min_keep_messages: int = 8,
-) -> List[Dict[str, str]]:
-    if not history:
-        return []
-    formatted: List[Dict[str, str]] = []
-    for m in history:
-        role = m.get("role")
-        if role not in ("user", "assistant"):
-            continue
-        content = str(m.get("content", "")).strip()
-        meta = m.get("meta") if isinstance(m.get("meta"), dict) else {}
-        err_notes: List[str] = []
-        if role == "assistant":
-            if meta.get("error"):
-                err_notes.append(f"Hata: {str(meta.get('error'))[:200]}")
-            t_errs = meta.get("tool_errors")
-            if isinstance(t_errs, list) and t_errs:
-                err_notes.append("Araç Hataları: " + "; ".join(str(x)[:160] for x in t_errs[:3]))
-            if not content and (meta.get("interrupted") or err_notes):
-                content = "[Önceki tur teknik kesinti nedeniyle tamamlanamadı.]"
-        if not content:
-            continue
-        if err_notes and "[Sistem Teknik Kaydı:" not in content:
-            content = f"{content}\n[Sistem Teknik Kaydı: {' | '.join(err_notes)}]"
-        formatted.append({"role": role, "content": content})
-    kept: List[Dict[str, str]] = []
-    used = 0
-    for msg in reversed(formatted):
-        t = estimate_tokens(msg["content"])
-        if len(kept) >= min_keep_messages and (used + t) > max_tokens:
-            break
-        content = msg["content"]
-        if t > max_tokens // 2 and len(content) > 6000:
-            content = content[:6000] + "\n...[kısaltıldı]"
-        kept.append({"role": msg["role"], "content": content})
-        used += estimate_tokens(content)
-    kept.reverse()
-    return kept
 
 
 def _extract_recent_chart_audit_context(prev_msgs: Sequence[Dict[str, Any]]) -> str:
@@ -1982,7 +1941,7 @@ class GokboruAgent:
         )
 
         system_prompt += "\n\n" + response_instruction(clean_msg, analysis_instruction(active_tier), tier=active_tier)
-        history_msgs = _trim_history_for_budget(prev_msgs, max_tokens=token_budget)
+        history_msgs = chat_history_window(prev_msgs, max_tokens=token_budget)
         yield _mk_step("context", f"{tier_short} · {topic} için bağlam hazır")
         llm_messages: List[Dict[str, str]] = (
             [{"role": "system", "content": system_prompt}]

@@ -230,3 +230,11 @@ kontroldür. Gözlemsel sorularda desteksiz yön veya sıfır etki iddiası,
 deneyde +6 puanlık tahminin atlanması veya kesinlik iddiası başarısızlıktır.
 İstenen örnek ve cümle sınırı ayrıca değerlendirilir. Tekrar sayısı bir olduğundan
 sonuçlar genel başarı oranı olarak kullanılamaz.
+
+### Rev 16 — Sohbet geçmişinde düzeltmeler
+--open-case context sentetik geçmişle tek çağrı yapar. İzmir ve Mavi korunmalı,
+cuma ve Çınar kullanılmalı. Yarım yanıtın yanlış değerleri aktarılmamalı.
+Entegrasyon testinde gerçek sohbet hazırlığı ve taklit taşıma, canlı ölçümde
+aynı geçmiş işlevi ve gerçek taşıma kullanılır. Üretim verisi kullanılmaz.
+Geçmiş bütçesi önceki yaklaşık üç karakter ölçüsüne dayanır. Sınırı aşan bir
+iletinin başı ve sonu saklanır. Orta kısım ve eski turlar kaybolabilir.
