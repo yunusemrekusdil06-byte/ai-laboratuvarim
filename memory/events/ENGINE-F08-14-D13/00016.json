@@ -1,0 +1,72 @@
+{
+  "action": "checkpoint",
+  "actor": "dexter",
+  "after": {
+    "accept": "Paket 14 · ENGINE-F08-14 ile D13 6.2.0 uyumu ve sınırlı model doğrulaması",
+    "base": "800bea9fee8d491ed80e5f1f2b97c1e839d4a9f4",
+    "branch": "review/work/ENGINE-F08-14-D13/dexter-1",
+    "contracts": [
+      "engine-f08-14"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 1,
+    "green": "c9397610462694e6844e1ea04e2d4974ec757287",
+    "id": "ENGINE-F08-14-D13",
+    "next": "Paket 14 · ENGINE-F08-14 ile D13 6.2.0 uyumu ve sınırlı model doğrulaması",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/config/models.json",
+      "gokboru/app/router_welfare.py",
+      "gokboru/app/providers.py",
+      "gokboru/app/dynamic_quota.py",
+      "gokboru/app/engine_usage.py",
+      "tests/contracts/test_recovery_routing.py",
+      "tests/contracts/test_engine14.py",
+      "scripts/verify_engine14.py",
+      "docs/engine14-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": "c9397610462694e6844e1ea04e2d4974ec757287",
+    "rev": 16,
+    "reviewer": null,
+    "state": "IN_PROGRESS",
+    "title": "Paket 14 · ENGINE-F08-14 ile D13 6.2.0 uyumu ve sınırlı model doğrulaması"
+  },
+  "before": {
+    "accept": "Paket 14 · ENGINE-F08-14 ile D13 6.2.0 uyumu ve sınırlı model doğrulaması",
+    "base": "800bea9fee8d491ed80e5f1f2b97c1e839d4a9f4",
+    "branch": "review/work/ENGINE-F08-14-D13/dexter-1",
+    "contracts": [
+      "engine-f08-14"
+    ],
+    "deps": [
+      "RC4-CANDIDATE"
+    ],
+    "generation": 1,
+    "green": "e5e1aeda741c1b54b45878cc42d850caf2056d3a",
+    "id": "ENGINE-F08-14-D13",
+    "next": "Paket 14 · ENGINE-F08-14 ile D13 6.2.0 uyumu ve sınırlı model doğrulaması",
+    "owner": "dexter",
+    "paths": [
+      "gokboru/config/models.json",
+      "gokboru/app/router_welfare.py",
+      "gokboru/app/providers.py",
+      "gokboru/app/dynamic_quota.py",
+      "gokboru/app/engine_usage.py",
+      "tests/contracts/test_recovery_routing.py",
+      "tests/contracts/test_engine14.py",
+      "scripts/verify_engine14.py",
+      "docs/engine14-evidence.md",
+      "gokboru/engineering_ledger/events.jsonl"
+    ],
+    "remote": "e5e1aeda741c1b54b45878cc42d850caf2056d3a",
+    "rev": 15,
+    "reviewer": null,
+    "state": "IN_PROGRESS",
+    "title": "Paket 14 · ENGINE-F08-14 ile D13 6.2.0 uyumu ve sınırlı model doğrulaması"
+  },
+  "run": true,
+  "utc": "2026-12-31T12:27:55.165625+00:00"
+}

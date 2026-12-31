@@ -1,0 +1,57 @@
+{
+  "failed": 0,
+  "integration": {
+    "commit": "d199994f1a8e706bf4c32cae070d004da5dba548",
+    "passed": 505,
+    "subtests": 30
+  },
+  "js": 37,
+  "live_context": {
+    "case": "context",
+    "fields": [
+      "tier",
+      "provider",
+      "seconds",
+      "correct_fields",
+      "obsolete_fields"
+    ],
+    "integration": "d199994f1a8e706bf4c32cae070d004da5dba548",
+    "note": "Kün used İzmir’da instead of İzmir’de. Alaz wording awkward. Synthetic history, one final provider call per tier. Agent preparation tested separately with mock transport. Truncated middle or older turns can still be lost.",
+    "protocol": "open-v1",
+    "provider_calls": 3,
+    "rows": [
+      [
+        "yalin",
+        "groq",
+        0.351,
+        4,
+        0
+      ],
+      [
+        "alaz",
+        "groq",
+        0.526,
+        4,
+        0
+      ],
+      [
+        "kun",
+        "nvidia",
+        1.377,
+        4,
+        0
+      ]
+    ]
+  },
+  "passed": 490,
+  "sha": "c9397610462694e6844e1ea04e2d4974ec757287",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest contracts"
+  ],
+  "subtests": 30,
+  "task": "ENGINE-F08-14-D13",
+  "warnings": 11
+}
