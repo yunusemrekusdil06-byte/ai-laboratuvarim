@@ -289,6 +289,22 @@ def score_general_cases(form, answer):
 
 
 OPEN_CASES = {
+    "commute": (
+        "Kesitsel bir ankette işe bisikletle gidenler daha az devamsızlık bildirdi. "
+        "Yönetici herkese bisiklet zorunluluğu getirilirse devamsızlığın düşeceği sonucuna varıyor. "
+        "Bu çıkarımı değerlendir ve başka bir açıklama ver. En fazla üç cümle kullan."
+    ),
+    "tutoring": (
+        "Gözlemsel bir araştırmada gönüllü etüde gidenlerin notu gitmeyenlerle aynı çıktı. "
+        "Müdür etüdün etkisi kesinlikle sıfır diyor. Bu çıkarımı bir alternatif açıklamayla "
+        "değerlendir. En fazla üç cümle kullan."
+    ),
+    "trial": (
+        "Bir deneyde rastgele atama ile iki grup oluşturuldu. Herkes atandığı koşula uydu, "
+        "kayıp ve gruplar arası etkileşim yok. Tek fark yeni öğretim yöntemi. Yeni yöntemde "
+        "ortalama 78, kontrolde 72 puan ölçüldü. Nedensel etki tahminini ve bu sayıların "
+        "neyi kanıtlamadığını en fazla üç cümleyle açıkla."
+    ),
     "reasoning": (
         "Bir üniversitede burs alan herkes kütüphaneye kayıtlıdır. Ece kütüphaneye kayıtlı. "
         "Ece'nin burs durumunu bu bilgilerle belirleyebilir miyiz? Bir örnekle gerekçelendir. "
@@ -337,7 +353,9 @@ def score_expression(answer):
 
 
 def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=False,
-        econ_case=None, general_form=None, open_case=None):
+        econ_case=None, general_form=None, open_case=None, baseline=False):
+    if baseline and (tier != "kun" or open_case not in ("reasoning", "commute", "tutoring", "trial")):
+        raise SystemExit("Karşılaştırma yalnız Kün araştırma vakaları içindir.")
     if open_case is not None and (open_case not in OPEN_CASES or not tier or econ_case or general_form):
         raise SystemExit("Tek açık uçlu vaka ve katman seçin.")
     if general_form is not None and (general_form not in GENERAL_FORMS or not tier or econ_case is not None):
@@ -376,7 +394,8 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
             question = general_question(general_form)
         if open_case:
             question = OPEN_CASES[open_case]
-        instruction = providers.response_instruction(question, analysis_instruction(name))
+        instruction = providers.response_instruction(question, analysis_instruction(name),
+                                                     tier="" if baseline else name)
         messages = [{"role": "system", "content": instruction},
                     {"role": "user", "content": question}]
         pairs = router.plan_candidate_chain(messages, tier=name, task_type=task)
@@ -400,6 +419,8 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
             row.update(protocol="general-v1", form=general_form)
         if open_case:
             row.update(protocol="open-v1", case=open_case)
+            if name == "kun" and open_case != "code":
+                row["instruction"] = "baseline" if baseline else "evidence-v1"
         if live:
             start = time.monotonic()
             answer = []
@@ -435,7 +456,7 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
                     row["general"] = score_general_cases(general_form, result)
                 elif open_case == "code":
                     row["expression"] = score_expression(result)
-                elif open_case == "reasoning":
+                elif open_case:
                     row.update(status="needs_review", characters=len(result))
                     if not metrics_only:
                         row["answer"] = result
@@ -471,9 +492,10 @@ if __name__ == "__main__":
     parser.add_argument("--yalin-fallback", action="store_true", help="Gemini first, automatic Groq backup")
     parser.add_argument("--general-form", choices=GENERAL_FORMS)
     parser.add_argument("--open-case", choices=OPEN_CASES)
+    parser.add_argument("--baseline", action="store_true")
     args = vars(parser.parse_args())
     if args.pop("yalin_fallback"):
-        if args["open_case"] or args["general_form"] or args["tier"] != "yalin" or args["provider"] != "gemini" or args["extended"]:
+        if args["baseline"] or args["open_case"] or args["general_form"] or args["tier"] != "yalin" or args["provider"] != "gemini" or args["extended"]:
             parser.error("Use --tier yalin --provider gemini with --yalin-fallback")
         report = probe_yalin_fallback(args["econ_case"], args["live"])
         print(json.dumps(report))

@@ -934,3 +934,39 @@ def test_open_case_isolation(router, monkeypatch, capsys, case):
     line = capsys.readouterr().out
     assert "PRIVATE" not in line and "answer" not in json.loads(line) and calls == [1]
     assert ("needs_review" if case == "reasoning" else "pass") in line
+
+
+@pytest.mark.parametrize("case", ["reasoning", "commute", "tutoring", "trial"])
+def test_research_scope(case):
+    from scripts.verify_engine14 import OPEN_CASES
+    question = OPEN_CASES[case]
+    for tier in ("alaz", "yalin", ""):
+        assert P.response_instruction(question, "normal", tier=tier) == "normal"
+    policy = P.response_instruction(question, "normal", tier="kun")
+    assert "rastgele atamada" in policy and "belirsizliği" in policy
+    assert "JSON" in P.response_instruction("Sadece JSON yaz. " + question, "normal", tier="kun")
+
+
+@pytest.mark.parametrize("message", ["Anket formu oluştur.", "Etkinlik anketi hazırla.", "Etki nedir?", "Bir anket çiz.",
+                                     "Korelasyon matrisini çiz.", "Rastgele atama örneği ver."])
+def test_research_preserves_unrelated_tasks(message):
+    assert P.response_instruction(message, "normal", tier="kun") == "normal"
+
+
+@pytest.mark.parametrize("baseline", [False, True])
+def test_research_real_prompt(router, monkeypatch, capsys, baseline):
+    from scripts import verify_engine14 as probe
+    monkeypatch.setenv("GOKBORU_TEST_NVIDIA_API_KEY", "fixture")
+    sent = []
+
+    @contextmanager
+    def fake(url, **kwargs):
+        sent.append(json.loads(kwargs["data"])["messages"])
+        yield [_frame({"model": probe.TARGETS["nvidia"]["kun"]}), _answer("nvidia", "PRIVATE", "stop")]
+
+    monkeypatch.setattr(P, "open_pooled_stream", fake)
+    probe.run(live=True, provider="nvidia", tier="kun", open_case="trial", baseline=baseline, metrics_only=True)
+    row = json.loads(capsys.readouterr().out)
+    assert row["status"] == "needs_review" and "answer" not in row
+    assert len(sent) == 1 and sent[0][-1]["content"] == probe.OPEN_CASES["trial"]
+    assert ("belirsizliği" in sent[0][0]["content"]) == (not baseline)
