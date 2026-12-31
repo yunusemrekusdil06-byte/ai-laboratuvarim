@@ -1742,3 +1742,50 @@ def _run_self_tests() -> None:
 
 if __name__ == "__main__":
     _run_self_tests()
+
+
+# Only complete, self-contained questions qualify. Provider probes call the router directly.
+_RATE = r"%\s*([+-]?[0-9]{1,4}(?:[.,][0-9]{1,2})?)"
+_REAL_INCOME = re.compile(
+    rf"Reel alım gücünü hesapla:\s*gelir {_RATE},\s*genel sepet {_RATE}"
+    rf"(?:,\s*kişisel sepet {_RATE})?[.!]?", re.I
+)
+_BASKET = re.compile(
+    r"(?:Bir öğrencinin geliri|Gelirim|Maaşım) %([0-9]{1,4}), "
+    r"(?:aynı sepetin fiyatı|fiyatlar) %([0-9]{1,4}) arttı[.] "
+    r"(?:Reel alım gücüm nasıl değişti[?]|Reel alım gücündeki yüzde değişimi "
+    r"(?:iki ondalıkla )?hesapla[.])(?: Basit farkla karşılaştır[.])?"
+    r"(?: (?:Öğrencinin kendi sepeti|Kendi sepetim) %([0-9]{1,4}) "
+    r"pahalanmış olsaydı sonuç nasıl değişirdi[?])?", re.I
+)
+
+
+def real_income_reply(message: str) -> str | None:
+    """Use percentage rates over the same period, with positive price indices."""
+    from decimal import Decimal, ROUND_HALF_UP
+
+    text = " ".join(message.split())
+    match = _REAL_INCOME.fullmatch(text) or _BASKET.fullmatch(text)
+    if not match:
+        return None
+    income, general, personal = [
+        Decimal(value.replace(",", ".")) if value else None for value in match.groups()
+    ]
+    if income < -100 or general <= -100 or (personal is not None and personal <= -100):
+        return "Gelir değişimi −%100’ün altında olamaz. Her sepetin fiyat değişimi −%100’den büyük olmalı."
+
+    def fmt(rate):
+        rounded = rate.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        return format(rounded if rounded else abs(rounded), "+.2f").replace(".", ",")
+
+    def result(label, price):
+        gap = income - price
+        real = 100 * gap / (100 + price)
+        return f"{label} için reel değişim %{fmt(real)}. Basit fark {fmt(gap)} yüzde puan."
+
+    lines = [result("Genel sepet", general)]
+    if personal is not None:
+        lines.append(result("Kişisel sepet", personal))
+    lines.append("Oranlar yüzde cinsinden. Reel değişim = 100 × (gelir değişimi − fiyat değişimi) / "
+                 "(100 + fiyat değişimi). Basit fark, fiyat düzeyindeki değişimi paydada hesaba katmaz.")
+    return "\n\n".join(lines)

@@ -140,3 +140,13 @@ Referans reel değişim yüzde olarak 100 × (gelir değişimi − fiyat değiş
 JSON alanları genel, kisisel ve fark olarak sabittir. Açık işaretli iki ondalık değerler karşılaştırılır. pass üç alanın da doğru olduğunu, wrong biçime uygun en az bir yanlış değeri, format ise değerlendirilemeyen yapıyı gösterir. Son iki durumda çıkış kodu 2 olur. Taşıma hatası ayrı değerlendirilir. Ham metin ve kullanım gövdesi yazdırılmaz.
 
 19 yeni çevrimdışı testte doğru sonuçlar, yer değiştiren sepetler, ters işaret, eksik veya yinelenen alanlar ve taklit akışlar sınandı. Önceki serbest yanıtlar bu biçimle geriye dönük puanlanmadı. Bu sonuçlar model doğruluğu ölçümü değildir.
+
+### Rev 10 — Yerel reel gelir hesabı
+Örnek istek “Reel alım gücünü hesapla: gelir %12, genel sepet %12, kişisel sepet %25”.
+Aynı dönem için genel değişim %0,00 ve kişisel değişim −%10,40 olmalı.
+Oranlar ayrı hesaplanır ve sonuç iki basamağa yuvarlanır. Eksik ve ek görevli
+istekler normal akışa bırakılır. Sağlayıcı ölçümleri doğrudan yönlendiriciyi
+çağırır. Yerel sonuçlar canlı model başarısı sayılmaz.
+Sohbet bağlantısı yalnız entegrasyon dalında, otomatik modelle hızlı veya derin
+modda, belgesiz ve deftersiz istekte etkin. Yerel hesap için otomatik başlık
+sabit ve otomatik hafıza çıkarımı kapalıdır. Standart sohbet kaydı korunur.
