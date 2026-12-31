@@ -107,8 +107,8 @@ def econ_question(case):
         f"Gelir değişimi %{income}, genel sepet fiyat değişimi %{general}, kişisel sepet "
         f"fiyat değişimi %{personal}. Genel ve kişisel sepete göre reel gelir değişimlerini "
         "yüzde olarak hesapla. Ayrıca gelir değişiminden genel fiyat değişimini çıkararak "
-        "basit farkı yüzde puan olarak ver. Yalnızca genel, kisisel ve fark anahtarları olan "
-        "tek JSON nesnesi yaz. Değerler açık + veya - işaretli, iki ondalıklı metin olsun. "
+        "basit farkı yüzde puan olarak ver. Yalnızca tek JSON nesnesi yaz. "
+        "Anahtarlar genel, kisisel ve fark olsun. Değerler açık + veya - işaretli, iki ondalıklı metin olsun. "
         "Sıfır için +0.00 yaz. Yüzde simgesi veya açıklama ekleme."
     )
 
@@ -207,8 +207,10 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
     for name, model in targets.items():
         if tier and name != tier:
             continue
-        messages = [{"role": "system", "content": analysis_instruction(name)},
-                    {"role": "user", "content": econ_question(econ_case) if econ_case else QUESTION}]
+        question = econ_question(econ_case) if econ_case else QUESTION
+        instruction = providers.response_instruction(question, analysis_instruction(name))
+        messages = [{"role": "system", "content": instruction},
+                    {"role": "user", "content": question}]
         pairs = router.plan_candidate_chain(messages, tier=name, task_type="econ")
         if (provider, model) not in pairs:
             raise SystemExit(f"{name} için onaylı deneme modeli bulunamadı.")
@@ -225,6 +227,7 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
                    cap=caps[name], live=live, extended=extended)
         if econ_case:
             row["econ_case"] = econ_case
+            row["protocol"] = "structured-v2"
         if live:
             start = time.monotonic()
             answer = []

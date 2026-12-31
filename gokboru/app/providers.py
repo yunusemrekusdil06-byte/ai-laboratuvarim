@@ -1789,3 +1789,22 @@ def real_income_reply(message: str) -> str | None:
     lines.append("Oranlar yüzde cinsinden. Reel değişim = 100 × (gelir değişimi − fiyat değişimi) / "
                  "(100 + fiyat değişimi). Basit fark, fiyat düzeyindeki değişimi paydada hesaba katmaz.")
     return "\n\n".join(lines)
+
+
+def response_instruction(message: str, default: str) -> str:
+    """Replace prose preferences only for an explicit JSON-only output request."""
+    if not re.search(r"\b(?:yalnızca|sadece|yalnız|only)\s+(?:(?:bir|tek|geçerli|valid)\s+){0,2}json\b|\bjson[- ]only\b", message, re.I):
+        return default
+    instruction = (
+        "Yanıtı yalnızca istenen geçerli JSON olarak üret. Markdown, kod çiti veya ek açıklama yazma. "
+        "İstenen alan adlarını ve değer türlerini koru. Sayıları ve işaretleri çıktıdan önce kontrol et."
+    )
+    if re.search(r"\breel gelir\b", message, re.I) and all(
+        term in message.lower() for term in ("genel sepet", "kişisel sepet", "fiyat değişimi", "gelir değişimi")
+    ):
+        instruction += (
+            " Yüzde değişim oranları için g gelir, p ilgili sepetin fiyat değişimi olmak üzere "
+            "her sepeti ayrı ayrı 100*(g-p)/(100+p) ile hesapla. Basit fark için g-p kullan. "
+            "Ara işlemleri yuvarlama. İşaretli ondalık metin istendiğinde işareti tırnak içinde yaz."
+        )
+    return instruction

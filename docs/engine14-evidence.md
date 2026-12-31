@@ -150,3 +150,10 @@ istekler normal akışa bırakılır. Sağlayıcı ölçümleri doğrudan yönle
 Sohbet bağlantısı yalnız entegrasyon dalında, otomatik modelle hızlı veya derin
 modda, belgesiz ve deftersiz istekte etkin. Yerel hesap için otomatik başlık
 sabit ve otomatik hafıza çıkarımı kapalıdır. Standart sohbet kaydı korunur.
+
+### Rev 11 — Yapılandırılmış yanıt deneyi
+Önceki denemede sistem açıklama isterken kullanıcı yalnız JSON istiyordu.
+structured-v2 açık JSON taleplerinde anlatım yönergesini değiştirir.
+İki sepetli reel gelir sorusunda formül verilir, referans sonuç verilmez.
+Vaka girdileri ve katı puanlama aynı kaldı. Önceki sürümle fark hem yönerge
+hem soru anlatımı içerir. Bu deney yardımsız model aritmetiğini ölçmez.

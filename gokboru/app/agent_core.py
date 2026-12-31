@@ -27,6 +27,7 @@ try:
     from app.providers import (
         AttachmentPart,
         real_income_reply,
+        response_instruction,
         MODE_TO_DEFAULT_TIER,
         ModelRouter,
         TIER_DEFINITIONS,
@@ -69,6 +70,7 @@ except ImportError:
     from providers import (
         AttachmentPart,
         real_income_reply,
+        response_instruction,
         MODE_TO_DEFAULT_TIER,
         ModelRouter,
         TIER_DEFINITIONS,
@@ -1979,7 +1981,7 @@ class GokboruAgent:
             now=now,
         )
 
-        system_prompt += "\n\n" + analysis_instruction(active_tier)
+        system_prompt += "\n\n" + response_instruction(clean_msg, analysis_instruction(active_tier))
         history_msgs = _trim_history_for_budget(prev_msgs, max_tokens=token_budget)
         yield _mk_step("context", f"{tier_short} · {topic} için bağlam hazır")
         llm_messages: List[Dict[str, str]] = (
