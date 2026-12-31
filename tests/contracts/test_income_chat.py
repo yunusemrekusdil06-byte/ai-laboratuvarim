@@ -9,7 +9,11 @@ from app import agent_core as core
 
 @pytest.mark.parametrize("tier", ["yalin", "alaz", "kun"])
 @pytest.mark.parametrize("structured", [False, True])
-def test_income_chat(monkeypatch, tier, structured):
+@pytest.mark.parametrize("question", [
+    "Reel alım gücünü hesapla: gelir %12, genel sepet %12, kişisel sepet %25",
+    "Maaşım %12 arttı, fiyatlar %12 arttı, kişisel sepetim %25 arttı. Alım gücüm nasıl değişti?",
+])
+def test_income_chat(monkeypatch, tier, structured, question):
     monkeypatch.setattr(core, "_register_or_reject_duplicate", lambda *a: True)
     agent = MagicMock()
     agent.db.get_chat.return_value = {"title": "Yeni Sohbet"}
@@ -19,7 +23,6 @@ def test_income_chat(monkeypatch, tier, structured):
     agent.db.list_lessons.return_value = []
     agent.db.get_messages.return_value = []
     agent.router.stream_smart.side_effect = AssertionError("unexpected inference")
-    question = "Reel alım gücünü hesapla: gelir %12, genel sepet %12, kişisel sepet %25"
     if structured:
         question = "JSON: " + question
     events = list(core.GokboruAgent._stream_reply_locked(agent, 42, question, tier=tier))

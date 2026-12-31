@@ -189,3 +189,12 @@ ayrıca sınar. Yanlış içerik yedek çağrısı başlatmaz. Bu deney varsayı
 ve sınırsız sağlayıcı havuzunu ölçmez. Her çalışma yeni süreç kullanır.
 Yeni vakalar growth (26,20,5) ve contraction (-10,-20,0) için beklenen üçlüler
 (+5.00,+20.00,+6.00) ve (+12.50,-10.00,+10.00).
+
+Canlı 4339a5794962421c3051a92a730f7f57e509a448 sürümünde growth için
+Gemini 429 sonrası Groq otomatik seçildi. Yalın katmanında kalındı. Sadece
+basit fark doğruydu (001). Gemini yeniden çağrılmadı. Alaz Groq ve Kün NVIDIA
+iki vakada da 111 aldı. Altı sağlayıcı çağrısı ve beş soru ölçümü yapıldı.
+Sonrasında doğal dilde her oranın yönünü ayrı okuyan yerel yol genişletildi.
+Örnek soru “Gelirim %10 düştü, fiyatlar %20 azaldı, kişisel sepetim değişmedi.
+Alım gücüm nasıl değişti?” Genel sonuç +%12,50, kişisel sonuç −%10,00.
+Bu yolun testi çevrimdışıdır. Serbest biçimli model doğruluğu ayrı tutulur.
