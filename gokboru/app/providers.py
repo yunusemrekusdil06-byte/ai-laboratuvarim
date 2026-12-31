@@ -1760,6 +1760,24 @@ _BASKET = re.compile(
 )
 
 
+_MOVEMENT = r"(?:değişmedi|% ?[0-9]{1,4}(?:[.,][0-9]{1,2})? (?:arttı|yükseldi|azaldı|düştü))"
+_INCOME_SENTENCE = re.compile(
+    rf"(?:Gelirim|Maaşım|Ücretim) ({_MOVEMENT})(?:[,;.] | ve )"
+    rf"(?:genel fiyatlar|fiyatlar|genel sepetin fiyatı) ({_MOVEMENT})"
+    rf"(?:(?:[,;.] | ve )(?:kişisel sepetimin fiyatı|kendi sepetimin fiyatı|kişisel sepetim) ({_MOVEMENT}))?"
+    r"[.] (?:Reel gelirim|(?:Reel )?alım gücüm) (?:yüzde kaç|nasıl|ne kadar) değişti[?]", re.I
+)
+
+
+def _movement_rate(phrase):
+    if phrase is None:
+        return None
+    if "%" not in phrase:  # Only the literal “değişmedi” can match without a rate.
+        return "0"
+    amount, verb = phrase[1:].strip().split()
+    return ("-" if re.fullmatch("azaldı|düştü", verb, re.I) else "") + amount
+
+
 def real_income_reply(message: str) -> str | None:
     """Use percentage rates over the same period, with positive price indices."""
     from decimal import Decimal, ROUND_HALF_UP
@@ -1773,10 +1791,15 @@ def real_income_reply(message: str) -> str | None:
     if structured:
         text = structured.group(1) or structured.group(2)
     match = _REAL_INCOME.fullmatch(text) or _BASKET.fullmatch(text)
-    if not match:
-        return None
+    if match:
+        rates = match.groups()
+    else:
+        sentence = _INCOME_SENTENCE.fullmatch(text)
+        if not sentence:
+            return None
+        rates = tuple(_movement_rate(part) for part in sentence.groups())
     income, general, personal = [
-        Decimal(value.replace(",", ".")) if value else None for value in match.groups()
+        Decimal(value.replace(",", ".")) if value else None for value in rates
     ]
     if income < -100 or general <= -100 or (personal is not None and personal <= -100):
         if structured:
@@ -1799,7 +1822,9 @@ def real_income_reply(message: str) -> str | None:
     def result(label, price):
         gap = income - price
         real = change(price)
-        return f"{label} için reel değişim %{fmt(real)}. Basit fark {fmt(gap)} yüzde puan."
+        direction = "arttı" if gap > 0 else "azaldı" if gap < 0 else "değişmedi"
+        return (f"{label} için reel değişim %{fmt(real)}. Alım gücü {direction}. "
+                f"Basit fark {fmt(gap)} yüzde puan.")
 
     lines = [result("Genel sepet", general)]
     if personal is not None:

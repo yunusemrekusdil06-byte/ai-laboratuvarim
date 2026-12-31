@@ -838,3 +838,24 @@ def test_probe_no_credentials_or_case(monkeypatch):
         probe_yalin_fallback("contraction", live=True)
     with pytest.raises(SystemExit):
         probe_yalin_fallback(None)
+
+
+@pytest.mark.parametrize("sentence,expected", [
+    ("Gelirim %10 düştü, fiyatlar %20 azaldı, kişisel sepetim değişmedi. Alım gücüm nasıl değişti?",
+     ("+12.50", "-10.00", "+10.00")),
+    ("Maaşım %26 arttı. Genel fiyatlar %20 yükseldi ve kendi sepetimin fiyatı %5 arttı. Reel gelirim yüzde kaç değişti?",
+     ("+5.00", "+20.00", "+6.00")),
+    ("Ücretim değişmedi ve fiyatlar %4 düştü. Reel alım gücüm ne kadar değişti?",
+     ("+4.17", None, "+4.00")),
+    ("Maaşım % 2,5 azaldı, fiyatlar değişmedi. Alım gücüm nasıl değişti?",
+     ("-2.50", None, "-2.50")),
+])
+def test_income_sentence(sentence, expected):
+    data = json.loads(P.real_income_reply("JSON: " + sentence))
+    assert (data["genel"], data.get("kisisel"), data["fark"]) == expected
+
+
+@pytest.mark.parametrize("prefix", ["Gelirim %-10 düştü", "Gelirim %10", "Gelirim yıllık %10 arttı",
+                                    "Gelirim %10 artabilir", "Gelirim %10 azalmadı"])
+def test_no_ambiguous_movement(prefix):
+    assert P.real_income_reply(prefix + ", fiyatlar %10 arttı. Alım gücüm nasıl değişti?") is None
