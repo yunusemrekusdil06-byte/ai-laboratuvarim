@@ -178,3 +178,14 @@ Ardından yerel hesap için sabit JSON seçeneği eklendi. Örnek istek
 genel ve kisisel reel yüzde, fark genel sepet için yüzde puan. Kişisel oran
 yoksa kisisel atlanır. Geçersiz endeksler invalid_rate hatası verir.
 Bu kısa komut çevrimdışı sınandı. Canlı deneme metni yerel hesaba yönlenmez.
+
+### Rev 12 — Yalın yedek geçişi
+`python scripts/verify_engine14.py --tier yalin --yalin-fallback --econ-case growth`
+ağsız ön kontrol yapar. --live ile Gemini ilk adaydır. Gerçek yönlendirici
+gerekirse Groq'a geçebilir. İki hizmette de yalnız Yalın modeli ve tek anahtar
+kullanılır. Başarı ölçütleri ayrı tutulur. primary geçiş gerekmediğini, backup
+ikinci modelin kimliği ve akış sonunun doğrulandığını belirtir. economics üç alanı
+ayrıca sınar. Yanlış içerik yedek çağrısı başlatmaz. Bu deney varsayılan sıralamayı
+ve sınırsız sağlayıcı havuzunu ölçmez. Her çalışma yeni süreç kullanır.
+Yeni vakalar growth (26,20,5) ve contraction (-10,-20,0) için beklenen üçlüler
+(+5.00,+20.00,+6.00) ve (+12.50,-10.00,+10.00).

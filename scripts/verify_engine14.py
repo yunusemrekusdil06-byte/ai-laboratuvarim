@@ -41,7 +41,7 @@ TARGETS = {
 }
 
 
-def observed_stream(messages, name, wire, adapter, router, diagnostic):
+def observed_stream(messages, name, wire, adapter, router, diagnostic, *, backup=None):
     """CLI-only transport observation. Never retain payloads or exception messages."""
     original = providers.open_pooled_stream
 
@@ -94,11 +94,21 @@ def observed_stream(messages, name, wire, adapter, router, diagnostic):
             raise
 
     with patch.object(providers, "open_pooled_stream", observe):
-        yield from router.stream_smart(messages, tier=name, task_type="econ")
+        options = {"model_override": "gemini"} if backup else {}
+        for event, value in router.stream_smart(messages, tier=name, task_type="econ", **options):
+            if backup and event == "fallback":
+                # Start a fresh transport record. Never let a primary finish or identity
+                # prove the backup succeeded.
+                primary = dict(diagnostic)
+                diagnostic.clear()
+                diagnostic["primary"] = primary
+                wire, adapter = backup
+            yield event, value
 
 
 # One case per invocation. Both the prompt and the reference use the same inputs.
-ECON_CASES = {"student": (10, 20, 8), "equal": (12, 12, 25), "deflation": (0, -4, 5)}
+ECON_CASES = {"student": (10, 20, 8), "equal": (12, 12, 25), "deflation": (0, -4, 5),
+              "contraction": (-10, -20, 0), "growth": (26, 20, 5)}
 
 
 def econ_question(case):
@@ -177,6 +187,67 @@ def numeric_evidence(answer):
         "ratio_marker": r"1\.1[0]?\s*[/÷]\s*1\.2|110\s*/\s*120|frac.*1\.1.*1\.2",
     }
     return {name: bool(re.search(pattern, text)) for name, pattern in patterns.items()}
+
+
+def probe_yalin_fallback(case, live=False):
+    """Pin the first provider only. The real router decides whether to switch."""
+    if case not in ECON_CASES:
+        raise SystemExit("Tek ekonomi vakası gerekli.")
+    pairs = [(pid, TARGETS[pid]["yalin"]) for pid in ("gemini", "groq")]
+    keys = {}
+    for pid, _ in pairs:
+        key = pid.upper() + "_API_KEY"
+        keys[key] = os.environ.get("GOKBORU_TEST_" + key, "").strip() if live else "offline"
+        if not keys[key]:
+            raise SystemExit("İki test anahtarı gerekli.")
+    router = ModelRouter(keys)
+    question = econ_question(case)
+    messages = [{"role": "system", "content": providers.response_instruction(question, analysis_instruction("yalin"))},
+                {"role": "user", "content": question}]
+    eligible = router.plan_candidate_chain(messages, tier="yalin", task_type="econ")
+    for pid, model in pairs:
+        if (pid, model) not in eligible or router.providers[pid].key_pool.count != 1:
+            raise SystemExit("Yetkili tek anahtarlı rota gerekli.")
+        router.providers[pid].single_attempt = True
+    cfg = router.config["tiers"]["yalin"]
+    cfg["task_chains"]["econ"] = [list(pair) for pair in pairs]
+    cfg["max_output_tokens"] = 1024
+    row = {"case": case, "live": live, "tier": "yalin", "protocol": "structured-v2"}
+    if not live:
+        return row
+    diagnostic, answer, meta, attempts = {}, [], {}, []
+    switches = 0
+    start = time.monotonic()
+    try:
+        for event, value in observed_stream(
+                messages, "yalin", router.gemini.wire_model(pairs[0][1]), router.gemini,
+                router, diagnostic, backup=(pairs[1][1], router.groq)):
+            if event == "model":
+                attempts.append(value)
+            elif event == "fallback":
+                switches += 1
+            elif event == "token":
+                answer.append(value)
+            elif event == "route_meta":
+                meta = value
+    except Exception:
+        row.update(status="transport", attempts=len(attempts), switches=switches, diagnostic=diagnostic)
+        return row
+    row.update(attempts=len(attempts), switches=switches, diagnostic=diagnostic,
+               seconds=round(time.monotonic() - start, 3))
+    pid, model = pairs[bool(switches)]
+    if (switches > 1 or attempts != [f"{p}/{m}" for p, m in pairs[:1 + switches]]
+            or meta.get("attempts") != len(attempts) or meta.get("fallback_used") != bool(switches)
+            or meta.get("provider") != pid or meta.get("model") != model
+            or meta.get("resolved_tier") != "yalin" or meta.get("tier_downgraded") is not False
+            or diagnostic.get("identity") != "matched" or diagnostic.get("finish") != "stop"
+            or diagnostic.get("invalid_frame") or diagnostic.get("stream_error")
+            or not meta.get("usage", {}).get("reported_model")):
+        row["status"] = "unverified"
+        return row
+    row.update(status="backup" if switches else "primary", provider=pid,
+               economics=score_economics(case, "".join(answer)))
+    return row
 
 
 def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=False,
@@ -284,4 +355,14 @@ if __name__ == "__main__":
                         help="Emit timing and numeric markers without answer or usage payload.")
     parser.add_argument("--econ-case", choices=ECON_CASES,
                         help="Single-tier calculation check. Only scores and metadata are emitted.")
-    run(**vars(parser.parse_args()))
+    parser.add_argument("--yalin-fallback", action="store_true", help="Gemini first, automatic Groq backup")
+    args = vars(parser.parse_args())
+    if args.pop("yalin_fallback"):
+        if args["tier"] != "yalin" or args["provider"] != "gemini" or args["extended"]:
+            parser.error("Use --tier yalin --provider gemini with --yalin-fallback")
+        report = probe_yalin_fallback(args["econ_case"], args["live"])
+        print(json.dumps(report))
+        if args["live"] and report.get("economics", {}).get("status") != "pass":
+            raise SystemExit(2)
+    else:
+        run(**args)

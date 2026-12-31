@@ -791,3 +791,50 @@ def test_local_json_invalid_and_optional_price():
     prefix = "JSON: Reel alım gücünü hesapla: gelir %5, genel sepet %"
     assert json.loads(P.real_income_reply(prefix + "-100")) == {"error": "invalid_rate"}
     assert json.loads(P.real_income_reply(prefix + "5")) == {"genel": "+0.00", "fark": "+0.00"}
+
+
+@pytest.mark.parametrize("primary,backup,expected", [
+    (200, None, "primary"), (429, "ok", "backup"), (503, "ok", "backup"),
+    (429, "missing", "unverified"), (429, "error", "transport"),
+    (429, "wrong", "backup"),
+])
+def test_two_service_probe(router, monkeypatch, primary, backup, expected):
+    from scripts import verify_engine14 as probe
+    for pid in ("GEMINI", "GROQ"):
+        monkeypatch.setenv("GOKBORU_TEST_" + pid + "_API_KEY", "fixture")
+    calls = []
+
+    @contextmanager
+    def send(url, **kwargs):
+        gemini = "googleapis.com" in url
+        calls.append("gemini" if gemini else "groq")
+        if gemini and primary != 200 or not gemini and backup == "error":
+            raise urllib.error.HTTPError(url, primary, "PRIVATE", {}, None)
+        value = '{"genel":"+5.00","kisisel":"+20.00","fark":"+6.00"}'
+        if backup == "wrong":
+            value = value.replace("+20", "-20")
+        if gemini:
+            yield [_frame({"modelVersion": probe.TARGETS["gemini"]["yalin"]}), _answer("gemini", value, "STOP")]
+        else:
+            identity = [] if backup == "missing" else [_frame({"model": probe.TARGETS["groq"]["yalin"]})]
+            yield identity + [_answer("groq", value, "stop")]
+
+    monkeypatch.setattr(P, "open_pooled_stream", send)
+    row = probe.probe_yalin_fallback("growth", live=True)
+    assert calls == (["gemini"] if not backup else ["gemini", "groq"])
+    assert row["status"] == expected and row["switches"] == int(bool(backup))
+    if backup:
+        assert row["diagnostic"]["primary"]["http"] == primary
+    if expected in ("primary", "backup"):
+        assert row["economics"]["status"] == ("wrong" if backup == "wrong" else "pass")
+    assert "PRIVATE" not in str(row) and "fixture" not in str(row)
+
+
+def test_probe_no_credentials_or_case(monkeypatch):
+    from scripts.verify_engine14 import probe_yalin_fallback
+    monkeypatch.delenv("GOKBORU_TEST_GROQ_API_KEY", raising=False)
+    assert not probe_yalin_fallback("contraction")["live"]
+    with pytest.raises(SystemExit):
+        probe_yalin_fallback("contraction", live=True)
+    with pytest.raises(SystemExit):
+        probe_yalin_fallback(None)
