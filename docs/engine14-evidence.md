@@ -124,3 +124,19 @@ Sekiz çevrimdışı senaryo geçti. 429 ve 503, beklemede olan veya kullanılab
 Soru gelirde %10 ve fiyatlarda %20 artış için reel değişimdi. Son iki ölçüm yalnız işaretli yüzde istedi. Her doğrulanmış koşuda katman, seçilen sağlayıcı, deneme sayısı, bildirilen kimliğin varlığı ve geçiş sayısı kontrol edildi. Doğal kesinti ve genel başarı oranı ölçülmedi. Ham metin saklanmadığı için eşleşmeyen yanıtların matematiksel doğruluğu belirsiz.
 
 Yeni --metrics-only çıktısında signs alanı açık işaretleri iki sepet için ayrı sınıflandırır. match beklenen, opposite ters, conflict iki yön bir arada, unknown ise açık işaret bulunmadı anlamındadır. İfade eşleşmesi bağlamın doğruluğunu garanti etmez.
+
+## Paket 14 · Sepete göre sayısal doğrulama
+
+Yeni isteğe bağlı --econ-case denetimi --tier ile tek katman kullanır. Varsayılan çalışma ağsızdır. Örnek komut `python scripts/verify_engine14.py --tier yalin --provider gemini --econ-case student`. Gerçek model çağrısı ayrıca --live ve ayrı deneme anahtarı gerektirir. Bir koşuda bir vaka vardır. Mevcut normal sohbet akışı değişmez.
+
+Referans reel değişim yüzde olarak 100 × (gelir değişimi − fiyat değişimi) / (100 + fiyat değişimi) formülüyle iki ondalığa yuvarlanır. Basit fark gelir ve genel fiyat değişim oranlarının yüzde puan farkıdır.
+
+| Vaka | Gelir | Genel fiyat | Kişisel fiyat | Genel reel | Kişisel reel | Basit fark |
+|---|---:|---:|---:|---:|---:|---:|
+| student | %10 | %20 | %8 | −%8,33 | +%1,85 | −10,00 |
+| equal | %12 | %12 | %25 | %0,00 | −%10,40 | 0,00 |
+| deflation | %0 | −%4 | %5 | +%4,17 | −%4,76 | +4,00 |
+
+JSON alanları genel, kisisel ve fark olarak sabittir. Açık işaretli iki ondalık değerler karşılaştırılır. pass üç alanın da doğru olduğunu, wrong biçime uygun en az bir yanlış değeri, format ise değerlendirilemeyen yapıyı gösterir. Son iki durumda çıkış kodu 2 olur. Taşıma hatası ayrı değerlendirilir. Ham metin ve kullanım gövdesi yazdırılmaz.
+
+19 yeni çevrimdışı testte doğru sonuçlar, yer değiştiren sepetler, ters işaret, eksik veya yinelenen alanlar ve taklit akışlar sınandı. Önceki serbest yanıtlar bu biçimle geriye dönük puanlanmadı. Bu sonuçlar model doğruluğu ölçümü değildir.

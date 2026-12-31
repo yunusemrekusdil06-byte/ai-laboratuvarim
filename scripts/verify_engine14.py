@@ -1,6 +1,7 @@
 """Opt-in isolated response smoke test. No app DB, local dotenv or customer prompts."""
 from pathlib import Path
 import argparse
+from decimal import Decimal, ROUND_HALF_UP
 from contextlib import contextmanager
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
@@ -96,6 +97,57 @@ def observed_stream(messages, name, wire, adapter, router, diagnostic):
         yield from router.stream_smart(messages, tier=name, task_type="econ")
 
 
+# One case per invocation. Both the prompt and the reference use the same inputs.
+ECON_CASES = {"student": (10, 20, 8), "equal": (12, 12, 25), "deflation": (0, -4, 5)}
+
+
+def econ_question(case):
+    income, general, personal = ECON_CASES[case]
+    return (
+        f"Gelir değişimi %{income}, genel sepet fiyat değişimi %{general}, kişisel sepet "
+        f"fiyat değişimi %{personal}. Genel ve kişisel sepete göre reel gelir değişimlerini "
+        "yüzde olarak hesapla. Ayrıca gelir değişiminden genel fiyat değişimini çıkararak "
+        "basit farkı yüzde puan olarak ver. Yalnızca genel, kisisel ve fark anahtarları olan "
+        "tek JSON nesnesi yaz. Değerler açık + veya - işaretli, iki ondalıklı metin olsun. "
+        "Sıfır için +0.00 yaz. Yüzde simgesi veya açıklama ekleme."
+    )
+
+
+def score_economics(case, answer):
+    """Grade a strict three-field response without copying model text into diagnostics."""
+    income, general, personal = ECON_CASES[case]
+
+    def real(price):
+        return (Decimal(100 * (income - price)) / Decimal(100 + price)).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    expected = {"genel": real(general), "kisisel": real(personal),
+                "fark": Decimal(income - general)}
+
+    def unique(pairs):
+        if len(pairs) != len(dict(pairs)):
+            raise ValueError("duplicate")
+        return dict(pairs)
+
+    invalid = {"status": "format"}
+    if len(answer) > 1024:
+        return invalid
+    try:
+        data = json.loads(answer, object_pairs_hook=unique)
+    except (ValueError, RecursionError):
+        return invalid
+    if not isinstance(data, dict) or data.keys() != expected.keys():
+        return invalid
+    checks = {}
+    for key, target in expected.items():
+        value = data[key]
+        if not isinstance(value, str) or not re.fullmatch(r"[+−-][0-9]{1,4}[.,][0-9]{2}", value):
+            return invalid
+        number = Decimal(value.replace("−", "-").replace(",", "."))
+        checks[key] = number == target and number.is_signed() == target.is_signed()
+    return {"status": "pass" if all(checks.values()) else "wrong", "checks": checks}
+
+
 def signed_evidence(answer):
     """Explicit directions only. Missing signs are inconclusive."""
     text = answer.replace("−", "-").replace(",", ".").replace(r"\%", "%")
@@ -127,7 +179,10 @@ def numeric_evidence(answer):
     return {name: bool(re.search(pattern, text)) for name, pattern in patterns.items()}
 
 
-def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=False):
+def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=False,
+        econ_case=None):
+    if econ_case is not None and (econ_case not in ECON_CASES or not tier):
+        raise SystemExit("Sayısal deneme için geçerli bir vaka ve tek katman seçin.")
     if extended and (provider, tier) != ("nvidia", "alaz"):
         raise SystemExit("Uzatılmış deneme yalnız NVIDIA Alaz için kullanılabilir.")
     targets = TARGETS[provider]
@@ -153,7 +208,7 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
         if tier and name != tier:
             continue
         messages = [{"role": "system", "content": analysis_instruction(name)},
-                    {"role": "user", "content": QUESTION}]
+                    {"role": "user", "content": econ_question(econ_case) if econ_case else QUESTION}]
         pairs = router.plan_candidate_chain(messages, tier=name, task_type="econ")
         if (provider, model) not in pairs:
             raise SystemExit(f"{name} için onaylı deneme modeli bulunamadı.")
@@ -168,6 +223,8 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
     for name, model, wire, messages in plans:
         row = dict(tier=name, requested=f"{provider}/{model}", api_model=wire,
                    cap=caps[name], live=live, extended=extended)
+        if econ_case:
+            row["econ_case"] = econ_case
         if live:
             start = time.monotonic()
             answer = []
@@ -197,7 +254,9 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
                     raise ValueError("unverified stream")
                 row.update(routed_tier=name, diagnostic=diagnostic)
                 result = "".join(answer)
-                if metrics_only:
+                if econ_case:
+                    row["economics"] = score_economics(econ_case, result)
+                elif metrics_only:
                     row.update(characters=len(result), markers=numeric_evidence(result),
                                signs=signed_evidence(result))
                 else:
@@ -208,6 +267,8 @@ def run(live=False, provider="gemini", tier=None, extended=False, metrics_only=F
                 detail = json.dumps(diagnostic, sort_keys=True)
                 raise SystemExit(f"{name} doğrulanamadı. Kalan çağrılar durduruldu. {detail}") from None
         print(json.dumps(row, ensure_ascii=False), flush=True)
+        if live and econ_case and row["economics"]["status"] != "pass":
+            raise SystemExit(2)
 
 
 if __name__ == "__main__":
@@ -218,4 +279,6 @@ if __name__ == "__main__":
     parser.add_argument("--extended", action="store_true", help="NVIDIA Alaz only, 4096 tokens and 50s reasoning. May incur additional charges.")
     parser.add_argument("--metrics-only", action="store_true",
                         help="Emit timing and numeric markers without answer or usage payload.")
+    parser.add_argument("--econ-case", choices=ECON_CASES,
+                        help="Single-tier calculation check. Only scores and metadata are emitted.")
     run(**vars(parser.parse_args()))
