@@ -859,3 +859,42 @@ def test_income_sentence(sentence, expected):
                                     "Gelirim %10 artabilir", "Gelirim %10 azalmadı"])
 def test_no_ambiguous_movement(prefix):
     assert P.real_income_reply(prefix + ", fiyatlar %10 arttı. Alım gücüm nasıl değişti?") is None
+
+
+@pytest.mark.parametrize("form,letters", [("a", "BACB"), ("b", "CBAC")])
+def test_general_probe(router, monkeypatch, capsys, form, letters):
+    from scripts import verify_engine14 as probe
+    monkeypatch.setenv("GOKBORU_TEST_GEMINI_API_KEY", "fixture")
+    calls = []
+
+    @contextmanager
+    def fake(url, **kwargs):
+        calls.append(1)
+        payload = str(json.loads(kwargs["data"]))
+        assert probe.general_question(form) in payload.replace("\\n", "\n")
+        assert letters not in payload
+        yield [_frame({"modelVersion": probe.TARGETS["gemini"]["yalin"]}),
+               _answer("gemini", json.dumps(list(letters)), "STOP")]
+
+    monkeypatch.setattr(P, "open_pooled_stream", fake)
+    probe.run(live=True, tier="yalin", general_form=form)
+    row = json.loads(capsys.readouterr().out)
+    assert row["general"]["status"] == "pass" and calls == [1]
+    assert "answer" not in row and "usage" not in row
+    wrong = probe.score_general_cases(form, json.dumps(["A", *letters[1:]]))
+    assert wrong["status"] == "wrong" and not wrong["checks"]["logic"]
+
+
+@pytest.mark.parametrize("answer", ["BACB", '["B","A","C"]', '["B","A","C","B",0]',
+                                    '["B",true,"C","B"]', '["B","A","C","B"] PRIVATE', "x" * 257])
+def test_general_invalid_shape(answer):
+    from scripts.verify_engine14 import score_general_cases
+    assert score_general_cases("a", answer) == {"status": "format"}
+
+
+def test_general_probe_preflight():
+    from scripts.verify_engine14 import run
+    with pytest.raises(SystemExit):
+        run(live=True, general_form="a")
+    with pytest.raises(SystemExit):
+        run(live=True, tier="yalin", general_form="b", econ_case="student")
