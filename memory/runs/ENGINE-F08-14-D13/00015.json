@@ -1,0 +1,75 @@
+{
+  "failed": 0,
+  "integration": {
+    "commit": "634f538fec796ecd159e74a4490dbf8bd4b6a2a7",
+    "passed": 491,
+    "subtests": 30
+  },
+  "js": 37,
+  "live_causal": {
+    "fields": [
+      "case",
+      "baseline_seconds",
+      "evidence_seconds",
+      "baseline_causal_pass",
+      "evidence_causal_pass",
+      "first",
+      "review"
+    ],
+    "integration": "634f538fec796ecd159e74a4490dbf8bd4b6a2a7",
+    "limits": "One paired observation per task. Direct provider probes with selected instruction, not full chat. Only matched Turkish research prompts. All responses within sentence limit. No general reliability claim.",
+    "protocol": "open-v1",
+    "provider": "nvidia",
+    "provider_calls": 8,
+    "rows": [
+      [
+        "commute",
+        2.685,
+        3.764,
+        false,
+        true,
+        "baseline",
+        "Old answer ruled out lower absenteeism without evidence. New answer left direction open."
+      ],
+      [
+        "trial",
+        2.53,
+        3.935,
+        true,
+        true,
+        "evidence",
+        "Both estimated +6 points and distinguished individual and external validity."
+      ],
+      [
+        "tutoring",
+        3.068,
+        3.824,
+        true,
+        true,
+        "baseline",
+        "Both distinguish equal observed means from no effect. New wording had spelling errors and a long sentence."
+      ],
+      [
+        "reasoning",
+        5.453,
+        7.356,
+        false,
+        true,
+        "evidence",
+        "Both gave the counterexample. Old answer ruled out a causal benefit. New answer did not."
+      ]
+    ],
+    "tier": "kun"
+  },
+  "passed": 479,
+  "sha": "e5e1aeda741c1b54b45878cc42d850caf2056d3a",
+  "skipped": 0,
+  "steps": [
+    "AST_GUARD_OK",
+    "node --check",
+    "pytest contracts"
+  ],
+  "subtests": 30,
+  "task": "ENGINE-F08-14-D13",
+  "warnings": 11
+}
