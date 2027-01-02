@@ -461,6 +461,30 @@
     document.body.appendChild(ov);
   }
 
+  async function loadSettingsQuota(node) {
+    const owner = styleOwner();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch("/api/quota/status", { signal: controller.signal, cache: "no-store" });
+      if (!response.ok) return null;
+      const data = await response.json();
+      if (typeof data?.is_admin !== "boolean") return null;
+      for (const name of ["yalin", "alaz", "kun"]) {
+        const tier = data.tiers?.[name];
+        if (typeof tier?.locked !== "boolean" || !Number.isFinite(tier.limit) || tier.limit < 0 ||
+            !Number.isFinite(tier.remaining) || tier.remaining < 0) return null;
+      }
+      if (!node.isConnected || owner !== styleOwner()) return null;
+      window.GokboruModeV3?.applyQuotaStatus?.(data);
+      return data;
+    } catch (_) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function renderSettingsV4(view) {
     ensureSettingsV4();
     _settingsView = view || "root";
@@ -490,7 +514,7 @@
             </button>
             <button type="button" class="gb-v4-group-row" data-sv="quota">
               <span>Kullanım Sınırları (Kota)</span>
-              <span class="gb-v4-group-sub" id="gbSetQuotaSub">%100 &rsaquo;</span>
+              <span class="gb-v4-group-sub" id="gbSetQuotaSub">Yükleniyor &rsaquo;</span>
             </button>
             <button type="button" class="gb-v4-group-row" data-sv="customize">
               <span>Gökbörü'yü Özelleştir</span>
@@ -515,19 +539,16 @@
       panel.querySelectorAll("[data-sv]").forEach((b) => {
         b.onclick = () => renderSettingsV4(b.getAttribute("data-sv"));
       });
-      // Fetch live quota % for subtitle
-      try {
-        const r = await fetch("/api/quota/status?profile_id=" + encodeURIComponent(auth.profile_id || "guest"));
-        if (r.ok) {
-          const d = await r.json();
-          if (window.GokboruModeV3 && typeof window.GokboruModeV3.applyQuotaStatus === "function") {
-            window.GokboruModeV3.applyQuotaStatus(d);
-          }
-          const kunPct = d.kun_limit ? Math.max(0, Math.min(100, Math.round(((d.kun_remaining ?? d.kun_limit) / d.kun_limit) * 100))) : 0;
-          const el = document.getElementById("gbSetQuotaSub");
-          if (el) el.innerHTML = d.is_admin ? "%100 kalan &rsaquo;" : `%${kunPct} kalan &rsaquo;`;
-        }
-      } catch (_) {}
+      const subtitle = document.getElementById("gbSetQuotaSub");
+      const data = await loadSettingsQuota(subtitle);
+      if (!subtitle.isConnected) return;
+      if (!data) {
+        subtitle.textContent = "Alınamadı ›";
+        return;
+      }
+      const kun = data.tiers.kun;
+      const pct = kun.limit ? Math.min(100, Math.round(100 * kun.remaining / kun.limit)) : 0;
+      subtitle.textContent = data.is_admin ? "Yönetici ›" : kun.locked ? "Kün kilitli ›" : "Kün %" + pct + " kalan ›";
       return;
     }
 
@@ -543,16 +564,14 @@
         </div>
       `;
       document.getElementById("gbSetBackRoot").onclick = () => renderSettingsV4("root");
-      let d = { tier: "misafir", kun_remaining: 0, kun_limit: 0, alaz_remaining: 2, alaz_limit: 2, yalin_remaining: 10, yalin_limit: 10, active_providers: 15, tiers: {} };
-      try {
-        const r = await fetch("/api/quota/status?profile_id=" + encodeURIComponent(auth.profile_id || "guest"));
-        if (r.ok) {
-          d = await r.json();
-          if (window.GokboruModeV3 && typeof window.GokboruModeV3.applyQuotaStatus === "function") {
-            window.GokboruModeV3.applyQuotaStatus(d);
-          }
-        }
-      } catch (_) {}
+      const body = document.getElementById("gbQuotaBodyV4");
+      const d = await loadSettingsQuota(body);
+      if (!body.isConnected) return;
+      if (!d) {
+        body.setAttribute("role", "status");
+        body.textContent = "Kota bilgisi alınamadı. Yeniden denemek için geri dönüp bu ekranı tekrar açın.";
+        return;
+      }
       const lockSvg = `<svg class="gb-tier-lock-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
       const tierInfo = (k, fallbackLim, fallbackRem) => {
         const t = (d.tiers && d.tiers[k]) || {};
@@ -566,7 +585,6 @@
       const kun = tierInfo("kun", d.kun_limit, d.kun_remaining);
       const alaz = tierInfo("alaz", d.alaz_limit, d.alaz_remaining);
       const yalin = tierInfo("yalin", d.yalin_limit, d.yalin_remaining);
-      const body = document.getElementById("gbQuotaBodyV4");
       const escLocal = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       const rowHtml = (label, info, badgeText) => `
         <div>
@@ -581,10 +599,10 @@
         <div class="gb-v4-group" style="padding:16px;display:flex;flex-direction:column;gap:18px;">
           ${rowHtml("Kün (Üst Düzey Muhakeme)", kun, kun.locked ? "Kilitli" : (d.is_admin ? "%100" : `%${kun.pct} kalan`))}
           ${rowHtml("Alaz (Dengeli Analiz)", alaz, alaz.locked ? "Kilitli" : (d.is_admin ? "%100" : `%${alaz.pct} kalan`))}
-          ${rowHtml("Yalın (Hızlı Mod)", yalin, d.is_admin ? "%100 · Sınırsız" : `%${yalin.pct} kalan`)}
+          ${rowHtml("Yalın (Hızlı Mod)", yalin, yalin.locked ? "Kilitli" : d.is_admin ? "%100 · Sınırsız" : `%${yalin.pct} kalan`)}
         </div>
         <div style="font-size:12px;color:var(--gb-text-muted);padding:0 6px;line-height:1.5;">
-          Kün veya Alaz geçici olarak kilitlendiğinde sohbetiniz Yalın modda kesintisiz devam eder.
+          Seçtiğiniz katman kilitliyse kullanılabilir bir katman seçip iletinizi yeniden gönderin.
         </div>
       `;
       return;

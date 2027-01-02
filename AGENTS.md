@@ -25,3 +25,10 @@ description: "Gökbörü AI Chief Engineer Constitution, Blue Team verification 
    - `pytest tests/contracts/` must finish with **0 failed, 0 skipped** (this includes the permanent static CSS integrity gate `test_zero_missing_arbitrary_tailwind_classes_across_entire_frontend`).
 5. **Engineering Ledger:** Append a concise JSONL entry (`HIST-XXX`) to `gokboru/engineering_ledger/events.jsonl` at the close of every phase or major fix.
 6. **Honest Evidence:** Never claim a feature works until verified by real execution (real Matplotlib PNG render, FastAPI `TestClient`, or live browser inspection). Report any remaining risks transparently.
+
+
+## Kalıcı kontrol noktası
+
+Yaklaşık 60 saniyede bir ilk güvenli fırsatta ve anlamlı adımlar sonunda kayıt al. Uzun test, ajan işi veya entegrasyon öncesi ve sonrasında da kaydet. Aktif işlemi kesme. Sahiplik, kapsam, dal, test ve gizlilik kapılarını koru. Yalnızca incelenmiş değişiklikleri izinli inceleme dalına gönder. Engel varsa güvenli görev defterine kaydet. Boş commit oluşturma.
+
+Görev, revizyon, tamamlanan ve süren iş, süreç durumu, test sonucu, güvenli kanıt yolu, risk ve sıradaki işlemi kaydet. Uzak ucu önce ve sonra tam SHA ile doğrula. Kontrol noktası kabul değildir. Gizli değer veya kişisel veri yazma. “d” ve “Kaldığın yerden devam et” için güncel görev, uzak dal ve yerel farkları tekrar doğrula.
