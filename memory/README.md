@@ -18,7 +18,7 @@ git -C ../worker switch -c review/work/UI-MD-01/dexter-1 0df3306548794d33252c79d
 python3 scripts/project_memory.py checkpoint UI-MD-01 --actor dexter --rev 1 --work ../worker --watch
 ```
 
-İşçi yalnız onaylı dosyanın farkını inceler ve tam yoluyla git add yapar. İzleyici hemen ve ardından 300 saniye arayla kontrol eder. Hazırlanmamış farklarda bekler. Önemli adımda beklemeden göndermek için izleyiciyi durdur ve aynı checkpoint komutunu güncel revizyonla --watch olmadan çalıştır. Değişiklik yoksa yeni kayıt üretilmez. Oturum kapanırsa bağımsız çalışan bir sunucu yoktur. Codespace durunca izleyici de durur. Yalnız uzak SHA başka bilgisayarda garantilidir.
+İşçi yalnız onaylı dosyanın farkını inceler ve tam yoluyla git add yapar. İzleyici hemen ve ardından 60 saniye arayla kontrol eder. Hazırlanmamış farklarda bekler. Önemli adımda beklemeden göndermek için izleyiciyi durdur ve aynı checkpoint komutunu güncel revizyonla --watch olmadan çalıştır. Değişiklik yoksa yeni kayıt üretilmez. Oturum kapanırsa bağımsız çalışan bir sunucu yoktur. Codespace durunca izleyici de durur. Yalnız uzak SHA başka bilgisayarda garantilidir.
 
 ## Durumlar ve devir
 

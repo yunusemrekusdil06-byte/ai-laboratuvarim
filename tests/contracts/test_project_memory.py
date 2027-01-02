@@ -266,6 +266,8 @@ def test_watch_transient_recovery_and_lock_release(tmp_path, monkeypatch):
         subprocess.CalledProcessError(1, "git"),
         OSError("net"),
         TimeoutError("slow"),
+        OSError("retry"),
+        OSError("capped"),
         42,
     ])
     def flaky_tx(a):
@@ -278,14 +280,14 @@ def test_watch_transient_recovery_and_lock_release(tmp_path, monkeypatch):
     delays = []
     def fake_sleep(sec):
         delays.append(sec)
-        if len(delays) == 5:
+        if len(delays) == 7:
             raise StopIteration("done")
 
     args = SimpleNamespace(watch=True, rev=0)
     with open(lock_file, "a") as lock:
         with pytest.raises(StopIteration, match="done"):
             pm.run_watch(args, lock, sleep=fake_sleep)
-    assert delays == [15, 30, 60, 120, 300]
+    assert delays == [15, 30, 60, 120, 240, 300, 60]
     assert args.rev == 42
     with open(lock_file, "a") as check_lock:
         fcntl.flock(check_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

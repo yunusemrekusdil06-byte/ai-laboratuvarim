@@ -33,3 +33,10 @@ One coordinator writes. Claim before editing. Only scoped, reviewed staged files
 may be sent to review/work/<task>/<alias>-<generation>. Never force, merge,
 deploy or assign external workers automatically. No private data in this public repo.
 The rules on the code branch still apply. A gate pass is not founder acceptance.
+
+
+## Kalıcı kontrol noktası
+
+Yaklaşık 60 saniyede bir ilk güvenli fırsatta ve anlamlı adımlar sonunda kayıt al. Uzun test, ajan işi veya entegrasyon öncesi ve sonrasında da kaydet. Aktif işlemi kesme. Sahiplik, kapsam, dal, test ve gizlilik kapılarını koru. Yalnızca incelenmiş değişiklikleri izinli inceleme dalına gönder. Engel varsa güvenli görev defterine kaydet. Boş commit oluşturma.
+
+Görev, revizyon, tamamlanan ve süren iş, süreç durumu, test sonucu, güvenli kanıt yolu, risk ve sıradaki işlemi kaydet. Uzak ucu önce ve sonra tam SHA ile doğrula. Kontrol noktası kabul değildir. Gizli değer veya kişisel veri yazma. “d” ve “Kaldığın yerden devam et” için güncel görev, uzak dal ve yerel farkları tekrar doğrula.

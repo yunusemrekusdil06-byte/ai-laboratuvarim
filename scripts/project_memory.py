@@ -551,7 +551,7 @@ def run_watch(args, lock, sleep=time.sleep):
             continue
         if not getattr(args, "watch", False):
             break
-        sleep(300)
+        sleep(60)
 
 
 def main():
