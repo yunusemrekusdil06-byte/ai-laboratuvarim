@@ -502,6 +502,11 @@ def verify_pin_controls(page, width, prefix):
             field.fill("  Yeni başlık  ")
             with page.expect_request(patch_pattern):
                 field.press("Enter")
+            # The request event may arrive before the interception callback.
+            for _ in range(100):
+                if pending:
+                    break
+                page.wait_for_timeout(10)
             assert len(pending) == 1 and sent[-1] == {"title": "Yeni başlık", "profile_id": "probe"}
             if status == 200:
                 title = "Yeni başlık"
@@ -691,6 +696,50 @@ def verify_composer_notices(page, prefix):
     assert page.evaluate("state.activeStreams.get(1).abortController.signal.aborted")
     expect(notices).to_contain_text("İkinci bildirim")
     print(f"{prefix}: microphone denied, stacked notices and stream stop OK", flush=True)
+
+
+def verify_quota_feedback(page):
+    from playwright.sync_api import expect
+
+    endpoint = "**/api/quota/status*"
+    def open_settings():
+        page.evaluate("openSettingsModal()")
+
+    def offline(route):
+        route.fulfill(status=503, body="")
+
+    page.route(endpoint, offline)
+    open_settings()
+    subtitle = page.locator("#gbSetQuotaSub")
+    quota = page.locator('[data-sv="quota"]')
+    body = page.locator("#gbQuotaBodyV4")
+    back = page.locator("#gbSetBackRoot")
+    expect(subtitle).to_contain_text("Alınamadı")
+    quota.click()
+    expect(body).to_contain_text("Kota bilgisi alınamadı")
+    expect(body).not_to_contain_text("%")
+    page.unroute(endpoint, offline)
+    back.click()
+    expect(subtitle).to_contain_text("Alınamadı")  # incomplete fixture
+    pending = []
+    page.route(endpoint, lambda route: pending.append(route), times=1)
+    with page.expect_request(endpoint):
+        quota.click()
+    expect(back).to_be_visible()
+    back.click()
+    expect(subtitle).to_contain_text("Alınamadı")
+    pending.pop().fulfill(status=503, body="")
+    sample = {"is_admin": False, "tiers": {
+        key: {"remaining": left, "limit": cap, "locked": not left}
+        for key, left, cap in [("yalin", 7, 10), ("alaz", 1, 2), ("kun", 0, 0)]}}
+    page.route(endpoint, lambda route: route.fulfill(json=sample), times=1)
+    quota.click()
+    expect(body).to_contain_text("%70 kalan")
+    expect(body).to_contain_text("%50 kalan")
+    expect(body).to_contain_text("Kilitli")
+    expect(body).not_to_contain_text("kesintisiz")
+    back.click()
+    page.locator("#gbSetCloseBtn").click()
 
 
 def verify_settings_and_canvas(page, prefix):
@@ -1106,6 +1155,7 @@ def verify_real_page(browser, engine, width, height, theme, outdir):
         if not desktop and hammer.get_attribute("aria-expanded") == "true":
             hammer.click()
             page.wait_for_timeout(300)
+        verify_quota_feedback(page)
         verify_settings_and_canvas(page, prefix)
         verify_new_chat_draft(page, prefix)
         verify_composer_notices(page, prefix)
