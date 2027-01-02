@@ -998,3 +998,26 @@ def test_history_preserves_completed_text_without_diagnostics():
                                   {"role": "user", "content": "A"},
                                   {"role": "assistant", "content": "B", "meta": {"tool_errors": ["PRIVATE"]}}], 90)
     assert [r["content"] for r in rows] == ["A", "B"]
+
+
+@pytest.mark.parametrize("income, price, expected", [
+    ("199,99", "200", "alım gücü %0,01’den daha az azaldı"),
+    ("200,01", "200", "alım gücü %0,01’den daha az arttı"),
+    ("200", "200", "reel değişim %+0,00. Alım gücü değişmedi"),
+    ("99,99", "100", "reel değişim %-0,01. Alım gücü azaldı"),
+    ("100,01", "100", "reel değişim %+0,01. Alım gücü arttı"),
+])
+def test_real_income_rounding_direction(income, price, expected):
+    request = f"Reel alım gücünü hesapla: gelir %{income}, genel sepet %{price}"
+    assert f"Genel sepet için {expected}." in P.real_income_reply(request)
+
+
+def test_real_income_tiny_opposite_changes_keep_json_contract():
+    request = "Reel alım gücünü hesapla: gelir %200, genel sepet %200,01, kişisel sepet %199,99"
+    answer = P.real_income_reply(request)
+    assert "Genel sepet için alım gücü %0,01’den daha az azaldı. Basit fark -0,01 yüzde puan." in answer
+    assert "Kişisel sepet için alım gücü %0,01’den daha az arttı. Basit fark +0,01 yüzde puan." in answer
+    assert "%+0,00" not in answer
+    assert json.loads(P.real_income_reply("JSON: " + request)) == {
+        "genel": "+0.00", "fark": "-0.01", "kisisel": "+0.00",
+    }

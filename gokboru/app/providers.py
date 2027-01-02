@@ -1823,6 +1823,8 @@ def real_income_reply(message: str) -> str | None:
         gap = income - price
         real = change(price)
         direction = "arttı" if gap > 0 else "azaldı" if gap < 0 else "değişmedi"
+        if Decimal("0") < real.copy_abs() < Decimal("0.005"):
+            return f"{label} için alım gücü %0,01’den daha az {direction}. Basit fark {fmt(gap)} yüzde puan."
         return (f"{label} için reel değişim %{fmt(real)}. Alım gücü {direction}. "
                 f"Basit fark {fmt(gap)} yüzde puan.")
 
